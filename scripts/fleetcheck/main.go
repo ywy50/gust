@@ -307,11 +307,11 @@ func (s *suite) compareSlots(ctx context.Context, parallel int) error {
 	return nil
 }
 
-func (s *suite) objects(ctx context.Context) error {
+func (s suite) objects(ctx context.Context, version string) error {
 	var first event
 	var original []byte
 	for _, label := range []string{"object", "replay"} {
-		run := *s
+		run := s
 		if label == "replay" {
 			run.cfg.Workers = slices.Clone(s.cfg.Workers)
 			slices.Reverse(run.cfg.Workers)
@@ -357,6 +357,11 @@ func (s *suite) objects(ctx context.Context) error {
 		} else if !a.Cached || a.Sent != 0 || a.Key != first.Key || !bytes.Equal(data, original) {
 			return errors.New("fresh client failed to retrieve identical object bytes from worker cache without resending inputs")
 		}
+	}
+	if !s.live {
+		// The worker that compiled north has the original input blobs.
+		s.cfg.Workers = []string{first.Worker}
+		return s.overlappingEdit(ctx, version)
 	}
 	return nil
 }
@@ -628,23 +633,17 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "\n"+header)
-	// Session reuse and overlapping edits need the same worker for
-	// different action keys. Keep the multi-worker graph and auto checks.
-	one := s
-	one.cfg.Workers = s.cfg.Workers[:1]
-	if err := s.objects(ctx); err != nil {
+	if err := s.objects(ctx, strings.TrimSpace(string(version))); err != nil {
 		return err
 	}
 	if err := s.automatic(ctx); err != nil {
 		return err
 	}
+	// Session reuse needs the same worker for different action keys.
+	one := s
+	one.cfg.Workers = s.cfg.Workers[:1]
 	if err := one.connections(ctx); err != nil {
 		return err
-	}
-	if !s.live {
-		if err := one.overlappingEdit(ctx, strings.TrimSpace(string(version))); err != nil {
-			return err
-		}
 	}
 	if err := s.failure(ctx); err != nil {
 		return err
