@@ -9,6 +9,25 @@ date: 2026-12-31
 
 The original [debug comparisons](#debug-builds) made `auto` the default. A short burst with a cold gateway exposed a different cost. Opening SSH could delay the build even when every compiler ran on the client.
 
+## Zig worker cache affinity
+
+### Live replay on reversed worker lists
+
+On 2027-01-01, two disjoint pairs of Sortie workers through one gateway compared `5ec8a1b` with `e035f56` on a Linux x86-64 client with Zig 0.17.1 and embedded shims. Each route used a fresh checkout and client store per invocation, forced remote placement, one slot per worker and no kept sessions. Each started with [add.zig](../../examples/zig-objects/add.zig) plus a new line containing `export fn guide_value() u32 { return 20270101; }`. Both compiled the object, reversed the saved enrollment, repeated the command, then changed the constant to `20270102`.
+
+```sh
+GUST_KEEPALIVE=off GUST_WORKER_SLOTS=1 GUST_ROUTE=remote gust --trace=json zig build-obj add.zig -Osmall -fstrip -femit-bin=add.o
+```
+
+| Second build | Worker | Result | Input bytes | Action wire sent / received | Elapsed |
+| --- | --- | --- | ---: | ---: | ---: |
+| Previous scheduler | Other worker | Compiled | 105 | 370 / 3,856 | 12,315 ms |
+| Action affinity | Original worker | Cache hit | 0 | 285 / 3,751 | 4,261 ms |
+
+All six objects matched plain Zig with no retries. Both initial and edited calls missed and sent 105 input bytes. The edit changed the object bytes and produced 976-byte objects. One sample per route, different pairs running concurrently. Elapsed time includes connection and setup. This comparison establishes reuse, without isolating a general speedup.
+
+The [four-worker fleet check](../cookbook/fleet.md#check-enrolled-sortie-workers) at `3742f73` with Gust `e035f56` also recovered a 187,072-byte object after reversing enrollment and changing checkout and client store. The first call missed. The second hit with zero input bytes. Native execution, session reuse, AArch64, explicit-target C objects and local retry passed.
+
 ## Short queues after 0.10.1
 
 On 2027-01-01, four debug programs with two local slots took **1.52 s instead of 2.63 s** with the [initial gateway delay](../designs/scheduling.md#short-zig-queues-on-a-cold-gateway). Fresh builds improved 1.73× across medians and won all three pairs, still 1.4% slower than local Gust and 20.6% slower than plain Zig.
