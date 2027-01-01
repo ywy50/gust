@@ -114,6 +114,8 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 ### 2. Sortie distribution
 
+- [ ] **Zig worker cache affinity**. Reuse the same worker for a repeated action when availability and load permit. Verify cold, local and fresh-client replays, reordered workers, edits, eviction and loss on isolated workers. Compare bytes, placement and elapsed time with the previous route.
+
 - [x] **Sibling output encoding**. [Zig executable measurements](../reports/wire.md#zig-executable-edits) cover first-use and repeated bases, complete sender costs and verified output reuse. Full sends improved by 82.08% for debug and 97.98% for small in these trials.
 
 - [x] **Incremental output framing**. [Paired measurements](../reports/wire.md#incremental-output-processing) show 99.65% less framing time for a localized edit. The full sender saved 83.41%. The 99% target remains open for broader transfers.
