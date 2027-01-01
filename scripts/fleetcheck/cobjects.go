@@ -170,7 +170,9 @@ func (s *suite) cBuild(ctx context.Context, baseline string) error {
 			cold = tr
 		}
 	}
-	if err := s.cDirect(ctx); err != nil {
+	one := *s
+	one.cfg.Workers = s.cfg.Workers[:1]
+	if err := one.cDirect(ctx); err != nil {
 		return err
 	}
 	fmt.Fprintln(s.out, "PASS  Explicit-target C objects, header edit, both caches and diagnostics")

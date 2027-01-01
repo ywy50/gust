@@ -164,7 +164,8 @@ func TestRandomFailuresCompleteOnce(t *testing.T) {
 		work := time.Duration(random.IntN(4)) * time.Millisecond
 		wg.Go(func() {
 			finished := 0
-			done, err := p.Do(fixturePlan(), func(ctx context.Context) (store.Result, error) {
+			plan := fixturePlan()
+			done, err := p.DoZig(plan.Key(), plan, func(ctx context.Context) (store.Result, error) {
 				if n := running.Add(1); n > limit {
 					t.Errorf("%d compilers exceed the local limit", n)
 				}
@@ -207,7 +208,8 @@ func TestIdleClientOvertakesWorker(t *testing.T) {
 	}
 	got := make(chan reply, 1)
 	go func() {
-		done, err := p.Do(fixturePlan(), func(context.Context) (store.Result, error) {
+		plan := fixturePlan()
+		done, err := p.DoZig(plan.Key(), plan, func(context.Context) (store.Result, error) {
 			return store.Result{Reply: []byte("here")}, nil
 		}, func(string, error) { t.Error("an overtaken worker is not a failure") })
 		got <- reply{done, err}
@@ -348,7 +350,7 @@ func TestOvertakenWorkerReturnsHealthyStream(t *testing.T) {
 	}
 	got := make(chan reply, 1)
 	go func() {
-		done, err := p.Do(plan, func(context.Context) (store.Result, error) {
+		done, err := p.DoZig(plan.Key(), plan, func(context.Context) (store.Result, error) {
 			return store.Result{Reply: []byte("here")}, nil
 		}, func(string, error) { t.Error("an overtaken worker is not a failure") })
 		got <- reply{done, err}
@@ -474,7 +476,7 @@ func TestCancelStopsWaiting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		p := New(ctx, Config{Route: "auto", LocalJobs: 1, Workers: []string{"gust-1"}}, nil, zig.Tool{}, "")
-		p.host().openError = errors.New("test disables network") // Network I/O would leave the simulated clock.
+		p.addHost(0).openError = errors.New("test disables network") // Network I/O would leave the simulated clock.
 		if _, err := p.take(nil); !errors.Is(err, ErrLocal) {
 			t.Fatal(err)
 		}
@@ -497,11 +499,11 @@ func TestCancelAfterWorkerGrant(t *testing.T) {
 		defer cancel()
 		p := New(ctx, Config{Workers: []string{"gust-1"}, LocalJobs: 1}, nil, zig.Tool{}, "")
 		<-p.local.request(false)
-		held := p.reserveSlot(p.host(), nil)
+		held := p.reserveSlot(p.addHost(0), nil)
 		held.conn = &transport{in: &greetingSink{}, out: io.NopCloser(strings.NewReader("")), cancel: func() {}}
 		done := make(chan error, 1)
 		go func() {
-			_, err := p.Do(zig.Plan{}, nil, nil)
+			_, err := p.DoZig("", zig.Plan{}, nil, nil)
 			done <- err
 		}()
 		synctest.Wait()

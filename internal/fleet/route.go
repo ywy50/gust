@@ -143,10 +143,10 @@ type Done struct {
 	Worker, Overtook string
 }
 
-// Do schedules an action locally or remotely, racing idle local slots against
+// DoZig schedules an action locally or remotely, racing idle local slots against
 // slow remote jobs and invoking retry before local fallback on worker failure.
-func (p *Pool) Do(plan zig.Plan, local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
-	return p.do(plan.Files, func(c *worker.Conn) (worker.Outcome, error) {
+func (p *Pool) DoZig(key string, plan zig.Plan, local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
+	return p.doKey(key, plan.Files, func(c *worker.Conn) (worker.Outcome, error) {
 		return c.Submit(p.s, plan)
 	}, local, retry)
 }
@@ -166,12 +166,16 @@ func (p *Pool) DoCPP(t cppcompile.Bundle, command cppcompile.Invocation, action 
 }
 
 func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome, error), local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
+	return p.doKey("", files, submit, local, retry)
+}
+
+func (p *Pool) doKey(key string, files []store.File, submit func(*worker.Conn) (worker.Outcome, error), local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
 	if p.config.Route == "local" {
 		return p.Local(local)
 	}
 	inputs := uniqueInputs(files)
 	queued := time.Now()
-	w, err := p.take(inputs)
+	w, err := p.takeFor(inputs, key)
 	scheduled := time.Since(queued)
 	if errors.Is(err, ErrLocal) {
 		return p.compile(p.ctx, local)

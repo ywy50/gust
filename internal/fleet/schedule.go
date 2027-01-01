@@ -10,7 +10,7 @@ import (
 	"gust/internal/store"
 )
 
-// O(1) scheduler: unused workers allocate no state, active workers bucket by
+// Unused workers allocate no state, active workers bucket by
 // load, and waiters share one FIFO queue.
 
 // sample bounds affinity comparisons among equally loaded workers.
@@ -40,9 +40,12 @@ func (h *host) remove() {
 	h.in = nil
 }
 
-// best picks the least-loaded worker, breaking ties by known input bytes then config order.
-func (x *index) best(inputs []store.File, skip *host) *host {
-	for _, group := range x.byLoad {
+// Break minimum-load ties by action affinity, known input bytes, then enrollment order.
+func (x *index) best(inputs []store.File, preferred, skip *host) *host {
+	for load, group := range x.byLoad {
+		if preferred != nil && preferred != skip && preferred.in == x && preferred.active == load {
+			return preferred
+		}
 		var best *host
 		var most int64
 		start := 0
@@ -103,21 +106,41 @@ func (p *Pool) file(h *host) {
 	}
 }
 
-// host adds the next machine that has not been used so far.
-func (p *Pool) host() *host {
-	h := &host{name: p.workerName(len(p.hosts)), order: len(p.hosts), limit: 1, blobs: make(map[string]struct{})}
-	p.hosts = append(p.hosts, h)
+// Join the adjacent runs of used positions. Only their endpoints matter.
+// A collision can then skip the entire used prefix in one lookup.
+func (p *Pool) addHost(i int) *host {
+	h := &host{name: p.workerName(i), order: i, limit: 1, blobs: make(map[string]struct{})}
+	p.hosts[i] = h
+	first, last := i, i
+	if left := p.hosts[i-1]; left != nil {
+		first = left.end
+	}
+	if right := p.hosts[i+1]; right != nil {
+		last = right.end
+	}
+	p.hosts[first].end, p.hosts[last].end = last, first
 	return h
+}
+
+func (p *Pool) firstUnused() int {
+	if h := p.hosts[0]; h != nil {
+		return h.end + 1
+	}
+	return 0
 }
 
 // reserve selects a stream under pool mutex: idle connected -> unused -> least loaded
 // (auto/retry take connected streams only).
-func (p *Pool) reserve(inputs []store.File, skip *host, readyOnly bool) *slot {
-	h := p.ready.best(inputs, skip)
+func (p *Pool) reserve(inputs []store.File, order int, skip *host, readyOnly bool) *slot {
+	preferred := p.hosts[order]
+	h := p.ready.best(inputs, preferred, skip)
 	if !readyOnly && (h == nil || h.active > 0) {
 		if len(p.hosts) < p.workerCount() {
-			h = p.host()
-		} else if other := p.openable.best(inputs, skip); other != nil && (h == nil || other.active < h.active) {
+			if order < 0 || preferred != nil {
+				order = p.firstUnused()
+			}
+			h = p.addHost(order)
+		} else if other := p.openable.best(inputs, preferred, skip); other != nil && (h == nil || other.active < h.active) {
 			h = other
 		}
 	}
@@ -145,10 +168,11 @@ func (p *Pool) reserveSlot(h *host, s *slot) *slot {
 
 // waiter represents a queued job (wants stays set until it triggers one dial).
 type waiter struct {
-	inputs []store.File
-	got    chan *slot // receives nil once every worker has failed
-	queued *list.Element
-	wants  *list.Element
+	inputs    []store.File
+	preferred int
+	got       chan *slot // receives nil once every worker has failed
+	queued    *list.Element
+	wants     *list.Element
 }
 
 func (p *Pool) leave(w *waiter) {
@@ -166,7 +190,7 @@ func (p *Pool) leave(w *waiter) {
 func (p *Pool) dispatch() {
 	for p.waiting.Len() > 0 {
 		w := p.waiting.Front().Value.(*waiter)
-		s := p.reserve(w.inputs, nil, p.auto)
+		s := p.reserve(w.inputs, w.preferred, nil, p.auto)
 		if s == nil && (p.auto || p.active > 0) {
 			break
 		}
@@ -176,7 +200,7 @@ func (p *Pool) dispatch() {
 	// Auto mode dials asynchronously (≤1 dial per waiter) without blocking jobs.
 	for !p.stopDials && p.wanting.Len() > 0 && p.spare.Err() == nil {
 		w := p.wanting.Front().Value.(*waiter)
-		s := p.reserve(w.inputs, nil, false)
+		s := p.reserve(w.inputs, w.preferred, nil, false)
 		if s == nil {
 			break
 		}
@@ -207,8 +231,8 @@ func (p *Pool) dispatch() {
 	}
 }
 
-// take returns a reserved stream, ErrLocal (owning a local slot), or error + last failed worker.
-func (p *Pool) take(inputs []store.File) (*slot, error) {
+// takeFor returns a reserved stream, ErrLocal (owning a local slot), or error + last failed worker.
+func (p *Pool) takeFor(inputs []store.File, key string) (*slot, error) {
 	if err := p.ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -224,7 +248,7 @@ func (p *Pool) take(inputs []store.File) (*slot, error) {
 		default:
 		}
 	}
-	w := &waiter{inputs: inputs, got: make(chan *slot, 1)}
+	w := &waiter{inputs: inputs, preferred: p.preferred(key), got: make(chan *slot, 1)}
 	p.mu.Lock()
 	w.queued = p.waiting.PushBack(w)
 	if p.auto && !p.stopDials {

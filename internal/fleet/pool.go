@@ -28,6 +28,7 @@ type slot struct {
 type host struct {
 	name      string
 	order     int // position in the configuration
+	end       int // opposite endpoint of a contiguous run of reserved positions
 	slots     []*slot
 	limit     int
 	active    int
@@ -60,9 +61,9 @@ type Pool struct {
 	rustLinks  *RustLinks
 
 	mu       sync.Mutex
-	hosts    []*host // machines used so far, in configured order
-	ready    index   // machines with a connected stream to spare
-	openable index   // machines that can open another stream
+	hosts    map[int]*host // only reserved enrollment positions
+	ready    index         // machines with a connected stream to spare
+	openable index         // machines that can open another stream
 	waiting  list.List
 	wanting  list.List
 	active   int
@@ -127,6 +128,7 @@ func newPool(ctx context.Context, c Config, s *store.Store, hello worker.Hello) 
 	spare, cancel := context.WithCancel(ctx)
 	p := &Pool{
 		ctx: ctx, config: c, s: s, hello: hello,
+		hosts:       make(map[int]*host),
 		binary:      sync.OnceValues(loadBinary),
 		Unavailable: func(string, error) {},
 		auto:        cmp.Or(c.Route, defaultRoute) == "auto",
@@ -137,7 +139,7 @@ func newPool(ctx context.Context, c Config, s *store.Store, hello worker.Hello) 
 	return p
 }
 
-// Close follows the last Do and waits for background work to return its
+// Close follows the last job and waits for background work to return its
 // streams. Each machine it used stays open for the next build.
 func (p *Pool) Close() {
 	p.cancel()
@@ -232,11 +234,11 @@ func (p *Pool) Check() []error {
 	var wg sync.WaitGroup
 	for i := range result {
 		p.mu.Lock()
-		if i == len(p.hosts) {
-			h := p.host()
+		h := p.hosts[i]
+		if h == nil {
+			h = p.addHost(i)
 			h.slots = []*slot{{host: h}}
 		}
-		h := p.hosts[i]
 		s := h.slots[0]
 		if s.failed != nil {
 			result[i] = s.failed
@@ -272,7 +274,7 @@ func (p *Pool) runRemote(ctx context.Context, s *slot, inputs []store.File, subm
 	out, err := p.submit(ctx, s, inputs, submit)
 	if err != nil && !errors.Is(err, worker.ErrAction) && ctx.Err() == nil {
 		p.mu.Lock()
-		next := p.reserve(inputs, s.host, true)
+		next := p.reserve(inputs, -1, s.host, true)
 		if next == nil && p.rustLinks != nil {
 			if idle := s.host.idle(); idle != nil && idle.conn != nil {
 				next = p.reserveSlot(s.host, idle)

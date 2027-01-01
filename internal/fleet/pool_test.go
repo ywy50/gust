@@ -198,6 +198,10 @@ exec "$FLEET_TEST_BIN" -test.run='^TestWorkerPeer$' -- "$2"
 	return p
 }
 
+func (p *Pool) take(inputs []store.File) (*slot, error) {
+	return p.takeFor(inputs, "")
+}
+
 // Compile runs one action on a worker, without the client's local slots.
 func (p *Pool) Compile(plan zig.Plan) (worker.Outcome, string, error) {
 	return p.compileRemote(plan.Files, func(c *worker.Conn) (worker.Outcome, error) {

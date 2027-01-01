@@ -49,7 +49,7 @@ func TestRustEightConcurrentWorkers(t *testing.T) {
 	contacts(t, names...)
 	p.mu.Lock()
 	active := p.active
-	extra := p.reserve(nil, nil, false)
+	extra := p.reserve(nil, -1, nil, false)
 	p.mu.Unlock()
 	if active != len(names) || extra != nil {
 		t.Fatalf("expected eight busy single-slot workers, got %d active, extra=%v", active, extra)
@@ -88,7 +88,7 @@ func TestRustSortieConnectionsGrowAndReuse(t *testing.T) {
 				contacts(t, names[:min(n, len(names))]...)
 			}
 			p.mu.Lock()
-			extra := p.reserve(nil, nil, false)
+			extra := p.reserve(nil, -1, nil, false)
 			p.mu.Unlock()
 			if extra != nil {
 				t.Fatal("extra connections increased the worker's scheduler slots")

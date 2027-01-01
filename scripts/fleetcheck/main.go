@@ -311,18 +311,34 @@ func (s *suite) objects(ctx context.Context) error {
 	var first event
 	var original []byte
 	for _, label := range []string{"object", "replay"} {
-		if err := s.clean(); err != nil {
+		run := *s
+		if label == "replay" {
+			run.cfg.Workers = slices.Clone(s.cfg.Workers)
+			slices.Reverse(run.cfg.Workers)
+			run.project = filepath.Join(s.root, "replay-project")
+			if err := os.CopyFS(filepath.Join(run.project, "src"), os.DirFS(filepath.Join(s.project, "src"))); err != nil {
+				return err
+			}
+		}
+		if err := run.clean(); err != nil {
 			return err
 		}
-		path := filepath.Join(s.project, "north.o")
+		path := filepath.Join(run.project, "north.o")
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-		tr, err := s.invoke(ctx, label, label, "build-obj", "src/north.zig", "-O"+s.opt, "-femit-bin=north.o")
+		tr, err := run.invoke(ctx, label, label, "build-obj", "src/north.zig", "-O"+s.opt, "-femit-bin=north.o")
 		if err != nil {
 			return err
 		}
-		a, err := tr.solo(s.cfg.Workers[0], "build-obj", "north")
+		want := first.Worker
+		if label == "object" {
+			want = tr.Actions["north"].Worker
+			if !slices.Contains(s.cfg.Workers, want) {
+				return fmt.Errorf("object came from unexpected worker %q", want)
+			}
+		}
+		a, err := tr.solo(want, "build-obj", "north")
 		if err != nil {
 			return err
 		}
@@ -403,7 +419,7 @@ func (s *suite) connections(ctx context.Context) error {
 	return nil
 }
 
-// Worker 1 already holds north's blobs: test mid-flight edit rejection on both miss and worker hit.
+// Check mid-flight edit rejection on both a miss and a worker hit.
 func (s *suite) overlappingEdit(ctx context.Context, version string) error {
 	run := func(label string) (trace, error) {
 		return s.invoke(ctx, label, label, "build-exe", "src/north.zig", "-O"+s.opt,
@@ -612,17 +628,21 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "\n"+header)
+	// Session reuse and overlapping edits need the same worker for
+	// different action keys. Keep the multi-worker graph and auto checks.
+	one := s
+	one.cfg.Workers = s.cfg.Workers[:1]
 	if err := s.objects(ctx); err != nil {
 		return err
 	}
 	if err := s.automatic(ctx); err != nil {
 		return err
 	}
-	if err := s.connections(ctx); err != nil {
+	if err := one.connections(ctx); err != nil {
 		return err
 	}
 	if !s.live {
-		if err := s.overlappingEdit(ctx, strings.TrimSpace(string(version))); err != nil {
+		if err := one.overlappingEdit(ctx, strings.TrimSpace(string(version))); err != nil {
 			return err
 		}
 	}
