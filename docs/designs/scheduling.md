@@ -52,6 +52,8 @@ Workers never block scheduling: they join once connected, abandoned if the build
 
 ### Zig worker cache affinity
 
+**Superseded on 2027-01-01.** The [prototype](../reports/routing.md#zig-worker-cache-affinity) cannot discover which worker holds a result. Do not merge it.
+
 Reuse the [portable action key](../research/zig-and-scheduling.md#finding-a-previous-zig-result) already calculated for the client lookup. On a miss that needs a worker, compute one preferred enrollment position before taking the scheduler lock. For up to 16 workers, use the largest hash of the key and worker name, stable across list permutations. Above that bound use jump consistent hashing on enrollment positions, including symbolic ranges. Appending positions preserves existing assignments except for keys that move to new positions. Reordering large lists or crossing the threshold can change assignments.
 
 Keep local slots, gateway delay, FIFO, cancellation and retry rules. Prefer an idle connected stream over a new connection. Within a readiness class, choose minimum load, then the preferred worker, then known input bytes and enrollment order. Only when opening a worker anyway, choose the highest-ranked unused name in the small pool. For a collision in a larger pool, skip directly to the first unused position by tracking contiguous runs of used positions by their endpoints. Keep state proportional to workers touched. Bulk checks still report in enrollment order.

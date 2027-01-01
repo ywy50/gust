@@ -11,6 +11,10 @@ The original [debug comparisons](#debug-builds) made `auto` the default. A short
 
 ## Zig worker cache affinity
 
+**Superseded experiment, 2027-01-01.** This branch predicts a preferred worker from the key. It cannot discover a result cached on a different machine or tell whether the preferred machine evicted the object. The owner requires automatic detection of the actual holder. The results below measure this unmerged experiment only.
+
+The prototype passed `GUST_TEST_ZIG=zig make check`, the offline fleet and the smoke tests for Zig 0.17.1 and 0.16.0. The first check found a missing roadmap milestone while the experiment was still marked open. The headless wrapper reported that it could not test systemd resource limits on this host.
+
 ### Live replay on reversed worker lists
 
 On 2027-01-01, two disjoint pairs of Sortie workers through one gateway compared `5ec8a1b` with `e035f56` on a Linux x86-64 client with Zig 0.17.1 and embedded shims. Each route used a fresh checkout and client store per invocation, forced remote placement, one slot per worker and no kept sessions. Each started with [add.zig](../../examples/zig-objects/add.zig) plus a new line containing `export fn guide_value() u32 { return 20270101; }`. Both compiled the object, reversed the saved enrollment, repeated the command, then changed the constant to `20270102`.
@@ -27,6 +31,37 @@ GUST_KEEPALIVE=off GUST_WORKER_SLOTS=1 GUST_ROUTE=remote gust --trace=json zig b
 All six objects matched plain Zig with no retries. Both initial and edited calls missed and sent 105 input bytes. The edit changed the object bytes and produced 976-byte objects. One sample per route, different pairs running concurrently. Elapsed time includes connection and setup. This comparison establishes reuse, without isolating a general speedup.
 
 The [four-worker fleet check](../cookbook/fleet.md#check-enrolled-sortie-workers) at `3742f73` with Gust `e035f56` also recovered a 187,072-byte object after reversing enrollment and changing checkout and client store. The first call missed. The second hit with zero input bytes. Native execution, session reuse, AArch64, explicit-target C objects and local retry passed.
+
+### Offline calculator comparison
+
+[Repeat the fixture](../cookbook/fleet.md#verify-zig-worker-cache-affinity). Three pairs on 2027-01-01, Linux x86-64, Ryzen 9 7950X, Go 1.27.5, Zig 0.17.1, `GOMAXPROCS=3` for the test driver. Each pair ran `5ec8a1b` then `5826e0b` with embedded shims on a shared host. Each route started with two empty worker homes, forced remote placement and keepalive off. The client inherited a populated Zig global cache. Each phase built [add and mul](../../examples/zig-objects) as separate stripped objects in a new project. Replay reversed both lists and started with an empty Gust client store. All objects matched plain Zig. No retries.
+
+| Two calls per phase | Hits | Input bytes | Action sent / received | Outer pipes sent / received | Median elapsed |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Previous cold | 0 | 112 | 738 / 4,285 | 3,286,003 / 4,675 | 521.7 ms |
+| Ranked cold | 0 | 112 | 738 / 4,285 | 3,289,243 / 4,675 | 508.1 ms |
+| Previous warm | 2 client | 0 | 0 / 0 | 0 / 0 | 11.4 ms |
+| Ranked warm | 2 client | 0 | 0 / 0 | 0 / 0 | 10.4 ms |
+| Previous replay | 0 | 112 | 738 / 4,293 | 3,286,003 / 4,683 | 512.9 ms |
+| Ranked replay | 2 worker | 0 | 628 / 4,092 | 1,108 / 4,464 | 171.2 ms |
+
+Each remote call opened one session. Both keys happened to prefer the same machine. The previous route moved both to the other machine on replay, triggering another Gust binary upload. The ranked route kept both on the original worker. That explains most of the 3.00× elapsed ratio and the drop in outer pipe bytes. Action traffic alone fell 6.2%. Pipe counts include the bootstrap and handshakes, excluding shell arguments and diagnostics. Zig was installed on each worker. Timings include launch and connection setup. Neither network costs nor a general speedup follow from these local measurements.
+
+The edit changed the key and output and uploaded 60 bytes. Deleting the original output blob and then replacing its rebuilt bytes with same-size zeros each caused recompilation with zero input bytes because the worker still had the sources. The [fleet check](../cookbook/fleet.md#check-offline-first) also passed with Zig 0.17.1 on four workers and 0.16.0 on two. The first offline run with reordered workers exposed a fixture assuming the first worker held the inputs during a concurrent edit. [The corrected test](../../scripts/fleetcheck/main.go) uses the actual worker from the trace.
+
+### Colliding jobs
+
+The [reservation test](../../internal/fleet/affinity_test.go) holds each group of four jobs until all four workers have an assignment. It uses 256 groups of consecutive decimal numbers starting at zero, hashed as action keys. Counts are repeated placements out of 1,024. No worker runs, so these are opportunities for reuse.
+
+| Selection | Reverse workers | Reverse jobs | Reverse both |
+| --- | ---: | ---: | ---: |
+| Enrollment order | 0 | 0 | 1,024 |
+| First preference, then enrollment order | 661 | 359 | 308 |
+| Rank all unused names | 1,024 | 344 | 344 |
+
+Ranking removes the effect of enrollment order in this small cold pool. It cannot prevent two jobs preferring the same machine. Reversing both lists happens to cancel out under the original scheduler. With staggered arrivals and pre-existing connections, availability and load can also change the result.
+
+Median ranking times across three 100 ms samples on one Go processor were 213 ns for two explicit names, 1,655 ns for 16 names and 152 ns for a symbolic range of a billion positions. Zero heap allocations measured in each case. This excludes enrollment validation, queueing, startup and transfer. The large pool uses indexed hashing, so changing enrollment order can change assignments.
 
 ## Short queues after 0.10.1
 

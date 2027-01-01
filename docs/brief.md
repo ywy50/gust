@@ -16,7 +16,7 @@ Gust (**Give Us Spare Threads**) brings ccache/distcc-style transparent caching,
 | --- | --- |
 | Check the full roadmap against the merged code and test evidence. Distinguish verified behavior from release readiness. | [Readiness review](roadmaps/plan.md#readiness-review) |
 | Transparent distributed compilation and caching for Zig. **Zig comes first**, before C, C++ and Rust, in the code, the plan and the documentation. | [Zig workers](designs/zig-workers.md) · [Architecture](architecture/build.md) |
-| Improve reuse of worker results across builds, even with an empty client cache and a different order of workers or jobs. Keep local hits offline, local slots first in automatic mode, and avoid fleet-wide probes. | [Worker routing](roadmaps/plan.md#2-sortie-distribution) |
+| Automatically detect which worker holds a requested cached result, including when the client cache is empty. Do not assign actions to particular workers by affinity. | [Worker routing](roadmaps/plan.md#2-sortie-distribution) |
 | Get all ten flagship projects building through normal commands prefixed with Gust. Automatically split eligible compiler jobs across trusted worker cores without project edits, external compiler wrappers, or per-project remote settings. | [Flagship targets](roadmaps/target-projects.md#flagship-targets-10) |
 | Use only explicitly allocated `gust-` sessions for flagship checks. Provision serially within the current allocation and verify placement on enrolled workers. | [Sortie enrollment](cookbook/sortie.md#enroll-sessions-once) |
 | Prefix the usual command with `gust zig`, `gust make` or `gust cargo`. Gust does whatever it takes. | [Command line](contracts/cli.md) |

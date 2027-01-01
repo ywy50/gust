@@ -114,7 +114,7 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 ### 2. Sortie distribution
 
-- [ ] **Zig worker cache affinity**. Reuse the same worker for a repeated action when availability and load permit. Verify cold, local and fresh-client replays, reordered workers, edits, eviction and loss on isolated workers. Compare bytes, placement and elapsed time with the previous route.
+**Superseded experiment.** [Live and offline replays](../reports/routing.md#zig-worker-cache-affinity), [collision and failure tests](../../internal/fleet/affinity_test.go) and the [calculator regression](../../scripts/fleetcheck/affinity_test.go) measured deterministic placement. It cannot detect a result on another worker. Actual cache discovery remains open under efficient transfers and routing.
 
 - [x] **Sibling output encoding**. [Zig executable measurements](../reports/wire.md#zig-executable-edits) cover first-use and repeated bases, complete sender costs and verified output reuse. Full sends improved by 82.08% for debug and 97.98% for small in these trials.
 

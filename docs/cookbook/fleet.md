@@ -26,6 +26,26 @@ scripts/headless.sh env GUST_ZIG=zig16 go run ./scripts/fleetcheck --workers=gus
 scripts/headless.sh go run ./scripts/fleetcheck --gust "$(command -v gust)"
 ```
 
+## Verify Zig worker cache affinity
+
+The [calculator regression](../../scripts/fleetcheck/affinity_test.go) uses two isolated worker homes. It compares every object with plain Zig, reverses the worker and action order in a new checkout with a new client store, and checks that missing and damaged worker outputs recompile. A warm client must make zero connections. Run on Linux x86-64 with Bash and `tee`.
+
+```sh
+scripts/headless.sh env GUST_TEST_ZIG=zig go test -count=1 -v ./scripts/fleetcheck -run '^TestWorkerAffinity$'
+```
+
+For the [paired comparison](../reports/routing.md#offline-calculator-comparison), put a Gust binary built from `5ec8a1b` in `.scratch/baseline` and build the candidate with `make build`. The test expects the previous scheduler to switch machines on reversal. Each line separates action wire bytes and outer pipe bytes including startup, both sent / received.
+
+```sh
+scripts/headless.sh env GUST_TEST_ZIG=zig GOMAXPROCS=3 go test -count=3 -v ./scripts/fleetcheck -run '^TestWorkerAffinity$' -args -affinity-gust="$PWD/bin/gust" -affinity-baseline="$PWD/.scratch/baseline"
+```
+
+Measure [overlapping reservations](../reports/routing.md#colliding-jobs) and ranking cost without starting a compiler.
+
+```sh
+scripts/headless.sh go test -v ./internal/fleet -run '^TestReorderedZigWaves$' -bench '^BenchmarkPreferredWorker$' -cpu 1 -count 3 -benchtime=100ms
+```
+
 ## Check enrolled Sortie workers
 
 Trusted workers only (receives fixture inputs, may bootstrap Zig, returns native executables run locally). Inspect enrollment, then run against 1–4 enrolled `gust-*` sessions (keeps saved Sortie path/gateway, never manages VMs; final outage checks stay offline):
@@ -128,7 +148,7 @@ Expect **PASS** and exit 0. Uses four independent targets, deleting `.zig-cache`
 | Edit | Edit `east.txt` → 3 client hits + 1 remote; only `east` output changes |
 | Tests | 4 remote test compiles; all 4 pass locally |
 | Cross | 4 remote `aarch64-linux-musl` builds produce valid AArch64 ELFs (inspected, not run) |
-| Object & replay | Two fresh clients request same object on worker 1; 2nd is worker hit with 0 source bytes and identical output |
+| Object & replay | Two fresh clients request the same object in separate projects with reversed worker order. The original worker returns identical bytes on a hit with no source upload. |
 | Connect/reuse/again/reopen | 4 empty-client-cache runs: 1 session opened for first 3; after `workers disconnect`, 4th opens a new session |
 | Auto & auto-warm | `GUST_ROUTE=auto` with 1 local slot completes each action once (either side); next build = 4 client hits |
 | Race-new & race-hit (offline) | Mid-flight embedded-file edit rejects stale remote/hit reply before install/cache; plain Zig builds current source |
