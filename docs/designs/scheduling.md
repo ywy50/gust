@@ -50,6 +50,16 @@ flowchart TD
 
 Workers never block scheduling: they join once connected, abandoned if the build finishes first, and failed opens log `unavailable` once and skip for the build. Routing never alters action keys or validation.
 
+### Zig worker cache affinity
+
+Reuse the [portable action key](../research/zig-and-scheduling.md#finding-a-previous-zig-result) already calculated for the client lookup. On a miss that needs a worker, compute one preferred enrollment position before taking the scheduler lock. For up to 16 workers, use the largest hash of the key and worker name, stable across list permutations. Above that bound use jump consistent hashing on enrollment positions, including symbolic ranges. Appending positions preserves existing assignments except for keys that move to new positions. Reordering large lists or crossing the threshold can change assignments.
+
+Keep local slots, gateway delay, FIFO, cancellation and retry rules. Prefer an idle connected stream over a new connection. Within a readiness class, choose minimum load, then the preferred worker, then known input bytes and enrollment order. Reserve an unused preferred position only when already opening a worker. Track contiguous runs of used positions by their endpoints so collision fallback skips straight to the first unused position. Keep state proportional to workers touched. Bulk checks still report in enrollment order.
+
+Route only through the pool's validated provider, gateway and worker name. No extra lookup messages or persistent placement files. A busy, failed or removed worker can cost a hit. Two jobs preferring the same worker can land differently on repeat builds. A worker validates its own cache and compiles on a miss. Preserve all input and output checks. A cached reply proves no input residency.
+
+Test reversed worker and job order, cold and fresh clients in separate checkouts, input changes, eviction, worker loss, ties, cancellation and sparse ranges. Measure verified object bytes, source uploads, both wire directions, connections and elapsed time against the previous route. Keep timing outside correctness gates.
+
 ### Short Zig queues on a cold gateway
 
 In automatic Zig builds over an SSH gateway, defer the first connection for up to [one second after first overflow](../research/zig-and-scheduling.md#short-queues-on-a-cold-gateway) while the queue fits one more batch of local work, capped at two waiting jobs. A longer queue starts workers immediately. This protects bursts of independent compilations even on a many-core client. The trade-off is up to one second later startup for a few long jobs.
