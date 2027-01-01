@@ -131,15 +131,12 @@ func (p *Pool) firstUnused() int {
 
 // reserve selects a stream under pool mutex: idle connected -> unused -> least loaded
 // (auto/retry take connected streams only).
-func (p *Pool) reserve(inputs []store.File, order int, skip *host, readyOnly bool) *slot {
-	preferred := p.hosts[order]
+func (p *Pool) reserve(inputs []store.File, pref preference, skip *host, readyOnly bool) *slot {
+	preferred := p.hosts[pref.first]
 	h := p.ready.best(inputs, preferred, skip)
 	if !readyOnly && (h == nil || h.active > 0) {
 		if len(p.hosts) < p.workerCount() {
-			if order < 0 || preferred != nil {
-				order = p.firstUnused()
-			}
-			h = p.addHost(order)
+			h = p.addHost(p.unused(pref))
 		} else if other := p.openable.best(inputs, preferred, skip); other != nil && (h == nil || other.active < h.active) {
 			h = other
 		}
@@ -169,7 +166,7 @@ func (p *Pool) reserveSlot(h *host, s *slot) *slot {
 // waiter represents a queued job (wants stays set until it triggers one dial).
 type waiter struct {
 	inputs    []store.File
-	preferred int
+	preferred preference
 	got       chan *slot // receives nil once every worker has failed
 	queued    *list.Element
 	wants     *list.Element

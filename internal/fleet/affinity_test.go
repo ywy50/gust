@@ -24,13 +24,13 @@ func TestPreferredWorkerAcrossBuilds(t *testing.T) {
 	counts := make([]int, sample)
 	for i := range 4096 {
 		key := store.Sum(fmt.Append(nil, i))
-		order := p.preferred(key)
+		order := p.preferred(key).first
 		counts[order]++
 		name := p.workerName(order)
-		if q.workerName(q.preferred(key)) != name {
+		if q.workerName(q.preferred(key).first) != name {
 			t.Fatalf("reordering moved action %d off %s", i, name)
 		}
-		if name != names[0] && smaller.workerName(smaller.preferred(key)) != name {
+		if name != names[0] && smaller.workerName(smaller.preferred(key).first) != name {
 			t.Fatalf("removing another worker moved action %d off %s", i, name)
 		}
 	}
@@ -63,18 +63,65 @@ func TestJumpGrowth(t *testing.T) {
 	}
 }
 
+func TestReorderedZigWaves(t *testing.T) {
+	// Hold all four slots until the wave is assigned. This isolates
+	// collisions from cache state, worker startup and completion order.
+	for _, mode := range []string{"enrollment", "first choice", "ranked"} {
+		var repeated [3]int
+		for round := range 256 {
+			var first [4]string
+			for variant := range 4 {
+				names := fleetOf(4)
+				if variant&1 != 0 {
+					slices.Reverse(names)
+				}
+				p := New(t.Context(), Config{Workers: names, Route: "remote", LocalJobs: 1}, nil, zig.Tool{}, "")
+				var held [4]*slot
+				for j := range 4 {
+					i := j
+					if variant&2 != 0 {
+						i = 3 - j
+					}
+					pref := p.preferred(store.Sum(fmt.Append(nil, 4*round+i)))
+					if mode == "enrollment" || mode == "first choice" && p.hosts[pref.first] != nil {
+						pref.first = -1
+					}
+					s := p.reserve(nil, pref, nil, false)
+					if s == nil || len(p.hosts) != j+1 {
+						t.Fatal("lost a worker", round, variant, j)
+					}
+					held[i] = s
+					if variant == 0 {
+						first[i] = s.host.name
+					} else if first[i] == s.host.name {
+						repeated[variant-1]++
+					}
+				}
+				for _, s := range held {
+					p.release(s, nil, nil, nil)
+				}
+				p.Close()
+			}
+		}
+		t.Logf("%s: repeated placements out of 1024 reversing workers, jobs, both: %v", mode, repeated)
+		if mode == "ranked" && (repeated[0] != 1024 || repeated[1] != repeated[2]) {
+			t.Fatal("reordering enrollment changed a colliding assignment")
+		}
+	}
+}
+
 func TestSparseReservations(t *testing.T) {
 	p := New(t.Context(), Config{Workers: []string{"[gust-1..gust-1000000000]", "gust-extra"}, Route: "remote"}, nil, zig.Tool{}, "")
 	defer p.Close()
 	key := fixturePlan().Key()
 	first, err := p.takeFor(nil, key)
-	if err != nil || first.host.order != p.preferred(key) || first.host.order < 10 {
+	if err != nil || first.host.order != p.preferred(key).first || first.host.order < 10 {
 		t.Fatal("wrong sparse position", err)
 	}
 	defer p.release(first, nil, nil, nil)
 	// Bridge adjacent runs, fill the prefix on collision and select the explicit tail.
 	for _, pair := range [][2]int{{4, 4}, {2, 2}, {3, 3}, {4, 0}, {0, 1}, {1, 5}, {1000000000, 1000000000}} {
-		s := p.reserve(nil, pair[0], nil, false)
+		s := p.reserve(nil, preference{first: pair[0]}, nil, false)
 		if s == nil || s.host.order != pair[1] {
 			t.Fatal("wrong reservation", pair, s)
 		}
@@ -93,12 +140,12 @@ func TestPreferredWorkerAvailability(t *testing.T) {
 	p.config.WorkerSlots = 2
 	inputs := someInputs(2)
 	// Start out of order and reuse this stream for sequential work.
-	first := p.reserve(inputs, 2, nil, false)
+	first := p.reserve(inputs, preference{first: 2}, nil, false)
 	if err := p.connect(p.ctx, first); err != nil {
 		t.Fatal(err)
 	}
 	p.release(first, nil, inputs, nil)
-	if got := p.reserve(inputs, 0, nil, false); got != first || len(p.hosts) != 1 {
+	if got := p.reserve(inputs, preference{first: 0}, nil, false); got != first || len(p.hosts) != 1 {
 		t.Fatal("affinity opened an unnecessary connection")
 	}
 	p.release(first, nil, nil, nil)
@@ -110,13 +157,13 @@ func TestPreferredWorkerAvailability(t *testing.T) {
 	// A ready worker wins an affinity tie over another worker's input
 	// bytes. A busier or excluded worker must still lose.
 	for _, pair := range [][2]int{{1, 1}, {1, 2}, {1, 0}} {
-		s := p.reserve(inputs, pair[0], nil, false)
+		s := p.reserve(inputs, preference{first: pair[0]}, nil, false)
 		if s == nil || s.host.order != pair[1] {
 			t.Fatal("unexpected placement", pair, s)
 		}
 		defer p.release(s, nil, nil, nil)
 	}
-	if s := p.reserve(inputs, 1, p.hosts[1], true); s != nil {
+	if s := p.reserve(inputs, preference{first: 1}, p.hosts[1], true); s != nil {
 		t.Fatal("retry opened another connection")
 	}
 }
@@ -126,7 +173,7 @@ func TestAutomaticAffinityFailover(t *testing.T) {
 	key := ""
 	for i := range 64 {
 		candidate := store.Sum(fmt.Append(nil, i))
-		if p.preferred(candidate) == 1 {
+		if p.preferred(candidate).first == 1 {
 			key = candidate
 			break
 		}

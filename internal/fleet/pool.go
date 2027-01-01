@@ -274,7 +274,7 @@ func (p *Pool) runRemote(ctx context.Context, s *slot, inputs []store.File, subm
 	out, err := p.submit(ctx, s, inputs, submit)
 	if err != nil && !errors.Is(err, worker.ErrAction) && ctx.Err() == nil {
 		p.mu.Lock()
-		next := p.reserve(inputs, -1, s.host, true)
+		next := p.reserve(inputs, preference{first: -1}, s.host, true)
 		if next == nil && p.rustLinks != nil {
 			if idle := s.host.idle(); idle != nil && idle.conn != nil {
 				next = p.reserveSlot(s.host, idle)
