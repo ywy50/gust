@@ -131,8 +131,9 @@ func RustLink(ctx context.Context, name string, args []string) (int, bool) {
 		fmt.Fprintln(os.Stderr, err)
 		return 127, true
 	}
-	if candidate, ok := rustLinkArgs(args); ok {
+	if candidate, prefix, ok := rustLinkArgs(args); ok {
 		trace.Original = args
+		trace.RustLLD = prefix
 		if code, handled := runRustCandidate(ctx, driver, candidate, trace); handled {
 			return code, true
 		}

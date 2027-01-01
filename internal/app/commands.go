@@ -120,6 +120,9 @@ var commands = []command{
 	{name: "doctor", about: "Check this installation", effects: readOnly, options: []option{jsonOption}, result: diagnosis{}},
 	updateCommand("update", "Check for or install a release"),
 	updateCommand("upgrade", "Alias for update"),
+	{name: "uninstall", about: "Preview or remove the current Linux user installation", effects: "non_idempotent", options: []option{
+		dryRun, {Name: "--yes", Type: "boolean", Default: false, Description: "Remove only the verified executable"}, jsonOption},
+		result: upgrade.Removal{}, errors: []string{"verification", "busy", "internal"}},
 	{name: "completion bash", about: "Print the Bash completion script", effects: readOnly},
 	{name: "completion zsh", about: "Print the Zsh completion script", effects: readOnly},
 	{name: "completion fish", about: "Print the Fish completion script", effects: readOnly},

@@ -41,8 +41,12 @@ func TestRustLinkArgs(t *testing.T) {
 	for _, extra := range [][]string{nil, {"-fuse-ld=lld"}, {"-B" + root + "/bin/gcc-ld/", "-fuse-ld=lld"}} {
 		original := slices.Insert(base, 2, extra...)
 		backup := slices.Clone(original)
-		got, ok := rustLinkArgs(original)
-		if !ok || !slices.Equal(got, base) || !slices.Equal(original, backup) {
+		got, prefix, ok := rustLinkArgs(original)
+		wantPrefix := ""
+		if len(extra) == 2 {
+			wantPrefix = extra[0]
+		}
+		if !ok || prefix != wantPrefix || !slices.Equal(got, base) || !slices.Equal(original, backup) {
 			t.Errorf("wrong candidate %q or changed original %q", got, original)
 		}
 	}
@@ -50,16 +54,17 @@ func TestRustLinkArgs(t *testing.T) {
 		"-o", "-L @dir", "-o -", "-o another", "-fuse-ld=mold", "--ld-path=/ld",
 		"-fuse-ld=lld -fuse-ld=lld", "-B/usr/bin -fuse-ld=lld", "-B" + root + "/bin/gcc-ld",
 		"-B" + root + "/bin/gcc-ld -Bcustom -fuse-ld=lld", "-Wl,-T,script", "-flto", "file.ld",
-		"@args.o", "-m32", "-shared", "-static-pie", "-Wl,@opts",
+		"@args.o", "-m32", "-shared", "-static-pie", "-Wl,@opts", "-B/ -fuse-ld=lld",
+		"-L " + root + "/lib", "-L /sdk/../lib/rustlib/" + rustcompile.Host + "/lib",
 	} {
-		if _, ok := rustLinkArgs(append(slices.Clone(base), strings.Fields(extra)...)); ok {
+		if _, _, ok := rustLinkArgs(append(slices.Clone(base), strings.Fields(extra)...)); ok {
 			t.Errorf("would change link with %q", extra)
 		}
 	}
 	for _, i := range []int{0, 1, 8, 9, 12} {
 		changed := slices.Clone(base)
 		changed[i] = "libx.a"
-		if _, ok := rustLinkArgs(changed); ok {
+		if _, _, ok := rustLinkArgs(changed); ok {
 			t.Errorf("would change link without %s", base[i])
 		}
 	}

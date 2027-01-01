@@ -42,9 +42,11 @@ func configureCMake(cmd *exec.Cmd, args []string, launcher string, opts Options)
 
 	env := cmd.Environ()
 	var generator, source string
+	asm := cmakeASM{skip: opts.CPPLauncher == ""}
 	skip := map[string]bool{}
 	for _, entry := range env {
 		key, value, _ := strings.Cut(entry, "=")
+		asm.observe(key)
 		switch key {
 		case cmakeC, cmakeCXX, cmakeLinkC, cmakeLinkCXX:
 			skip[key] = true // Even an empty value is explicit.
@@ -68,7 +70,7 @@ func configureCMake(cmd *exec.Cmd, args []string, launcher string, opts Options)
 		switch {
 		case strings.HasPrefix(arg, "--help"), strings.HasPrefix(arg, "-P"), strings.HasPrefix(arg, "-U"):
 			return
-		case strings.HasPrefix(arg, "-D"), strings.HasPrefix(arg, "-G"), strings.HasPrefix(arg, "-S"):
+		case strings.HasPrefix(arg, "-D"), strings.HasPrefix(arg, "-G"), strings.HasPrefix(arg, "-S"), strings.HasPrefix(arg, "-B"):
 			value := arg[2:]
 			if value == "" {
 				i++
@@ -81,14 +83,21 @@ func configureCMake(cmd *exec.Cmd, args []string, launcher string, opts Options)
 			case "-D":
 				key, _, _ := strings.Cut(value, "=")
 				key, _, _ = strings.Cut(key, ":")
+				asm.observe(key)
 				skip[key] = true
+			case "-B":
+				asm.build = value
 			case "-G":
 				generator = value
 			case "-S":
 				source = value
 			}
-		case arg == "-B" || arg == "-A" || arg == "-T" || arg == "-C" || arg == "--toolchain" ||
-			arg == "--install-prefix" || arg == "--preset" || arg == "--presets-file" || arg == "-LR":
+		case strings.HasPrefix(arg, "-C"), name == "--toolchain", name == "--preset", name == "--presets-file":
+			asm.skip = true
+			if arg == "-C" || arg == "--toolchain" || arg == "--preset" || arg == "--presets-file" {
+				i++
+			}
+		case arg == "-A" || arg == "-T" || arg == "--install-prefix" || arg == "-LR":
 			i++ // A parameter to a configure option, never a source directory.
 		case !strings.HasPrefix(arg, "-") && source == "":
 			source = arg
@@ -102,10 +111,14 @@ func configureCMake(cmd *exec.Cmd, args []string, launcher string, opts Options)
 		source = filepath.Join(cmd.Dir, source)
 	}
 	project := map[string]bool{}
-	if cmakeProjectChoices(source, project) || opts.CPPLauncher == "" {
+	scanned := cmakeProjectChoices(source, project, &asm)
+	if scanned || opts.CPPLauncher == "" {
 		for key := range project {
 			skip[key] = true
 		}
+	}
+	if scanned && opts.CPPLauncher != "" {
+		asm.configure(cmd, generator, launcher, opts)
 	}
 
 	// Env defaults let CMake presets, cache entries, and target properties take precedence (unlike -D).
@@ -121,17 +134,46 @@ func configureCMake(cmd *exec.Cmd, args []string, launcher string, opts Options)
 
 var localInclude = regexp.MustCompile(`(?im)^[ \t]*include\s*\(\s*(?:"([^"\r\n]+\.cmake)"|([^\s()"]+\.cmake)(?:\s|\)))`)
 
+const cmakeFileLimit = 64
+
+func readCMakeFile(root *os.Root, path string, remaining *int64, allowMissing bool) (string, bool) {
+	st, err := root.Stat(path)
+	if allowMissing && os.IsNotExist(err) { // Includes may be OPTIONAL.
+		return "", true
+	}
+	if err == nil && st.Mode().IsRegular() && st.Size() <= *remaining {
+		if f, err := root.Open(path); err == nil {
+			defer f.Close()
+			data, err := io.ReadAll(io.LimitReader(f, *remaining+1))
+			*remaining -= int64(len(data))
+			return string(data), err == nil && *remaining >= 0
+		}
+	}
+	return "", false
+}
+
+func localCMakePath(path, name string) string {
+	if rel, ok := strings.CutPrefix(name, "${CMAKE_CURRENT_LIST_DIR}/"); ok {
+		name = filepath.Join(filepath.Dir(path), rel)
+	}
+	name = strings.TrimPrefix(name, "${CMAKE_CURRENT_SOURCE_DIR}/")
+	if strings.ContainsAny(name, "$;\\") || !filepath.IsLocal(name) {
+		return ""
+	}
+	return filepath.Clean(name)
+}
+
 // Scan bounded literal local files for set(... CACHE ...) launcher defaults that
 // project() would shadow; skip plain set() (overrides anyway) and return false on
 // ambiguity, unreadable files, or limit overflow.
-func cmakeProjectChoices(source string, skip map[string]bool) bool {
+func cmakeProjectChoices(source string, skip map[string]bool, asm *cmakeASM) bool {
 	root, err := os.OpenRoot(filepath.Clean(source))
 	if os.IsNotExist(err) {
 		return true
 	}
 	if err == nil {
 		defer root.Close()
-		if scanCMakeFiles(root, skip) {
+		if scanCMakeFiles(root, skip, asm) {
 			return true
 		}
 	}
@@ -142,32 +184,21 @@ func cmakeProjectChoices(source string, skip map[string]bool) bool {
 
 var cachedLauncher = regexp.MustCompile(`(?i)\bset\s*\(\s*CMAKE_([^\s()]+)_(COMPILER|LINKER)_LAUNCHER\s[^)]*\bCACHE\b`)
 
-func scanCMakeFiles(root *os.Root, skip map[string]bool) bool {
-	const fileLimit = 64
+func scanCMakeFiles(root *os.Root, skip map[string]bool, asm *cmakeASM) bool {
 	remaining := int64(1 << 20)
 	queue := []string{"CMakeLists.txt"}
 	seen := map[string]bool{"CMakeLists.txt": true}
 	for len(queue) > 0 {
 		path := queue[0]
 		queue = queue[1:]
-		st, err := root.Stat(path)
-		if os.IsNotExist(err) { // Includes may be OPTIONAL.
-			continue
-		}
-		if err != nil || !st.Mode().IsRegular() || st.Size() > remaining {
+		text, ok := readCMakeFile(root, path, &remaining, true)
+		if !ok {
 			return false
 		}
-		f, err := root.Open(path)
-		if err != nil {
-			return false
+		asm.observe(text)
+		if path == "CMakeLists.txt" && !asm.skip {
+			asm.project(root, text)
 		}
-		data, err := io.ReadAll(io.LimitReader(f, remaining+1))
-		f.Close()
-		remaining -= int64(len(data))
-		if err != nil || remaining < 0 {
-			return false
-		}
-		text := string(data)
 		for _, m := range cachedLauncher.FindAllStringSubmatch(text, -1) {
 			switch m[1] {
 			case "C", "CXX":
@@ -179,22 +210,17 @@ func scanCMakeFiles(root *os.Root, skip map[string]bool) bool {
 				}
 			}
 		}
-		includes := localInclude.FindAllStringSubmatch(text, fileLimit+1)
-		if len(includes) > fileLimit {
+		includes := localInclude.FindAllStringSubmatch(text, cmakeFileLimit+1)
+		if len(includes) > cmakeFileLimit {
 			return false
 		}
 		for _, m := range includes {
-			name := m[1] + m[2]
-			if rel, ok := strings.CutPrefix(name, "${CMAKE_CURRENT_LIST_DIR}/"); ok {
-				name = filepath.Join(filepath.Dir(path), rel)
-			}
-			name = strings.TrimPrefix(name, "${CMAKE_CURRENT_SOURCE_DIR}/")
-			if strings.ContainsAny(name, "$;\\") || !filepath.IsLocal(name) {
+			name := localCMakePath(path, m[1]+m[2])
+			if name == "" {
 				continue
 			}
-			name = filepath.Clean(name)
 			if !seen[name] {
-				if len(seen) == fileLimit {
+				if len(seen) == cmakeFileLimit {
 					return false
 				}
 				seen[name] = true

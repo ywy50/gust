@@ -121,6 +121,12 @@ func probe(ctx context.Context, driver, name string, clang, cached bool) (string
 	var marker string
 	if cached {
 		marker = probeMarker(driver, path)
+	}
+	return qualify(ctx, driver, name, flag, marker)
+}
+
+func qualify(ctx context.Context, driver, name, flag, marker string, extra ...string) (string, error) {
+	if marker != "" {
 		if data, err := os.ReadFile(marker); err == nil && string(data) == store.Sum([]byte(flag)) {
 			return flag, nil
 		}
@@ -133,6 +139,7 @@ func probe(ctx context.Context, driver, name string, clang, cached bool) (string
 	for _, lang := range []string{"c", "c++"} {
 		output := filepath.Join(dir, "probe-"+lang)
 		cmd := exec.CommandContext(ctx, driver, "-x", lang, "-", flag, "-Wl,-v", "-o", output)
+		cmd.Args = append(cmd.Args, extra...)
 		cmd.Stdin = strings.NewReader("int main(void) { return 0; }\n")
 		cmd.Dir = dir
 		cmd.WaitDelay = time.Second
@@ -163,14 +170,14 @@ func hasBanner(text, name string) bool {
 	return false
 }
 
-func probeMarker(driver, linker string) string {
+func probeMarker(paths ...string) string {
 	cache, err := store.UserDir()
 	if err != nil {
 		return ""
 	}
 	var key strings.Builder
 	key.WriteString("link-probe-v1")
-	for _, path := range []string{driver, linker} {
+	for _, path := range paths {
 		st, err := os.Stat(path)
 		if err != nil {
 			return ""

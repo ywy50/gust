@@ -65,6 +65,7 @@ USAGE
   gust doctor [--json]
   gust update [--check] [--version TAG] [--from DIR] [--json]
   gust upgrade [--check] [--version TAG] [--from DIR] [--json]
+  gust uninstall [--dry-run | --yes] [--json]
   gust completion bash | zsh | fish
   gust schema [COMMAND...]
   gust version [--json]
@@ -181,6 +182,7 @@ EXAMPLES
   gust cache prune --max-size 10G    Keep the most recent results
   gust cache stats --worker gust-1   Inspect the enrolled worker cache
   gust update --check                Look for a newer release
+  gust uninstall --dry-run           Preview removal of the user binary
 `
 
 type options struct {
@@ -379,7 +381,7 @@ func Main(ctx context.Context, args []string, version, revision string) int {
 }
 
 // pages holds the longer help of commands that have one.
-var pages = map[string]string{"workers": workersHelp, "cache": cacheHelp, "doctor": doctorHelp, "completion": completionHelp, "update": upgrade.Help, "upgrade": upgrade.Help}
+var pages = map[string]string{"workers": workersHelp, "cache": cacheHelp, "doctor": doctorHelp, "completion": completionHelp, "update": upgrade.Help, "upgrade": upgrade.Help, "uninstall": uninstallHelp}
 
 // own dispatches Gust management commands, normalizing errors to kind/hint/exit code.
 func own(ctx context.Context, opts options, args []string, version, revision string) (int, error) {
@@ -407,6 +409,8 @@ func own(ctx context.Context, opts options, args []string, version, revision str
 		completion(strings.TrimPrefix(p.name, "completion "), os.Stdout)
 	case "update", "upgrade":
 		return 0, upgrade.Run(ctx, args[1:], version, revision)
+	case "uninstall":
+		return 0, uninstall(ctx, opts, p, os.Stdout, upgrade.Uninstall)
 	case "workers":
 		return workers(ctx, opts, p)
 	case "schema":

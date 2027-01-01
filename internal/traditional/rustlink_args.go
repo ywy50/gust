@@ -74,7 +74,7 @@ func rustLinkSkip(args []string) string {
 
 // Keep rustc's original driver invocation intact for fallback. Accept only
 // native GNU program links, with at most one bundled linker search path.
-func rustLinkArgs(args []string) ([]string, bool) {
+func rustLinkArgs(args []string) ([]string, string, bool) {
 	var lib, bundled string
 	var lld, machine, object, output, native bool
 	keep := make([]string, 0, len(args))
@@ -88,22 +88,25 @@ func rustLinkArgs(args []string) ([]string, bool) {
 		case "-o", "-L":
 			i++
 			if i == len(args) || args[i] == "" || strings.HasPrefix(args[i], "@") || strings.HasPrefix(args[i], "-") {
-				return nil, false
+				return nil, "", false
 			}
 			path := args[i]
 			if arg == "-o" {
 				if output {
-					return nil, false
+					return nil, "", false
 				}
 				output = true
 			} else if filepath.IsAbs(path) && strings.HasSuffix(path, "/rustlib/"+rustcompile.Host+"/lib") {
+				if lib != "" || filepath.Clean(path) != path {
+					return nil, "", false
+				}
 				lib = path
 			}
 			keep = append(keep, arg, path)
 			continue
 		case "-fuse-ld=lld":
 			if lld {
-				return nil, false
+				return nil, "", false
 			}
 			lld = true
 			continue
@@ -113,22 +116,22 @@ func rustLinkArgs(args []string) ([]string, bool) {
 		default:
 			switch {
 			case strings.HasPrefix(arg, "-B/") && bundled == "":
-				bundled = strings.TrimSuffix(arg[2:], "/")
+				bundled = arg
 				continue
 			case strings.HasPrefix(arg, "-l") && len(arg) > 2:
 			case strings.HasPrefix(arg, "-"), strings.HasPrefix(arg, "@"):
-				return nil, false
+				return nil, "", false
 			case strings.HasSuffix(arg, ".o"):
 				object = true
 			case strings.HasSuffix(arg, ".rlib"), strings.HasSuffix(arg, ".a"):
 			default:
-				return nil, false
+				return nil, "", false
 			}
 		}
 		keep = append(keep, arg)
 	}
-	if bundled != "" && (!lld || bundled != filepath.Join(filepath.Dir(lib), "bin/gcc-ld")) {
-		return nil, false
+	if bundled != "" && (!lld || strings.TrimSuffix(bundled[2:], "/") != filepath.Join(filepath.Dir(lib), "bin/gcc-ld")) {
+		return nil, "", false
 	}
-	return keep, machine && object && output && native && lib != ""
+	return keep, bundled, machine && object && output && native && lib != ""
 }

@@ -76,6 +76,12 @@ Keep GCC and Clang precompiled header consumers on the original client command, 
 
 Retire earlier GCC action keys because a PCH and its text could share an entry. Preserve Clang keys. Test plain object and depfile bytes, cached text followed by a new PCH, edits, removal, invalid PCH diagnostics and CMake placement. Distributed PCH production and consumption remain open.
 
+### CMake assembly
+
+Use a [project-specific include](../research/cpp-and-linkers.md#cmake-assembly-rules) only when configuring a new, ordinary Ninja or Unix Makefiles tree with direct workers and a literal project declaring ASM. Store the module beside the durable compile launcher. At directory completion verify the native Linux compiler, stock ASM rule, generator and project choices before prefixing the original object command. Keep links and non-ASM rules unchanged. Do not override project hooks, cache settings, presets, toolchain files or explicit launchers, including empty choices.
+
+Leave action eligibility to the existing compiler parser, tool inspection and dependency scanner. Without a Gust route, the stored launcher executes the original compiler. Verify the generated tree with both generators, including a linked program, actual worker placement, deletion and replay, assembly header edits, fallback and user-defined settings.
+
 ### Turborepo native tasks
 
 Keep Turborepo's npm graph, task cache, arguments, environment policy and concurrency intact. For `gust turbo run` and `gust turbo build` on Linux x86-64, reuse Gust's C and C++ coordinator. Run locally with verified object caching when no workers are configured or `--local` is set. A task may run a parallel native build even with task concurrency one. Respect explicit compiler paths and existing wrapper settings. Delegate management commands, unsupported configurations and `--no-cache` to the installed CLI.

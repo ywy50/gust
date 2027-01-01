@@ -47,6 +47,7 @@ Place Gust options before the tool; arguments after the tool belong to that tool
 | `gust completion bash`, `zsh`, `fish` | [Print a completion script](#shell-completion) |
 | `gust update` | [Check for, install or roll back a release](../cookbook/update.md) |
 | `gust upgrade` | Alias for `gust update` |
+| `gust uninstall` | [Preview or remove the running Linux user binary](#uninstall) |
 | `gust schema` | [Describe every command as JSON](#for-scripts-and-agents) |
 | `gust version` | Print version and revision (`--json` adds platform, Go version, build kind) |
 | `gust help`, `--help`, `-h` | Show summary (`gust help <cmd>` shows one command) |
@@ -84,6 +85,8 @@ Direct Zig, Cargo, Hare, GCC build and experimental Rebrew routes accept `--work
 Each JSON trace line has an `event` field (filter stderr for lines starting with `{`).
 
 With `GUST_LINKER` enabled, `linker` events identify the compiler driver in `command`, the linker in `name` and the decision in `reason`. A `selected` event marks an attempted link. A later `default` with a retry reason means the project linker ran instead.
+
+For eligible native Rust programs, `GUST_LINKER=auto` and `GUST_LINKER=lld` retain a verified [self-contained LLD prefix](../reports/rust-links.md#bundled-lld-through-gcc). A `Rust sysroot` reason precedes `selected`. A failed bundle check leaves the original command with rustc's driver. Explicit linker settings still take precedence.
 
 For [native C and C++ links](../cookbook/traditional.md#native-links), `default` with reason `preserve archive order` keeps the project linker before any probe. This protects archive selection when a later input could introduce a new reference or whole-archive mode remains active.
 
@@ -130,6 +133,26 @@ On misses with C, C++ or assembly sources, Gust gives Zig a fresh local compiler
 On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../designs/zig-c-code.md#translate-c-headers) locally. Look for `command` equal to `translate-c` in `local` and `hit` events. The input can be one project `.h` or `.c` file with ordinary include paths, simple macro names or decimal integer definitions, target, optimization, language standard and libc options. Other versions, computed macro values and unsupported flags stay with Zig. Direct `gust zig translate-c` and its stdout are unchanged.
 
 Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
+
+## Uninstall
+
+On Linux, verify the running user installation and print its path without changing any files. A bare `gust uninstall` also previews.
+
+```sh
+gust uninstall --dry-run
+```
+
+After checking the path, confirm removal of that binary alone.
+
+```sh
+gust uninstall --yes
+```
+
+The only eligible path is `$HOME/.local/bin/gust`. Run as its owner without sudo. The file must be executable, unprivileged and have one hard link. Gust rejects symlinks and requires the home, `.local`, `bin` and executable to belong to the caller without group or other write access. It checks the executing file through `/proc/self/exe` and takes the update lock. There is no install receipt. A manually copied Gust at the same path qualifies too. Use the package manager for a package installation.
+
+Gust keeps the directory, other binaries, caches, configuration, installed skills, sessions and all worker files. No network access is required. Custom installation paths and macOS are outside this command's scope. If a concurrent replacement cannot be restored without overwriting another file, Gust reports the retained file's location.
+
+Both modes accept `--json`, returning `path`, `dry_run` and `removed`. Supplying both `--dry-run` and `--yes`, a destination or worker options is a usage error. An unsafe installation produces `verification`. A contested lock produces `busy`.
 
 ## For scripts and agents
 

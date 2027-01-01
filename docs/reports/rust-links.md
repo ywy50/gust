@@ -51,4 +51,22 @@ scripts/headless.sh go build -o .scratch/gust ./cmd/gust
 scripts/headless.sh bash scripts/rustlink/check.sh .scratch/gust 9
 ```
 
-Omit the round count to check only correctness. The same check runs under `make traditional-smoke`. Other Rust distributions, bundled LLD, large workspaces and larger debug builds still need qualification.
+Omit the round count to check only correctness. The same check runs under `make traditional-smoke`. Other Rust distributions, large workspaces and larger debug builds still need qualification.
+
+## Bundled LLD through GCC
+
+On 2027-01-01 the [offline Rust link check](../../scripts/rustlink/check.sh) exercised the [self-contained linker](../research/rust.md#bundled-lld) on Arch Linux x86-64, Rust and Cargo 1.100.1, GCC 16.2.1 and LLD 23.1.7. At `d266d59`, `GUST_LINKER=lld` removed the compiler's `-B` prefix and failed with an unusable `ld.lld` first on PATH. Plain rustc succeeded. Retaining the prefix produced byte-identical direct and Cargo executables under `lld` and `auto` respectively. Neither route touched the PATH trap. The custom driver ran when explicitly selected. A missing symbol retried with the original arguments, preserving status 1 and the diagnostic after normalizing temporary names and removing trace events.
+
+Arch provides symlinks to distribution LLD and normally omits the prefix. Only the test adapter enabled the compiler's unstable self-contained mode to reproduce that link command. Production passes through explicit rustc linker settings. A [separate test](../../internal/linker/rust_lld_test.go) uses a native forwarding shim and replaces the linker after a successful probe to check invalidation. An upstream Rust installation with its own pair of binaries remains unmeasured.
+
+Local verification passed `make check`, `make traditional-smoke`, Zig 0.17.1 `make smoke`, and `make coverage BASE=d266d59`. The strict change report covered all 56 statements in changed Go blocks. No live workers were used.
+
+The original bundle test incorrectly required selection when the driver was Clang. The [revised check](../../scripts/rustlink/check.sh) identifies rustc's actual driver from the printed link command. With Clang 23.1.7 behind the prefixed GCC alias, direct and Cargo links retained the original command and matched plain output bytes. The ordinary LLD loop and unresolved-symbol check also passed with the self-contained compiler adapter active throughout. Native GCC still had to report `Rust sysroot` before `selected`.
+
+Seven alternating direct builds per route after warming the probes used the ordinary PATH with system LLD available. Both Go-only executables linked the same small Rust input and produced matching bytes. Median wall time was 60 ms before and 50 ms after, a single 10 ms GNU time tick. This is insufficient evidence of a sustained speedup. Median CPU stayed at 60 ms, peak RSS rose from 130,056 to 130,460 KiB and median input/output blocks stayed at 0/912. No remote traffic or compiler cache hit occurred. The 10,000× speed and 99% resource targets remain open.
+
+To repeat the paired measurement, build the baseline from `d266d59` at `.scratch/gust-base` and the candidate at `.scratch/gust`. The comparison requires system LLD too. The correctness check skips the bundle case when the compiler lacks the target files or cannot generate the self-contained command.
+
+```sh
+scripts/headless.sh bash scripts/rustlink/check.sh .scratch/gust 7 .scratch/gust-base
+```

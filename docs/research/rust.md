@@ -56,6 +56,12 @@ Use [Go ELF dynamic symbols and version requirements](https://pkg.go.dev/debug/e
 
 One verified exception is `__tls_get_addr@GLIBC_2.3` from `ld-linux-x86-64.so.2`. Both the original and explicitly selected LLD programs retained that import without a relocation. [LLD's x86-64 TLS relaxation](https://github.com/llvm/llvm-project/blob/main/lld/ELF/Arch/X86_64.cpp#L724-L760) can replace the call with direct thread-local access. Checked 2027-01-01.
 
+### Bundled LLD
+
+Checked 2027-01-01. The [rustc book](https://doc.rust-lang.org/rustc/codegen-options/index.html#link-self-contained) describes the native x86-64 Linux GNU self-contained linker. Rustc supplies a driver prefix and `-fuse-ld=lld`. The [Rust LLD wrapper](https://github.com/rust-lang/rust/blob/master/src/tools/lld-wrapper/src/main.rs) dispatches GNU invocations from `gcc-ld/ld.lld` to the adjacent `../rust-lld`. [GCC's directory options](https://gcc.gnu.org/onlinedocs/gcc/Directory-Options.html) give `-B` precedence over PATH for subprograms and also affect library searches. Removing that prefix can select a different linker or lose an installed linker entirely.
+
+Arch Rust 1.100.1 uses system LLD by default. A local `--print link-args` probe with test-only `RUSTC_BOOTSTRAP=1`, `-Z unstable-options` and `-C link-self-contained=+linker` emitted a joined `-B` pointing at the native target's `bin/gcc-ld`. GCC 16.2.1 resolved `ld.lld` there with `-print-prog-name=ld.lld`. The installed Rust linker entries are symlinks to the distribution's LLD. The upstream two-file installation needs separate qualification. The compiler rejects explicit `+linker` without the unstable option on this distribution.
+
 ## Cargo jobs and sysroot selection
 
 Checked 2027-01-01.

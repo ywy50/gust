@@ -46,6 +46,7 @@ audience: users, operators, contributors
 | C/C++ cache misses over Sortie | [distcc over Sortie](cookbook/distcc.md) |
 | Verify worker distribution and recovery | [Fleet verification](cookbook/fleet.md) |
 | Worker cache cleanup and space accounting | [Cache measurements](reports/worker-cache.md) |
+| Removing a Linux user installation | [Isolated uninstall verification](reports/uninstall.md) |
 | Gentoo package contents and compiler cache hits | [Portage comparison](reports/portage.md) |
 | Force a sandboxed Nix source build | [Declared Zig wrapper and object comparison](reports/nix.md) |
 | Test changes and cache hits | [Verification](cookbook/verification.md) |
@@ -142,6 +143,7 @@ Primary-source notes with dates and takeaways for Gust.
 | --- | --- |
 | [Go 1.27](research/go-1.27.md) | Which language, runtime and library changes should Gust use? |
 | [Go builds](research/go-builds.md) | Which compiler files and processes can move to a worker? |
+| [Uninstall](research/uninstall.md) | How can Gust verify which file is running? |
 | [Reaching machines](research/reaching-machines.md) | How do distcc, icecream, sccache and Remote Execution connect to their machines? |
 | [Worker cache maintenance](research/worker-cache.md) | Where should cache cleanup and its safeguards run? |
 | [Nix build inputs](research/nix.md) | How can a derivation include Gust without changing launcher policy? |

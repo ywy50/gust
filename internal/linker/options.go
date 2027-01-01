@@ -13,6 +13,7 @@ type Options struct {
 	// Rust's linker shim has already classified its arguments. Preserve the
 	// bundled linker arguments for retry and keep traces outside rustc stderr.
 	Rust        bool
+	RustLLD     string // rustc's validated -B prefix, including the option
 	Original    []string
 	TraceWriter io.Writer
 	Verify      func(name string) error

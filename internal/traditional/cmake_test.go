@@ -290,7 +290,7 @@ endif()`)
 		t.Run(tc.name, func(t *testing.T) {
 			put("CMakeLists.txt", tc.body)
 			skip := map[string]bool{}
-			cmakeProjectChoices(project, skip)
+			cmakeProjectChoices(project, skip, &cmakeASM{})
 			if skip[cLauncher] != tc.skipC || skip[cxxLauncher] != tc.skipCXX {
 				t.Fatal(skip)
 			}

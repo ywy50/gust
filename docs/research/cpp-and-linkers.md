@@ -23,6 +23,12 @@ Read 2026-12-31. **Tested** = local experiment with GCC 16.2.1, Clang 23.1.7, or
 | `ccache` skips files modified at/after scan start | [ccache](https://ccache.dev/manual/latest.html) | Enforce same mtime/ctime guard |
 | `CPATH`, `C_INCLUDE_PATH`, `GCC_EXEC_PREFIX`, `COMPILER_PATH`, `SOURCE_DATE_EPOCH` affect output | [GCC env](https://gcc.gnu.org/onlinedocs/gcc/Environment-Variables.html) | Key & forward, or exclude |
 
+## CMake assembly rules
+
+Checked 2027-01-01 against the installed CMake 4.5.2 manual and `Modules/CMakeASMInformation.cmake` on Linux x86-64. The [launcher property](https://cmake.org/cmake/help/v4.5/prop_tgt/LANG_COMPILER_LAUNCHER.html) excludes ASM. A Ninja build with `-DCMAKE_ASM_COMPILER_LAUNCHER=/bin/false` still compiled a `.S` object using the C driver. CMake warned that the variable was unused.
+
+The [project-specific include](https://cmake.org/cmake/help/v4.5/variable/CMAKE_PROJECT_PROJECT-NAME_INCLUDE.html) runs at the end of `project()`. A [deferred call](https://cmake.org/cmake/help/v4.5/command/cmake_language.html) there saw the directory's targets and prepended a test command to the existing [object rule](https://cmake.org/cmake/help/v4.5/variable/CMAKE_LANG_COMPILE_OBJECT.html). Verbose Ninja and Unix Makefiles builds both showed the prefix and original compiler. The [existing parser](../../internal/cppcompile/action.go) admits preprocessed assembly and excludes unknown inputs. Other generators and custom assembly dialects remain unverified.
+
 ## GCC precompiled header consumers
 
 Checked 2027-01-01 on Linux x86-64 with GCC 16.2.1. [GCC searches each directory for a precompiled header](https://gcc.gnu.org/onlinedocs/gcc/Precompiled-Headers.html) before trying the header text. A `.gch` can also be a directory of variants. [Preprocessor options](https://gcc.gnu.org/onlinedocs/gcc/Preprocessor-Options.html) explain how `-fpch-preprocess` enables this search during preprocessing and `-H` identifies valid and invalid candidates. In a private `-M` scan the pair exposed a source-directory `.gch` shadowing a header under `-I`. Plain `-M` reported only the text. With a malformed candidate, `-M` suppressed the warning even though a real compile with `-Werror=invalid-pch` failed.

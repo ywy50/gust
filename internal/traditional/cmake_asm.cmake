@@ -1,0 +1,33 @@
+if(CMAKE_VERSION VERSION_LESS 3.19 OR NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  return()
+endif()
+
+function(_gust_asm_rule)
+  if(NOT CMAKE_GENERATOR MATCHES "^(Ninja|Unix Makefiles)$"
+      OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_CROSSCOMPILING
+      OR NOT CMAKE_ASM_COMPILER_ID MATCHES "^(GNU|Clang)$"
+      OR NOT CMAKE_ASM_COMPILER MATCHES "^(/usr)?/bin/(gcc|cc|clang)$"
+      OR DEFINED CMAKE_USER_MAKE_RULES_OVERRIDE OR DEFINED CMAKE_USER_MAKE_RULES_OVERRIDE_ASM
+      OR DEFINED CMAKE_TOOLCHAIN_FILE
+      OR DEFINED CMAKE_ASM_COMPILER_TARGET OR DEFINED CMAKE_ASM_COMPILER_LAUNCHER
+      OR DEFINED ENV{CMAKE_ASM_COMPILER_LAUNCHER}
+      OR NOT CMAKE_ASM_COMPILE_OBJECT STREQUAL "<CMAKE_ASM_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+    return()
+  endif()
+  get_property(global_rule GLOBAL PROPERTY RULE_LAUNCH_COMPILE SET)
+  get_property(directory_rule DIRECTORY PROPERTY RULE_LAUNCH_COMPILE SET)
+  if(global_rule OR directory_rule)
+    return()
+  endif()
+  get_property(targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(item IN LISTS targets)
+    get_property(launcher TARGET "${item}" PROPERTY ASM_COMPILER_LAUNCHER SET)
+    get_property(rule TARGET "${item}" PROPERTY RULE_LAUNCH_COMPILE SET)
+    if(launcher OR rule)
+      return()
+    endif()
+  endforeach()
+  set(CMAKE_ASM_COMPILE_OBJECT "\"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/gust-cc\" ${CMAKE_ASM_COMPILE_OBJECT}" PARENT_SCOPE)
+endfunction()
+
+cmake_language(DEFER CALL _gust_asm_rule)

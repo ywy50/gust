@@ -71,3 +71,19 @@ func TestMissingDriverCleansUp(t *testing.T) {
 		t.Fatalf("temporary directory contains %v, read error %v", files, err)
 	}
 }
+
+func TestAssemblyPlacement(t *testing.T) {
+	want := map[string]string{"assembly.S": "remote"}
+	remote := compilerEvent{Name: "assembly.S", Event: "remote", Worker: "gust-gcc-fixture"}
+	if err := checkCompilerEvents("cold", []compilerEvent{{Event: "local"}, remote}, want); err != nil {
+		t.Fatal(err)
+	}
+	for _, events := range [][]compilerEvent{
+		nil, {remote, remote}, {{Name: "assembly.S", Event: "local"}},
+		{{Name: "assembly.S", Event: "remote", Worker: "wrong"}},
+	} {
+		if err := checkCompilerEvents("cold", events, want); err == nil {
+			t.Fatalf("accepted invalid assembly placement %v", events)
+		}
+	}
+}

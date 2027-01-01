@@ -59,6 +59,18 @@ func Run(ctx context.Context, driver string, args []string, opts Options) (int, 
 				return 0, false
 			}
 		}
+		if opts.Rust && name == "lld" && opts.RustLLD != "" {
+			if err := probeRustLLD(ctx, driver, opts.RustLLD); err != nil {
+				if ctx.Err() != nil {
+					return 130, true
+				}
+				opts.Report(driver, "default", err.Error())
+				return 0, false
+			}
+			opts.Report(driver, name, "Rust sysroot")
+			args = append(slices.Clip(args), opts.RustLLD)
+			return attempt(ctx, driver, args, name, "-fuse-ld=lld", opts), true
+		}
 		flag, err := Probe(ctx, driver, name)
 		switch {
 		case ctx.Err() != nil:

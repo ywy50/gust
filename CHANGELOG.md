@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Native x86-64 GNU/Linux Rust links with `GUST_LINKER=auto` or `lld` now [keep rustc's verified LLD prefix](docs/reports/rust-links.md#bundled-lld-through-gcc) even when PATH lacks a usable LLD.
 - Rust packages loading procedural macros now compile locally by default. This prevents silent changes when a macro uses a private input. [Self-contained consumers](docs/cookbook/traditional.md#procedural-macro-inputs) can opt in and rebuild once with fresh keys.
 - On Linux, Zig C builds now detect when two headers become links to one file or separate copies, even when their bytes match. Gust verifies leading `../` in header names and leaves ambiguous parent paths uncached. Existing Linux C, translation and system-library cache entries rebuild once.
 - Cancelling a worker connection while its reply is already buffered no longer leaves a client without a transport. This fixes a panic when the build closes its worker pool.
@@ -29,6 +30,8 @@
 
 ### Added
 
+- Route eligible [preprocessed assembly in CMake](docs/reports/cpp-workers.md#cmake-assembly) to direct workers in new native Linux Ninja and Unix Makefiles trees.
+- [`gust uninstall`](docs/contracts/cli.md#uninstall) previews the running Linux user installation. With `--yes` it removes only a verified `~/.local/bin/gust`, preserving settings, caches and worker state.
 - `gust workers set --ranges gust-01..gust-04` enrolls a numeric interval without discovering sessions. Native worker pools resolve names on demand. Existing names with dots stay literal.
 - Eligible stripped Zig C objects can use [project-local `-I` directories](docs/designs/zig-workers.md#project-include-directories) on workers. Gust verifies header selection again before restoring a hit or publishing a new object.
 

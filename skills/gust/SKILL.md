@@ -53,6 +53,8 @@ For Go, check `remote` events for `go compile` and `go asm`. A warm Go cache can
 
 Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it.
 
+For a Linux user install, `gust uninstall --dry-run --json` verifies the running `~/.local/bin/gust` and reports `path`, `dry_run` and `removed`. Only use `gust uninstall --yes` for explicitly authorized removal. It preserves caches, configuration, skills, sessions and worker files. Use the package manager for packaged installations.
+
 Only opt into a different native linker when requested. `GUST_LINKER=auto` probes mold, LLD and Wild. In `--trace=json`, check `linker` events for `reason` equal to `selected` and verify no retry to `default` followed. A `preserve archive order` decision keeps the project linker. Reordering archives can change program behavior.
 
 Bazel and Buck2 emit one `pass` event under `--trace=json`. Verify placement with the native tool. Its own remote configuration still applies under Gust's `--local` and `--no-cache`.
@@ -90,6 +92,8 @@ In Zig summaries, `workers_requested: 0` confirms no worker reservation. A posit
 For Rust link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
 
 For opt-in local Rust links, `GUST_LINKER=auto` tries LLD first. Cargo freshness still applies. Check the final `linker` decision after Cargo exits. A retry or an unsupported selection uses the original linker.
+
+With self-contained Rust LLD, `GUST_LINKER=auto` or `GUST_LINKER=lld` reports `Rust sysroot` before `selected` when the native GCC probe succeeds. A failed probe or a Clang-backed driver keeps the original command.
 
 For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
 

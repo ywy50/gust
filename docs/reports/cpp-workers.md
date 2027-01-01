@@ -9,6 +9,25 @@ date: 2026-12-31
 
 **Gust compiled gRPC, OpenCV, and LLVM on eight 4-CPU VMs with no installed compiler; 596/596 sampled objects matched local GCC byte-for-byte.** Links, archives, and PCH creation stayed local.
 
+## CMake assembly
+
+On 2027-01-01, Linux x86-64 with GCC/G++ 16.2.1 and CMake 4.5.2 built the [mixed-language fixture](../../scripts/cppcheck/worker.go) with Ninja and Unix Makefiles. Before the change, each generator sent six C and C++ actions to the offline worker. Neither sent `assembly.S`. The [guarded object rule](../designs/cpp-workers.md#cmake-assembly) sent all seven eligible actions to the named worker. The C entry point calls C, C++ and assembly symbols from the archive. Objects, archives and the program matched plain CMake byte for byte.
+
+Deleting the build tree with the worker down produced seven client hits. Editing the shared header rebuilt only the affected C and assembly objects remotely. Other header edits retained the assembly hit. Compiler errors and local recovery still matched the plain fixture. The [launcher tests](../../internal/traditional/cmake_asm_test.go) cover explicit and empty settings, a custom target launcher, an unsupported target, builds outside Gust and unchanged rebuilds.
+
+Reproduce from the checkout with GCC, CMake, Make, Ninja and Bubblewrap installed.
+
+```sh
+make build
+scripts/headless.sh go run ./scripts/cppcheck --gust bin/gust --part projects
+```
+
+The hook requires a fresh explicit `-B` tree and literal top-level `project(... ASM)`. The module recognizes native Linux system `cc`, `gcc` and `clang` drivers and the stock compile rule. Only GCC worker placement was measured here. Assembly outside the preprocessed worker input set stays local. This checks placement and outputs, with no live network or speed claim.
+
+At `b9be9a7`, the Go suites for `internal/traditional` and `scripts/cppcheck` exercised all 72 statements in changed blocks against `d266d59`. Both the shell fallback and embedded Zig launcher were checked. `make shimcheck`, `scripts/traditional-smoke.sh --require-shim` and `GUST_TEST_ZIG=zig make check` passed. An earlier run with `ZIG_LOCAL_CACHE_DIR` redirected the unrelated Zig report test away from its synthetic `.zig-cache` output. The Go fixture then reported a cache miss during a concurrent commit. Both passed with the override unset and the checkout fixed at `b9be9a7`.
+
+The [project hook regression test](../../internal/traditional/cmake_asm_test.go) reproduced a missing required include on `d118fe5`. A file loaded through `CMAKE_SOURCE_DIR` set a cache default before `project()`, and Gust's command-line include took precedence. The corrected scanner finds the cached hook and declines ASM injection for unresolved pre-project paths. Real CMake configurations loaded the required hook through both a source-root path and a variable. Both worker generators and the traditional wrapper smoke tests passed afterward. The traditional tool suite covered all 53 changed Go statements in this correction.
+
 ## Four-worker Make and shell check
 
 On 2027-01-01 the [live check](../../scripts/cppcheck/live.sh) ran with Gust at `a7e6fd8` and four Sortie workers. Each row matched all 24 objects and 24 dependency files from a fresh plain GCC build. The check used one slot per worker and forced remote routing to detect local fallback. It verifies placement and correctness, not automatic scheduling speed.

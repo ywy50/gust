@@ -29,6 +29,12 @@ The compiler sees the alias directory in `PATH`. Programs embedding compiler env
 
 `GUST_LINKER` uses the [shared settings](linking.md#settings). Rust `auto` tries LLD, mold and Wild in that order. Disabled by default and with `--no-cache`. Changing the preference takes effect on the next actual link. Leave Cargo's freshness decisions intact.
 
+### Preserve a self-contained LLD selection
+
+For `auto` or `lld`, recognize only [rustc's paired driver options](../research/rust.md#bundled-lld) with one absolute native rustlib directory and its matching `bin/gcc-ld` prefix. Explicit rustc linker arguments still bypass selection. Require a native GCC driver, native executable `ld.lld` and `rust-lld`, and a GCC lookup resolving the exact prefixed entry. Never look up a substitute LLD on PATH for this case.
+
+Probe C and C++ with the same prefix, LLD banner and native execution checks. Key the successful probe on the driver, both linker files and the existing environment inputs. Preserve the prefix on the staged candidate and the complete original command on retry. If any bundled check is unsupported, return the untouched command to the original driver. Verify a real self-contained rustc invocation with a deliberately unusable system linker, a failed link and an explicit driver choice.
+
 ## Failure handling
 
 Preserve explicit settings and fall back to the ordinary route if aliases cannot be prepared. If an accelerated command fails, the [shared retry](linking.md#failure-handling) runs the original driver before returning its diagnostics to rustc. Cancellation stops retries. A missing explicitly requested linker must fail visibly on an eligible link.
