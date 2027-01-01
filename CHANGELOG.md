@@ -17,6 +17,7 @@
 
 ### Changed
 
+- Repeated Zig actions [prefer the same available worker](docs/guides/zig.md#will-the-next-build-go-back-to-worker-a), even from a fresh client cache. Pools of up to 16 workers keep that preference when the worker list is reordered. Automatic routing still fills local slots first.
 - Opt-in native C and C++ links sharing a Gust cache run one at a time when Linux reports [under 4 GiB of available memory](docs/designs/linking.md#memory-pressure-on-c-and-c-links). Driver flags and linker selection stay unchanged. If the private scheduling marker makes the original command too large to start, Gust releases the slot and retries without the marker.
 - On Linux x86-64 with an empty Zig global object cache, Gust can build Zig 0.17.1's own Maker faster using Zig's self-hosted backend. Project flags and explicit runner choices are unchanged. [First-use checks](docs/cookbook/performance.md#measure-maker-without-a-project).
 - On Linux x86-64 with a direct Zig compiler, Gust computes the native target report at compile time. This avoids building the helper's compiler runtime on first use. The original query remains available if the helper cannot compile or run.

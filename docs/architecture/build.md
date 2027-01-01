@@ -78,7 +78,7 @@ Maker's [translation step](../../internal/zig/translate.go) goes through both sh
 
 ### One compilation across the network
 
-The [README overview](../../README.md#how-distributed-compilation-works) shows two workers compiling parts of [one Zig executable](../guides/zig.md). This sequence follows one of those compiler calls. Gust chooses a worker by load and the files it already has. A worker cache hit skips source uploads and compilation. On a miss the worker requests only missing files by hash. The client verifies the result and runs tests and programs locally. If an input changed, Gust discards the result and lets Zig rebuild locally.
+The [README overview](../../README.md#how-distributed-compilation-works) shows two workers compiling parts of [one Zig executable](../guides/zig.md). This sequence follows one compiler call. Gust chooses a worker by availability, load, [action key](../designs/scheduling.md#zig-worker-cache-affinity) and known inputs. A worker cache hit skips source uploads and compilation. On a miss the worker requests only missing files by hash. The client verifies the result and runs tests and programs locally. If an input changed, Gust discards the result and lets Zig rebuild locally.
 
 ```mermaid
 sequenceDiagram
@@ -88,7 +88,7 @@ sequenceDiagram
     participant G as Gust on the client
     participant W as Enrolled worker
     Z->>G: Request one compile
-    Note over G: Choose a worker by load<br/>and cached inputs
+    Note over G: Choose by availability, load,<br/>action key and known inputs
     G->>W: Zig version and toolchain hash
     W-->>G: Matching toolchain verified
     G->>W: Flags, target and input hashes

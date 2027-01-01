@@ -57,6 +57,8 @@ Gust respects wrapped-tool settings (`DISTCC_HOSTS`, `CCACHE_PREFIX`, `RUSTC_WRA
 
 For automatic Zig builds using `--via` or a configured SSH gateway, a [short initial queue](../designs/scheduling.md#short-zig-queues-on-a-cold-gateway) allows up to one second for local slots to free up before connecting. This applies to at most two waiting jobs and never more than the local slot count. A longer queue, a possible kept session or `GUST_ROUTE=remote` starts connections immediately.
 
+On a Zig worker request, [action affinity](../designs/scheduling.md#zig-worker-cache-affinity) breaks availability and load ties. Gust ranks up to 16 names by the action key. Larger pools use enrollment positions, so reordering them can reduce reuse. No setting or persistent client history is required. Busy slots, job order, changed membership or eviction can cause another compilation. Only `remote` with `cached=true` confirms a worker hit.
+
 Make, Ninja, and CMake use workers when `-j` exceeds local CPUs or `GUST_ROUTE=remote` (otherwise installed `ccache`/`sccache`). `gust makepkg` always enables the worker route since package config sets `-j`.
 
 In `auto` mode, Cargo uses workers only when `-j` or `CARGO_BUILD_JOBS` exceeds local slots. Gust doesn't read `build.jobs` in Cargo config. With no workers or enough client slots, Cargo uses installed sccache or Gust's [local Rust cache](../cookbook/traditional.md#cargo-and-rustc). Gust caps local concurrency and overtakes any remote job held >1 min while the client is idle. Rust builds open up to four on-demand Sortie connections per worker (sharing cache, compile capacity, and `GUST_WORKER_SLOTS`), retained for `GUST_KEEPALIVE`.

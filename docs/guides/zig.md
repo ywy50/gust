@@ -18,16 +18,18 @@ The two object files hold machine code. Neither runs by itself. Zig manages thei
 
 ### Will the next build go back to worker A?
 
-**There is no permanent assignment.** After A compiles `add.zig`, A keeps the result and your machine saves a verified copy. The cache key includes the compiler, target, flags and inputs. Another build using the same filename with different code needs a different result.
+**If A was the preferred worker, Gust will prefer A again for the same compile.** A keeps `add.o` and your machine saves a verified copy. Gust uses the cache key to choose a preferred worker, even from another checkout with an empty client cache. The key includes the compiler, target, flags and inputs. Changing the code changes the key even when the filename stays the same.
 
 | Next build | Where `add.o` comes from | Trace |
 | --- | --- | --- |
 | Your machine has a matching result | Gust restores it without contacting a worker. | `hit` |
 | Your machine misses and has a free local slot in automatic mode | Zig compiles it on your machine. | `local` |
 | Gust chooses A and A still has the result | A returns the verified object without running Zig. | `remote` with `cached=true` |
-| Gust chooses B and B has no result | B requests missing inputs and compiles it, even if A has a copy. | `remote` with `cached=false` |
+| A is busy and Gust chooses B, or A lost its cached result | A worker without a matching result requests missing inputs and compiles it. | `remote` with `cached=false` |
 
-The [scheduler](../../internal/fleet/schedule.go) chooses a worker **before** that [worker checks its cache](../../internal/worker/server.go). Availability and load come first. Among equally loaded candidates, Gust [prefers more known input bytes](../../internal/fleet/pool_test.go). It tracks file hashes seen during this build. It has no fleet-wide list of finished objects and does not ask every worker about each job.
+The [scheduler](../designs/scheduling.md#zig-worker-cache-affinity) gives availability and load priority. With up to 16 workers it ranks names, so reversing the list preserves the preference. Larger pools use positions, so keep the list order stable. If `add` and `mul` prefer the same machine, the job that starts second can go elsewhere. Gust can also use file hashes seen during this build to break ties. Only the [chosen worker](../../internal/worker/server.go) checks its cache. There is no permanent assignment or query to every worker.
+
+In a [two-worker trial](../reports/routing.md#live-replay-on-reversed-worker-lists), the second client received the same `add.o` from A after reversing the worker list, with zero source bytes sent. The edited file compiled again.
 
 ## In your project
 
