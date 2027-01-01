@@ -75,6 +75,8 @@ Checked 2027-01-01 at `913a81b`. The [client](../../internal/app/app.go) already
 
 Neither scheme sees queue contention, simultaneous actions preferring the same slot, cache eviction or replacement machines. Only the worker's verified reply establishes a hit. Live fleet gains remain unmeasured.
 
+**Collision probe, 2027-01-01.** Hold four reservations on `gust-0` through `gust-3` at `e035f56`. For hashes of the strings `0`, `3`, `2`, `1`, the preferred workers are 2, 2, 0, 3. Falling back to the first unused position assigns 2, 0, 1, 3. Reversing enrollment changes that to 2, 3, 0, 1. Keeping the other rendezvous scores can preserve the order of remaining candidates without additional hashes.
+
 ## Worker reservations and enrollment
 
 Checked 2027-01-01 on Linux x86-64 at `0a1055b` with Go 1.27.5. The [scheduler](../../internal/fleet/schedule.go) grants a stream before waking the waiter. [Pool.do](../../internal/fleet/route.go) can then observe cancellation and return without passing that stream to a compiler or releasing it. In five offline runs with one Go processor, [synctest.Wait](https://pkg.go.dev/testing/synctest#Wait) established that a second job was queued before releasing the first slot and cancelling the pool context. All five left one busy stream and one active reservation after shutdown. This checks accounting only. No worker process started.
