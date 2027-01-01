@@ -139,7 +139,7 @@ func runCPPBuild(ctx context.Context, opts options, name string, args []string, 
 	}
 	var cfg fleet.Config
 	if !opts.local {
-		cfg, err = fleet.Load(opts.names, opts.via)
+		cfg, err = fleet.LoadPool(opts.names, opts.via)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "gust:", err)
 			return 2

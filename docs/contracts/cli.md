@@ -159,6 +159,14 @@ Exit 1 **without** an error object means the command succeeded and found a probl
 
 ## Worker status
 
+To replace the selection with four explicitly allocated, trusted sessions, use
+
+```sh
+gust workers set --ranges gust-01..gust-04
+```
+
+`--ranges` interprets only the first argument as an inclusive range. Additional names follow in the given order. Both endpoints need the same nonempty prefix and increasing decimal suffixes. If either suffix has leading zeros, use equal widths. Invalid or duplicate names leave the previous enrollment intact. A normal `workers set`, `--workers` or `GUST_WORKERS` always treats dots literally. See [storage and bulk operations](configuration.md#numbered-workers).
+
 `gust workers list` inspects the local keeper without connecting. A session must match the worker name, configured provider command and gateway. Changing the provider or `GUST_SORTIE` can leave the old session open until expiry while the new route shows `closed`.
 
 | Status | Meaning |
@@ -166,6 +174,7 @@ Exit 1 **without** an error object means the command succeeded and found a probl
 | `open` | Verified session waiting for next build |
 | `in use` | Active in a build |
 | `closed` | Next build will open it |
+| `range` | More than 256 names represented by one bracketed declaration. Individual connection states are omitted |
 
 `gust workers check` connects, compares Zig versions, leaves sessions open, prints `ready`/`failed` with detail, and exits 1 if any failed. `--json` outputs `via` and `workers` (`name`, `status`, `detail`; `check` adds `zig`, `toolchain`).
 

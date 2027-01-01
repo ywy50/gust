@@ -142,7 +142,7 @@ func (d *diagnosis) cache() {
 }
 
 func (d *diagnosis) workers(opts options) {
-	c, err := fleet.Load(opts.names, opts.via)
+	c, err := fleet.LoadPool(opts.names, opts.via)
 	if err != nil {
 		d.add("workers", "problem", err.Error(), "Enroll again with gust workers set NAME...")
 		return

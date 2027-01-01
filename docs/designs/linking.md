@@ -46,7 +46,15 @@ Keep the [Zig shim](../../internal/shim/delegate.zig) and fallback launchers as 
 | GCC | `-fuse-ld=lld` (≥9) | `-fuse-ld=mold` (≥12) | `-fuse-ld=wild` (≥16) |
 | Clang | `--ld-path=<abs>` | `--ld-path=<abs>` | `--ld-path=<abs>` |
 
-An unsupported GCC selection fails the probe. An `ARG_MAX` overflow retries the original command. [Rust links](rust-linking.md) preserve Cargo's fingerprints and check runtime versions before publication. Limiting concurrent accelerated links on low-memory hosts remains open. Mold and Wild can spawn up to 32 threads.
+An unsupported GCC selection fails the probe. An `ARG_MAX` overflow retries the original command. [Rust links](rust-linking.md) preserve Cargo's fingerprints and check runtime versions before publication.
+
+### Memory pressure on C and C++ links
+
+After a native driver passes its probe, inspect [Linux memory headroom](../research/cpp-and-linkers.md#memory-pressure-during-concurrent-links). Use the smallest usable estimate from host `MemAvailable` and the current cgroup v2 and its visible parents. For each group subtract its own `memory.current` from the lower finite `memory.high` or `memory.max`. Clamp negative estimates to zero. Ignore missing or malformed readings.
+
+Below 4 GiB of headroom, serialize opt-in C and C++ links sharing the same Gust cache. This heuristic allows for two threaded links at twice the existing 1 GiB compiler estimate each. It does not bound one link's memory. Give other participating links a shared lock so a low-memory arrival waits for active links. Hold the lock through any retry. Contention waits must stop on cancellation. Without usable readings retain normal parallelism. If locking is unavailable, preserve the previous link route.
+
+The rule leaves probes, Rust links, compile-only calls, implicit defaults and ineligible commands alone. No new compiler flags, trace events or user settings. A private marker on the admitted driver and its retry lets a recursive Gust invocation reuse the outer admission. A driver waiting for a nested link must never hold the only slot that link needs. Check fake host and nested cgroup limits, shared and exclusive admission, cancellation, recursion, lock cleanup and real native driver output. Compare identical concurrent links with and without coordination inside a constrained scope.
 
 ## Settings
 
@@ -55,6 +63,7 @@ An unsupported GCC selection fails the probe. An `ARG_MAX` overflow retries the 
 ## Failure handling
 
 Hold the first attempt's diagnostics until it succeeds. On accelerated link failure (unless cancelled), retry once with the original command and its original streams, overwriting partial outputs. Exclude stdin input and other commands unsafe to run twice.
+- If the marked retry cannot start because the [argument and environment limit](../research/cpp-and-linkers.md#memory-pressure-during-concurrent-links) is exceeded, release the lease and start the original command without the marker. Never repeat an original driver that already started.
 - Retry succeeds → emit warning naming linker/program even without `--trace` (for Rust, write warning to trace only since `rustc` parses linker stderr and emits extra output as warnings in ≥1.97).
 - Retry fails → return original linker error verbatim.
 

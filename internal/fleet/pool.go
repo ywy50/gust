@@ -44,6 +44,7 @@ type Pool struct {
 
 	ctx        context.Context
 	config     Config
+	interval   workerRange
 	validate   func() error
 	hello      worker.Hello
 	s          *store.Store
@@ -67,6 +68,7 @@ type Pool struct {
 	active   int
 	last     *slot
 
+	stopDials    bool // a shared prerequisite failed during automatic dispatch
 	gatewayQueue int  // initial automatic Zig queue that can wait for the client
 	gatewayTimer bool // one deadline for the entire build
 }
@@ -130,6 +132,7 @@ func newPool(ctx context.Context, c Config, s *store.Store, hello worker.Hello) 
 		auto:        cmp.Or(c.Route, defaultRoute) == "auto",
 		local:       &limit{free: c.Slots()}, spare: spare, cancel: cancel,
 	}
+	p.interval, _ = c.interval() // Invalid enrollment fails validation before opening.
 	p.validate = sync.OnceValue(func() error { return p.config.Validate() })
 	return p
 }
@@ -222,9 +225,12 @@ func (p *Pool) connect(ctx context.Context, s *slot) error {
 // Check probes one connection per worker before a build and reports results in
 // configuration order regardless of boot latency.
 func (p *Pool) Check() []error {
-	result := make([]error, len(p.config.Workers))
+	if p.interval.count > maxRangeListing {
+		return []error{errors.New("select explicit names to check a large worker range")}
+	}
+	result := make([]error, p.workerCount())
 	var wg sync.WaitGroup
-	for i := range p.config.Workers {
+	for i := range result {
 		p.mu.Lock()
 		if i == len(p.hosts) {
 			h := p.host()

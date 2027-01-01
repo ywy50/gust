@@ -77,8 +77,8 @@ func TestGatewayDeadlineSurvivesQueueTurnover(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 		synctest.Wait()
-		if p.WorkersRequested() != 2 || len(failed) != 2 || <-failed != "gust-1" || <-failed != "gust-2" {
-			t.Fatal("missed the original deadline or failed to try the next worker")
+		if p.WorkersRequested() != 1 || len(failed) != 1 || <-failed != "gust-1" {
+			t.Fatal("missed the original deadline or retried a shared setup failure")
 		}
 		p.local.release()
 		if err := <-second; !errors.Is(err, ErrLocal) {

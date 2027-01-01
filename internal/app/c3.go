@@ -54,7 +54,7 @@ func runC3(ctx context.Context, opts options, args []string) int {
 		return 0
 	}
 	if p.Portable && !opts.local {
-		cfg, err := fleet.Load(opts.names, opts.via)
+		cfg, err := fleet.LoadPool(opts.names, opts.via)
 		if err != nil {
 			e.Event, e.Reason = "pass", err.Error()
 			fmt.Fprintln(os.Stderr, "gust:", err)

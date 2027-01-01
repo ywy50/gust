@@ -29,8 +29,15 @@ type gateway struct {
 // errLogin marks an SSH gateway auth/reachability failure (blocks all workers behind it).
 var errLogin = errors.New("cannot log in to the gateway")
 
+// Changing workers cannot repair a prerequisite common to the whole pool.
+var errPoolSetup = errors.New("worker setup unavailable")
+
+func sharedSetupFailure(err error) bool {
+	return errors.Is(err, errPoolSetup) || errors.Is(err, errLogin)
+}
+
 // relay lazily opens the shared gateway connection (nil if direct; reconnects once on loss).
-func (p *Pool) relay() (*relay.Client, error) {
+func (p *Pool) relay(bin binary) (*relay.Client, error) {
 	g := &p.gateway
 	if p.rustLinks != nil {
 		g = &p.rustLinks.gateway
@@ -40,7 +47,7 @@ func (p *Pool) relay() (*relay.Client, error) {
 	if g.client != nil && g.client.Err() == nil {
 		return g.client, nil
 	}
-	if errors.Is(g.failed, errLogin) {
+	if sharedSetupFailure(g.failed) {
 		return nil, g.failed
 	}
 	if p.config.Via == "" || g.failed != nil || g.opened == 2 || p.spare.Err() != nil {
@@ -50,16 +57,14 @@ func (p *Pool) relay() (*relay.Client, error) {
 		g.t.close()
 		g.t, g.client = nil, nil
 	}
-	bin, err := p.binary()
-	if err == nil {
-		g.t, g.client, err = p.config.openRelay(p.spare, bin)
-	}
+	var err error
+	g.t, g.client, err = p.config.openRelay(p.spare, bin)
 	if err != nil {
 		if p.spare.Err() != nil {
 			return nil, nil
 		}
 		g.failed = err
-		if errors.Is(err, errLogin) {
+		if sharedSetupFailure(err) {
 			return nil, err
 		}
 		p.Unavailable("the relay", err)
@@ -286,7 +291,7 @@ func (m *machine) connectionError() error {
 func (p *Pool) open(ctx context.Context, h *host, m *machine) (*relay.Client, error) {
 	d, err := p.destination(h)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errPoolSetup, err)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -298,9 +303,9 @@ func (p *Pool) open(ctx context.Context, h *host, m *machine) (*relay.Client, er
 	}
 	bin, err := p.binary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errPoolSetup, err)
 	}
-	r, err := p.relay()
+	r, err := p.relay(bin)
 	switch {
 	case err != nil:
 	case r != nil:
@@ -408,7 +413,9 @@ func (c Config) dial(ctx context.Context, bin binary, command func(context.Conte
 		}
 		t, err := launch(cmd, cancel, c.Idle > 0)
 		if err != nil {
-			return nil, err
+			// Local pipes, scratch storage and the provider executable
+			// are shared prerequisites. No session has started yet.
+			return nil, fmt.Errorf("%w: %w", errPoolSetup, err)
 		}
 		t.key = key
 		if client, err = t.greet(ctx, bin, false); err == nil {

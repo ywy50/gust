@@ -189,7 +189,7 @@ func runCargo(ctx context.Context, opts options, args []string) int {
 	}
 	o := traditional.Options{Trace: opts.trace, TraceJSON: opts.json, Local: opts.local, NoCache: opts.bypass}
 	native := func() int { return traditional.Run(ctx, "cargo", args, o) }
-	cfg, err := fleet.Load(opts.names, opts.via)
+	cfg, err := fleet.LoadPool(opts.names, opts.via)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gust:", err)
 		return 2

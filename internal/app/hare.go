@@ -105,7 +105,7 @@ func runHare(ctx context.Context, opts options, args []string) int {
 	if opts.bypass || !hareSupported(args) {
 		return native("original Hare driver or explicit tool settings")
 	}
-	cfg, err := fleet.Load(opts.names, opts.via)
+	cfg, err := fleet.LoadPool(opts.names, opts.via)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gust:", err)
 		return 2

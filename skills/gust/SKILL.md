@@ -116,6 +116,7 @@ gust workers set gust-1 gust-2
 ```
 
 - `gust workers check` opens sessions kept idle for 10 minutes; run `gust workers disconnect` to close them.
+- `gust workers set --ranges gust-01..gust-04` replaces enrollment with one inclusive numeric range. Use only when every member is allocated and trusted. Without `--ranges`, dots are literal. For intervals above 256, list reports `range` and check needs explicit names.
 - Use `gust workers list --json` for kept sessions on the selected provider and gateway. Use `gust workers check --json` to connect. Both include the saved `rustc` path.
 - Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler uses CPU instructions workers lack; `GUST_RUSTC` overrides for one build, and explicit Cargo settings take precedence.
 - Cargo opens up to four Sortie connections per worker (sharing cache and compile capacity), closing at build end.

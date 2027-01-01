@@ -8,6 +8,7 @@
 - On Linux, Zig C builds now detect when two headers become links to one file or separate copies, even when their bytes match. Gust verifies leading `../` in header names and leaves ambiguous parent paths uncached. Existing Linux C, translation and system-library cache entries rebuild once.
 - Cancelling a worker connection while its reply is already buffered no longer leaves a client without a transport. This fixes a panic when the build closes its worker pool.
 - Cancelling a queued job just after worker assignment now releases the unused slot and clears its active count.
+- Automatic routing stops starting connections when the entire pool lacks a usable worker binary, local provider or gateway login. Individual worker failures still try another machine.
 - `gust workers list` distinguishes same-named workers on different provider commands, including those behind a shared SSH gateway.
 - Before first use, local cache verification and cleanup now report zero damage or removable bytes. Previews retain `dry_run: true` and leave the directory absent.
 - Opt-in C and C++ linking preserves the project linker when [archive order](docs/reports/linkers.md#archive-order) could change which definition runs or hide an undefined reference.
@@ -15,6 +16,7 @@
 
 ### Changed
 
+- Opt-in native C and C++ links sharing a Gust cache run one at a time when Linux reports [under 4 GiB of available memory](docs/designs/linking.md#memory-pressure-on-c-and-c-links). Driver flags and linker selection stay unchanged. If the private scheduling marker makes the original command too large to start, Gust releases the slot and retries without the marker.
 - On Linux x86-64 with an empty Zig global object cache, Gust can build Zig 0.17.1's own Maker faster using Zig's self-hosted backend. Project flags and explicit runner choices are unchanged. [First-use checks](docs/cookbook/performance.md#measure-maker-without-a-project).
 - On Linux x86-64 with a direct Zig compiler, Gust computes the native target report at compile time. This avoids building the helper's compiler runtime on first use. The original query remains available if the helper cannot compile or run.
 - Gust sends the worker and compiler greetings while opening each stream. This removes two waits on gateway connections and one on direct connections. Jobs still wait for toolchain verification.
@@ -27,6 +29,7 @@
 
 ### Added
 
+- `gust workers set --ranges gust-01..gust-04` enrolls a numeric interval without discovering sessions. Native worker pools resolve names on demand. Existing names with dots stay literal.
 - Eligible stripped Zig C objects can use [project-local `-I` directories](docs/designs/zig-workers.md#project-include-directories) on workers. Gust verifies header selection again before restoring a hit or publishing a new object.
 
 - Gust can cache and distribute Zig compilations with [plain strings joined by `++` in `@embedFile`](docs/designs/zig-workers.md#concatenated-embed-paths). Other computed paths stay with Zig. Existing action keys are unchanged.

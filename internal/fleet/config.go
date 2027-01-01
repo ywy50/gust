@@ -41,15 +41,22 @@ func (c Config) Validate() error {
 	if err := c.validateProvider(); err != nil {
 		return err
 	}
+	r, err := c.interval()
+	if err != nil {
+		return err
+	}
 	seen := make(map[string]bool, len(c.Workers))
-	for _, name := range c.Workers {
+	for i, name := range c.Workers {
+		if i == 0 && r.count > 0 {
+			continue
+		}
 		if !c.validName(name) {
 			if c.provider() != sortieProvider {
 				return fmt.Errorf("invalid worker name %q", name)
 			}
 			return fmt.Errorf("invalid worker %q, expected gust- followed by a session name", name)
 		}
-		if seen[name] {
+		if seen[name] || r.contains(name) {
 			return fmt.Errorf("duplicate worker %q", name)
 		}
 		seen[name] = true
@@ -130,12 +137,29 @@ func enrollment() (Config, error) {
 	return c, nil
 }
 
-// Load reads only user config, env, and CLI (projects can never inject worker destinations).
+// Load is for bulk operations that need an explicit list.
 func Load(names, via string) (Config, error) {
-	var c Config
+	c, err := LoadPool(names, via)
+	if err != nil {
+		return Config{}, err
+	}
+	return c.Explicit()
+}
+
+// LoadPool preserves compact enrollment. Only the trusted file or an
+// explicit set operation may introduce range syntax.
+func LoadPool(names, via string) (Config, error) {
 	if names == "" {
 		names = os.Getenv("GUST_WORKERS")
 	}
+	if strings.ContainsAny(names, "[]") {
+		return Config{}, errors.New("use literal names in worker overrides, or enroll with gust workers set --ranges")
+	}
+	return load(names, via)
+}
+
+func load(names, via string) (Config, error) {
+	var c Config
 	saved, err := enrollment()
 	if names == "" {
 		if err != nil {
@@ -195,6 +219,9 @@ func (c Config) Ready() error {
 		return err
 	}
 	for _, name := range c.Workers {
+		if r, _ := c.interval(); r.count > 0 {
+			name = r.name(0)
+		}
 		cmd, err := c.Exec(context.Background(), name, "true")
 		if err != nil {
 			return err

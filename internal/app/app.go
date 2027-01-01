@@ -492,7 +492,7 @@ func (b *build) start(exe string, args []string) (int, error) {
 	}
 	var config fleet.Config
 	if !b.opts.local {
-		if config, err = fleet.Load(b.opts.names, b.opts.via); err != nil {
+		if config, err = fleet.LoadPool(b.opts.names, b.opts.via); err != nil {
 			fmt.Fprintln(os.Stderr, "gust:", err)
 			return 2, nil
 		}

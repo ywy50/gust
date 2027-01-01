@@ -19,7 +19,7 @@ Serve 4, 100,000, or 1,000,000,000 workers with identical commands and no fleet-
 | `sortie exec` | ~3.5 s vs ~0.2 s SSH | Paid [once per worker](#one-process-per-machine) |
 | Worker selection | ~6 µs/job at 100k and 1M workers | [Solved](#choose-without-looking-at-everyone) |
 | Shared source upload | Once per worker from client | Client upload bottleneck (open) |
-| Enrollment | Explicit list of names | [One scan per pool](../reports/worker-setup.md#worker-command-preparation). Ranges remain open. |
+| Enrollment | Explicit list or one [numeric interval](#enroll-by-range) plus literal names | [One scan per pool](../reports/worker-setup.md#worker-command-preparation). [Numeric intervals](../reports/worker-setup.md#numeric-worker-enrollment) take constant space per interval. |
 
 ## Design
 
@@ -55,7 +55,11 @@ One relay handles ~1,000 workers; partition larger fleets into gateway **groups*
 
 ### Enroll by range
 
-`gust workers set gust-[1-100000]` stores ranges symbolically and expands names lazily, keeping [explicit enrollment](../architecture/trust.md) with zero auto-discovery.
+Use `gust workers set --ranges gust-01..gust-04 gust-spare` for one inclusive numeric range followed by optional literal names. Without the flag, dots [remain literal](../research/zig-and-scheduling.md#numeric-worker-suffixes). Never infer a range from an environment override or discover sessions. Encode the first entry as `[gust-01..gust-04]` in the trusted file. Older clients reject the brackets instead of silently using a different destination.
+
+Validate both endpoints and every literal before saving. Require the same nonempty prefix, decimal suffixes in increasing order and matching widths when zero-padded. Reject extra ranges, malformed input, overflow and duplicate names, including literals inside the range. Compare membership by formatting the candidate number back to the exact text. Keep the original ordering and provider rules.
+
+Native compiler pools compute a name from its index only when reserving it. Cache maintenance requires a single exact member. Avoid implicitly requesting billions of local graph jobs. For ranges above 256 entries, use the declaration count for the automatic job estimate, summarize the range in listings and require explicit names for bulk operations that materialize the whole list, including `workers check`, distcc and Rebrew. Existing explicit lists and native worker connections retain their existing behavior. Multiple ranges and groups remain future work.
 
 ## What more machines cannot do
 
@@ -67,6 +71,8 @@ Accept ranges in worker names, group lists (`workers`/`via`/`sortie`) in `worker
 
 ## Failure handling
 
+An automatic pool stops requesting new connections after a shared enrollment or binary failure, a failed gateway login or a failure to start the local provider process, including its pipes and temporary log. Preserve the original failure, any connected streams, already reserved work and FIFO local fallback. Separate failures after a provider launches can depend on the chosen machine. Keep trying another worker for those. A new build retries setup.
+
 Single-worker failures fail over and aggregate in summary; relay failures requeue all jobs, reconnect once, then continue on other groups/client; unrunnable relay falls back to per-stream SSH; slow workers are [overtaken](scheduling.md#overtaking-slow-workers); stalled readers block only their own stream window.
 
 ## Implementation steps
@@ -76,7 +82,7 @@ Single-worker failures fail over and aggregate in summary; relay failures requeu
 3. ~~Gateway relay + kept single SSH connection.~~ Done.
 4. ~~Multi-job single worker process.~~ Done.
 5. Relay content-addressed blob cache.
-6. Ranges and groups.
+6. One numeric range implemented. Multiple ranges and groups remain open.
 7. Relay-to-relay chaining.
 
 (Coordinate steps 4–5 with Rust worker protocol changes.)

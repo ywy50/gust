@@ -81,6 +81,16 @@ func Run(ctx context.Context, driver string, args []string, opts Options) (int, 
 }
 
 func attempt(ctx context.Context, driver string, args []string, name, flag string, opts Options) int {
+	var lease *os.File
+	if !opts.Rust && os.Getenv(linkActive) != "1" {
+		lease = linkLease(ctx, lowLinkMemory(os.DirFS("/")))
+		if lease != nil {
+			defer lease.Close()
+		}
+		if ctx.Err() != nil {
+			return 130
+		}
+	}
 	// Failed links can emit gigabytes of undefined references. Spool to
 	// anonymous files, discarding the first diagnostics on a project retry.
 	var output [2]*os.File
@@ -88,14 +98,14 @@ func attempt(ctx context.Context, driver string, args []string, name, flag strin
 		f, err := os.CreateTemp("", "gust-diagnostics-")
 		if err != nil {
 			opts.Report(driver, "default", "cannot stage linker diagnostics")
-			return original(ctx, driver, args, opts)
+			return original(ctx, driver, args, opts, lease)
 		}
 		defer f.Close()
 		_ = os.Remove(f.Name())
 		output[i] = f
 	}
 	opts.Report(driver, name, "selected")
-	cmd := exec.CommandContext(ctx, driver, append(slices.Clip(args), flag)...)
+	cmd := driverCommand(ctx, driver, append(slices.Clip(args), flag), lease)
 	cmd.Stdout, cmd.Stderr = output[0], output[1]
 	err := cmd.Run()
 	if err == nil && opts.Verify != nil {
@@ -118,20 +128,38 @@ func attempt(ctx context.Context, driver string, args []string, name, flag strin
 		return exitCode(err)
 	}
 	opts.Report(driver, "default", "retry after "+name+" failure")
-	code := original(ctx, driver, args, opts)
+	code := original(ctx, driver, args, opts, lease)
 	if code == 0 && !opts.Rust && !opts.TraceJSON {
 		fmt.Fprintf(os.Stderr, "gust: warning: %s failed for %s, project linker succeeded\n", name, filepath.Base(driver))
 	}
 	return code
 }
 
-func original(ctx context.Context, driver string, args []string, opts Options) int {
+const linkActive = "GUST_INTERNAL_LINK_ACTIVE"
+
+// A driver may run a nested build and wait for it. Its children share
+// the admission already held by this process, including during fallback.
+func driverCommand(ctx context.Context, driver string, args []string, lease *os.File) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, driver, args...)
+	if lease != nil {
+		cmd.Env = append(cmd.Environ(), linkActive+"=1")
+	}
+	return cmd
+}
+
+func original(ctx context.Context, driver string, args []string, opts Options, lease *os.File) int {
 	if opts.Original != nil {
 		args = opts.Original
 	}
-	retry := exec.CommandContext(ctx, driver, args...)
+	retry := driverCommand(ctx, driver, args, lease)
 	retry.Stdin, retry.Stdout, retry.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := retry.Run(); err != nil {
+		// argv and env share ARG_MAX. Drop the lease before removing its
+		// recursion marker, and only retry a driver that never started.
+		if lease != nil && retry.Process == nil && errors.Is(err, syscall.E2BIG) {
+			lease.Close()
+			return original(ctx, driver, args, opts, nil)
+		}
 		return exitCode(err)
 	}
 	return 0

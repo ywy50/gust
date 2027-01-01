@@ -83,6 +83,16 @@ The [scheduler benchmark](../../internal/fleet/scale_test.go) skips provider set
 
 The scheduler already records each worker's enrollment index. A private [slice copy](https://pkg.go.dev/slices#Clone) preserves that order independently of the caller. [sync.OnceValue](https://pkg.go.dev/sync#OnceValue) shares a single validation result, including failure, across concurrent opens. Checking both index and exact name avoids keeping a second membership table.
 
+### Numeric worker suffixes
+
+Checked 2027-01-01 at `d266d59`. The [Sortie pattern](../../internal/fleet/config.go) and [other provider patterns](../../internal/fleet/provider.go) already allow dots. In particular, `gust-01..gust-04` is a legal single name. Reinterpreting a saved name or command could authorize additional machines. [Pool reservations](../../internal/fleet/schedule.go) use an ordered index. The [bulk checker](../../internal/fleet/pool.go) allocates a result per machine, so it cannot safely consume an arbitrarily large expansion.
+
+Installed Go 1.27.5 [ParseUint](https://pkg.go.dev/strconv#ParseUint) rejects signs and supports an explicit decimal base and bit size. A suffix must round-trip through decimal formatting with its declared padding. Checking the two endpoints suffices for the current providers because only the trailing decimal digits vary and intermediate names cannot be longer.
+
+### Failures shared by an entire pool
+
+Checked 2027-01-01 at `510cc77`. The [pool](../../internal/fleet/pool.go) uses [sync.OnceValues](https://pkg.go.dev/sync#OnceValues) to retain the worker binary or its load error. Validation also runs once. The [gateway](../../internal/fleet/gateway.go) retains a failed login. The [automatic queue](../../internal/fleet/schedule.go) retried each of these failures against the next name. With one occupied local slot and 64 numbered workers, the offline reproduction reserved all 64 for an injected binary error, a cached login error and an absent fixed provider executable. Adding an invalid trailing entry caused 65 reservations for one validation error. No remote process ran.
+
 ## Short queues on a cold gateway
 
 Checked 2027-01-01 on Linux x86-64 with Zig 0.17.1, Go 1.27.5 and Gust `891f1cb`. The [scheduler](../../internal/fleet/schedule.go) opens a stream per waiting automatic job. Even if the client wins every slot, [pool shutdown](../../internal/fleet/pool.go) waits for those opens and closes the [gateway](../../internal/fleet/gateway.go). The [live setup comparison](../reports/worker-setup.md) measured 4.446 s for four fresh connections.

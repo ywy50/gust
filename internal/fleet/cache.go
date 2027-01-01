@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"slices"
 	"time"
 
 	"gust/internal/relay"
@@ -23,7 +22,7 @@ func Cache(ctx context.Context, name string, req worker.CacheRequest) (worker.Ca
 	if err != nil {
 		return result, report.As("config", "Check gust workers list", err)
 	}
-	if !slices.Contains(c.Workers, name) {
+	if !c.enrolled(name) {
 		return result, report.New("config", "Select one saved worker from gust workers list", "worker %q is not enrolled", name)
 	}
 	bin, err := loadBinary()

@@ -218,6 +218,7 @@ func TestRunNative(t *testing.T) {
 
 func TestRetry(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv("GUST_CACHE_DIR", dir)
 	driver := filepath.Join(dir, "driver")
 	const script = `#!/bin/sh
 printf '%s\n' "$*" >> "$LOG"

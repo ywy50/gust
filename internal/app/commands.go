@@ -107,6 +107,7 @@ var commands = []command{
 	{name: "aarch64-unknown-cosmo-c++", about: "Run Cosmopolitan aarch64 C++ cross compiler with verified caching", tool: true},
 	{name: "workers list", about: "Show your workers without connecting", effects: readOnly, options: []option{jsonOption}, result: workerReport{}, errors: []string{"config"}},
 	{name: "workers set", about: "Replace the selection of trusted sessions", effects: idempotent, options: []option{names,
+		{Name: "--ranges", Type: "boolean", Default: false, Description: "Interpret the first name as an inclusive numeric range"},
 		{Name: "--rustc", Type: "path", Description: "Save an absolute Rust compiler executable for Cargo"}, jsonOption}, result: workerReport{}, errors: []string{"config", "internal"}},
 	{name: "workers check", about: "Connect and compare compilers", effects: idempotent, options: []option{jsonOption}, result: workerReport{}, errors: []string{"config", "not_found", "internal"}},
 	{name: "workers disconnect", about: "Close sessions kept open between builds", effects: idempotent, options: []option{jsonOption}, result: closedReport{}, errors: []string{"network"}},

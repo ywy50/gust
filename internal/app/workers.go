@@ -105,6 +105,7 @@ func patchBinary(args []string) int {
 const workersHelp = `USAGE
   gust [--via=HOST] workers [list | set NAME... | check | disconnect | clear] [--json]
   gust workers set --rustc=/absolute/path/to/rustc NAME...
+  gust workers set --ranges START..END [NAME...]
 
 COMMANDS
   list        Show your workers without connecting
@@ -113,8 +114,14 @@ COMMANDS
   disconnect  Close sessions kept open between builds
   clear       Forget the selection and disconnect. The machines keep running
 
+RANGES
+  --ranges    Expand one increasing numeric interval, then any literal names.
+              Match the prefix and use equal widths for padded suffixes.
+              Without this flag, dots in worker names stay literal.
+
 EXAMPLES
   gust workers set gust-1 gust-2             Use two local Sortie sessions
+  gust workers set --ranges gust-01..gust-04 Use four numbered sessions
   GUST_PROVIDER=ssh gust workers set office  Use a machine you can reach over SSH
   gust --via=buildhost workers set gust-1    Reach Sortie over SSH
   gust workers check                         Verify before building
@@ -137,7 +144,13 @@ func workers(ctx context.Context, opts options, p parsed) (int, error) {
 	case "workers set":
 		opts.names = strings.Join(p.args, ",")
 	}
-	if config, err = fleet.Load(opts.names, opts.via); err != nil {
+	load := fleet.Load
+	if p.has("--ranges") {
+		load = fleet.LoadRanges
+	} else if p.name == "workers list" {
+		load = fleet.LoadPool
+	}
+	if config, err = load(opts.names, opts.via); err != nil {
 		return 0, report.As("config", enroll, err)
 	}
 	switch p.name {
@@ -215,10 +228,15 @@ func show(c fleet.Config, asJSON bool) (int, error) {
 }
 
 func workerList(c fleet.Config, busy map[string]bool) workerReport {
+	if explicit, err := c.Explicit(); err == nil {
+		c = explicit
+	}
 	r := workerReport{Via: c.Via, Rustc: c.Rustc, Workers: []workerStatus{}}
 	for _, name := range c.Workers {
 		w := workerStatus{Name: name, Status: "closed", Detail: c.Reach()}
-		if active, ok := busy[name]; ok {
+		if strings.HasPrefix(name, "[") {
+			w.Status = "range"
+		} else if active, ok := busy[name]; ok {
 			w.Status = "open"
 			if active {
 				w.Status = "in use"

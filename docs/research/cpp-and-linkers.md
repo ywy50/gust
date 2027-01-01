@@ -79,6 +79,14 @@ Two exclusions emerged in local checks on 2027-01-01. Wild 0.11.0 weakened a str
 
 Another Wild 0.11.0 difference affects repeated object paths. Linking the same constructor object twice by name executed its constructor once. GNU BFD, LLD and mold ran it twice. Two different names for the same inode also ran it twice with Wild. Check paths after response file expansion.
 
+### Memory pressure during concurrent links
+
+Checked 2027-01-01 using the installed Linux manuals, the live memory counters and Gust's existing [compiler slot calculation](../../internal/fleet/route.go). [MemAvailable](https://man7.org/linux/man-pages/man5/proc_meminfo.5.html) estimates host memory available without swapping. Inside a 3 GiB headless scope it still reported over 38 GiB. [The unified cgroup hierarchy](https://man7.org/linux/man-pages/man7/cgroups.7.html) exposes a process's group through `/proc/self/cgroup`. [MemoryHigh and MemoryMax](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html) apply at the unit and parent slices. In the test scope `memory.max` reported 3,221,225,472 bytes, `memory.high` was unlimited and `memory.current` tracked group usage.
+
+[Linux flock](https://man7.org/linux/man-pages/man2/flock.2.html) associates each shared or exclusive lock with an open file description. A child with a separate open can detect contention without blocking. Closing the last descriptor releases its lock. [Worker slots](../../internal/worker/slots.go) already use this model with cancellable polling. The launcher processes that drive native links cannot share a Go semaphore.
+
+Checked the installed [execve manual](https://man7.org/linux/man-pages/man2/execve.2.html) on 2027-01-01. Arguments and environment share the Linux size limit. At `902190b`, an argument vector accepted by `/bin/true` caused `E2BIG` before startup after the recursion marker was added. The marked original retry returned 126. A retry without that marker must first release the lease to avoid blocking a recursive driver.
+
 ### Archive search order
 
 Checked 2027-01-01. [GNU ld](https://sourceware.org/binutils/docs/ld/Options.html) resolves outstanding references when it reaches an archive. Groups can rescan archives and `--whole-archive` forces all members into the link. All `-L` paths apply to every `-l`, including earlier ones. [LLD](https://lld.llvm.org/ELF/warn_backrefs.html) can extract a member when a later input first needs it. Its backward-reference warning misses competing definitions in two archives.

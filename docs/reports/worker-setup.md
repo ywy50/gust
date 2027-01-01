@@ -11,6 +11,48 @@ Four concurrent requests to save a missing patch base allocated **38,481 bytes**
 
 Separately, [queuing greetings while streams open](../designs/hot-path.md#cold-worker-setup) saved **273 ms** in the median pair of live four-worker connection checks. Both acknowledgments and toolchain verification still precede a job. The relay and compiler protocols are unchanged.
 
+## Numeric worker enrollment
+
+On 2027-01-01 the [offline benchmark](../../internal/fleet/range_test.go) constructed a fresh pool, validated enrollment, authorized the worker at index 99,999 and closed the pool. Three samples of eight iterations per case on Linux x86-64, Ryzen 9 7950X, Go 1.27.5, two Go processors and a 3 GiB headless limit. Input lists were prepared before timing. No compiler, VM or connection ran.
+
+| Selection | Median time (range) | Median allocated bytes | Median allocations |
+| --- | ---: | ---: | ---: |
+| 100,000 explicit names | 23.13 ms (22.69–23.74) | 5,102,054 | 270 |
+| 100,000 names in one interval | 2.14 µs (1.83–2.95) | 1,183 | 13 |
+| One billion names in one interval | 1.99 µs (1.48–2.08) | 1,183 | 13 |
+
+At 100,000 names the compact selection was about 10,830× faster and allocated 99.98% fewer bytes. The whole-build targets remain open. Fresh work still runs the compiler. Hits still check inputs and restore verified outputs.
+
+Race tests for the app and fleet packages passed with Zig 0.17.1, including direct and relayed stand-ins. Against `d266d59` the first profile exercised 108 of 112 changed statements. Adding invalid enrollment and exact cache-member checks raised this to 110 of 112. The offline environment lacked C3. A second run at `08d8b77` with the [checksum-verified C3 0.8.7 compiler](../../scripts/c3check.sh) on `PATH` covered both C3 loader statements and the shared setup failure cases below. All 135 changed statements relative to `913a81b` ran.
+
+Reproduce with the static C3 distribution and Zig on the command search path.
+
+```sh
+mkdir -p .scratch
+GUST_TEST_ZIG=zig scripts/headless.sh go test -count=1 -timeout 5m -race -covermode=atomic -coverprofile=.scratch/ranges.out ./internal/app ./internal/fleet
+scripts/headless.sh go run ./scripts/changecheck --base 913a81b --require-full .scratch/ranges.out
+```
+
+The offline `make fleetcheck` on Zig 0.17.1 initially opened a second session. The fixture's nested socket path exceeded the [keeper's 100-byte limit](../../internal/fleet/keep.go). Repeating with a shorter private `TMPDIR` passed native, cross-target, session reuse, C object, cache and recovery checks. The suite used four explicit stand-ins. The [range tests](../../internal/fleet/range_test.go) separately verified the same direct and gateway transports with numbered names.
+
+Repeat the measurements independently of the [CLI preservation tests](../../internal/app/worker_ranges_test.go).
+
+```sh
+GOMAXPROCS=2 scripts/headless.sh go test ./internal/fleet -run '^$' -bench '^BenchmarkRangeSelection$' -benchtime=8x -count=3
+```
+
+### Automatic routing after failed setup
+
+On 2027-01-01 the [offline regression](../../internal/fleet/bootstrap_failure_test.go) held the only local slot while two jobs queued in sequence against 64 numbered workers. At `510cc77`, the first job exhausted the [entire selection](../research/zig-and-scheduling.md#failures-shared-by-an-entire-pool) on a shared binary, login or provider failure. At `c510aef`, each case reserved **one worker** and reported one failure in total. Invalid enrollment, missing SSH and unavailable temporary storage had the same bounded behavior. Both jobs obtained a local slot in order. Already reserved opens can still finish.
+
+A separate case removed the fixture provider after one successful connection. That stream still served the next request. The [individual outage case](../../internal/fleet/scale_test.go) continued to a healthy third worker. Eight focused race repetitions, the full fleet package race suite, vet and the four-stand-in Zig 0.17.1 fleet check passed. The strict profile exercised all 23 changed statements since `510cc77`.
+
+Repeat the shared and worker-specific failure checks without live infrastructure.
+
+```sh
+GOMAXPROCS=2 scripts/headless.sh go test -race ./internal/fleet -run '^Test(AutomaticSharedSetupFailure|AutomaticSetupFailureKeepsConnectedWorker|WaitingJobTriesAnotherMachine|GatewayDeadlineSurvivesQueueTurnover|BurstStartsGatewayImmediately|WithoutARelayWorkersConnectDirectly)$' -count=8 -timeout=90s
+```
+
 ## Cancellation during a greeting
 
 The [fleet failure](https://github.com/ywy50/gust/actions/runs/53142980186) on 2027-01-01 reached pool shutdown with a client and no transport. A [deterministic test](../../internal/fleet/bootstrap_test.go) cancels the context while writing the greeting and makes a complete peer reply available immediately. Before the fix this returned both a client and a cancellation error. The calling dial closed the transport on error, leaving the machine with a client that could neither be reused nor closed safely.

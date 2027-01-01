@@ -62,7 +62,7 @@ func runGo(ctx context.Context, opts options, args []string) int {
 	if len(args) == 0 || args[0] != "build" || opts.local || opts.bypass || runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return plain("local Go driver")
 	}
-	cfg, err := fleet.Load(opts.names, opts.via)
+	cfg, err := fleet.LoadPool(opts.names, opts.via)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gust:", err)
 		return 2

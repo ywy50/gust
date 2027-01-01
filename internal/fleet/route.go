@@ -46,6 +46,9 @@ func (c Config) Slots() int {
 func (c Config) BuildCapacity(limit uint64) uint64 {
 	local := min(limit, uint64(c.Slots()))
 	workers := uint64(len(c.Workers))
+	if r, _ := c.interval(); r.count > 0 && r.count <= maxRangeListing {
+		workers += uint64(r.count - 1)
+	}
 	perWorker := uint64(max(1, c.WorkerSlots))
 	if workers > 0 && perWorker > (limit-local)/workers {
 		return limit

@@ -73,7 +73,7 @@ func (p *Pool) destination(h *host) (destination, error) {
 	if err := p.validate(); err != nil {
 		return destination{}, err
 	}
-	if h.order < 0 || h.order >= len(p.config.Workers) || p.config.Workers[h.order] != h.name {
+	if h.order < 0 || h.order >= p.workerCount() || p.workerName(h.order) != h.name {
 		return destination{}, errors.New("unsafe machine name")
 	}
 	return destination{p.config, h.name}, nil
@@ -83,7 +83,7 @@ func (c Config) destination(name string) (destination, error) {
 	if err := c.Validate(); err != nil {
 		return destination{}, err
 	}
-	if !slices.Contains(c.Workers, name) {
+	if !c.enrolled(name) {
 		return destination{}, errors.New("unsafe machine name")
 	}
 	return destination{c, name}, nil

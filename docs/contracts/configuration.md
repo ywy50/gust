@@ -40,7 +40,7 @@ For [worker cache maintenance](cli.md#worker-cache), `--worker` selects one entr
 | `GUST_ZIG_SHIM` | `auto` | `auto`, `zig`, `go` or an absolute path to a trusted shim |
 | `GUST_TRACE` | off | `1` for readable traces, `json` for supported action and delegation events as JSON |
 | `GUST_CPP_SCAN_JOBS` | CPU count | C and C++ dependency scans at once, from 1 to 1024 |
-| `GUST_LINKER` | `default` | Preserve the project linker, or request `auto`, `mold`, `lld` or `wild` for [native C and C++](../cookbook/traditional.md#native-links) or [local Rust links](../cookbook/traditional.md#local-rust-linker-selection). [Doctor](cli.md#installation-check) checks the selected drivers |
+| `GUST_LINKER` | `default` | Preserve the project linker, or request `auto`, `mold`, `lld` or `wild` for [native C and C++](../cookbook/traditional.md#native-links) or [local Rust links](../cookbook/traditional.md#local-rust-linker-selection). Under [Linux memory pressure](../designs/linking.md#memory-pressure-on-c-and-c-links), participating C and C++ links share one slot per cache. [Doctor](cli.md#installation-check) checks the selected drivers |
 | `GUST_RUST_LOCAL_JOBS` | `GUST_LOCAL_JOBS`, or its default | Local Rust compilers at once on Gust's direct Cargo route, with or without workers, from 1 to 1024 |
 | `GUST_RUST_SCAN_JOBS` | same as `GUST_RUST_LOCAL_JOBS` | Rust dependency scans at once, from 1 to 1024 |
 | `GUST_RUST_LOCAL_PACKAGES` | none | Comma-separated Cargo package names to compile locally, including packages whose macros require private inputs |
@@ -81,6 +81,12 @@ An optional `provider` field uses the same values as `GUST_PROVIDER`. Without it
 Each worker pool takes a private copy of the ordered names. Before opening any connection it validates the entire selection, including unused entries. A changed enrollment applies to subsequent pools.
 The optional `slots` field uses the same values as `GUST_WORKER_SLOTS`, which overrides it.
 Set `"rebrew": true` in the trusted worker configuration to enable the experimental compiler route for ordinary `gust rebrew` calls. This setting defaults to false and project files cannot add worker destinations.
+
+### Numbered workers
+
+[Range enrollment](cli.md#worker-status) saves the first entry as a single string such as `[gust-01..gust-04]`. Brackets are reserved for the trusted file. Older clients reject this entry. A literal `gust-01..gust-04` still names one worker. Use concrete names for overrides and single-worker cache operations. Every name must satisfy the chosen provider's rules.
+
+Native compiler pools resolve numbered workers on demand. For intervals through 256 members, Gust lists and checks every name and includes them all in the automatic job estimate. Larger intervals count as one declaration for that estimate. Supply the project's own parallelism flag when needed. Gust summarizes larger intervals in `workers list` and requires explicit names for bulk consumers such as `workers check`, distcc and Rebrew. Existing explicit lists have no new limit. When selecting an override, resupply any required gateway and provider settings.
 
 ## Files
 
