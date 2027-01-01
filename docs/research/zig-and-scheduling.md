@@ -67,6 +67,14 @@ Zig's [environment check](https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/st
 | 0.17 builds its runner once per Zig install (independent of `build.zig`) | [0.17 notes](https://ziglang.org/download/0.17.0/release-notes.html) | Safe to memoize runner per install |
 | `zig build --listen=-` (editor protocol) and `--watch` (incremental) | 0.17 notes | Pass through to Zig |
 
+## Finding a previous Zig result
+
+Checked 2027-01-01 at `913a81b`. The [client](../../internal/app/app.go) already has the full portable [action key](../../internal/zig/plan.go) before asking for a slot. The [scheduler](../../internal/fleet/schedule.go) opens unused machines in enrollment order. Its file table covers this build only. The selected [worker](../../internal/worker/server.go) looks up the action before requesting missing files. Reordering a pair of workers can therefore turn a hit into a compilation on a fresh client.
+
+[Bazel's remote cache](https://bazel.build/remote/caching#overview) distinguishes action results from content blobs. Knowing that a machine has an input says little about the exact target, flags or output. [ccache 4.14.4](https://ccache.dev/manual/latest.html#_configuration_syntax) uses rendezvous hashing to choose a cache shard by name. Scoring each name survives reordering but scales linearly with membership. [Jump consistent hash](https://arxiv.org/pdf/1406.2294#page=5) instead chooses a numbered bucket in expected logarithmic time without a table. Appending buckets leaves keys on their old bucket or moves them to a new one. Reordering names changes the meaning of those numbers.
+
+Neither scheme sees queue contention, simultaneous actions preferring the same slot, cache eviction or replacement machines. Only the worker's verified reply establishes a hit. Live fleet gains remain unmeasured.
+
 ## Worker reservations and enrollment
 
 Checked 2027-01-01 on Linux x86-64 at `0a1055b` with Go 1.27.5. The [scheduler](../../internal/fleet/schedule.go) grants a stream before waking the waiter. [Pool.do](../../internal/fleet/route.go) can then observe cancellation and return without passing that stream to a compiler or releasing it. In five offline runs with one Go processor, [synctest.Wait](https://pkg.go.dev/testing/synctest#Wait) established that a second job was queued before releasing the first slot and cancelling the pool context. All five left one busy stream and one active reservation after shutdown. This checks accounting only. No worker process started.
