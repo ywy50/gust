@@ -400,7 +400,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	var recorded *compilerReply
 	var read atomic.Pointer[rustcompile.ReadError]
 	compileLocal := func(ctx context.Context) (store.Result, error) {
-		if err := read.Load(); err != nil {
+		if err := read.Load(); err != nil && len(a.Unsent) != 0 {
 			return store.Result{}, err // a worker tries again with all contents
 		}
 		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
