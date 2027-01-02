@@ -167,6 +167,8 @@ func TestTestPrograms(t *testing.T) {
 		reason  string
 	}{
 		{"test harness", link("--test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"library tests", link("--test", "-Adead_code_pub_in_binary", "-Dwarnings"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"unknown joined option", link("--test", "-Zunpretty"), nil, false, "unsupported compiler option"},
 		{"own harness", link("--cfg", "test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
 		{"check", emit("metadata", "--test"), []string{"leaf-abc.d", "libleaf-abc.rmeta"}, false, ""},
 		{"hardened", link("--test", "-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,max-page-size=4096"), nil, true, ""},
@@ -174,11 +176,12 @@ func TestTestPrograms(t *testing.T) {
 		{"library named as a test", append(leafArgs(), "--test"), nil, false, "unsupported test crate type"},
 		{"repeated", link("--test", "--test"), nil, false, "unsupported compiler option"},
 		{"value", link("--test=yes"), nil, false, "unsupported compiler option"},
-		{"map file", link("--test", "-C", "link-arg=-Wl,-Map=out.map"), nil, false, "unsupported linker option"},
-		{"path after a keyword", link("--test", "-C", "link-arg=-Wl,-z,now,/tmp/extra.o"), nil, false, "unsupported linker option"},
-		{"script", link("--test", "-C", "link-arg=-Wl,-T,link.ld"), nil, false, "unsupported linker option"},
-		{"response file", link("--test", "-C", "link-arg=@args"), nil, false, "unsupported linker option"},
-		{"several arguments", link("--test", "-C", "link-args=-Wl,-z,now"), nil, false, "unsupported code generation option"},
+		{"map file", link("--test", "-C", "link-arg=-Wl,-Map=out.map"), nil, false, "linker arguments need the client"},
+		{"path after a keyword", link("--test", "-C", "link-arg=-Wl,-z,now,/tmp/extra.o"), nil, false, "linker arguments need the client"},
+		{"script", link("--test", "-C", "link-arg=-Wl,-T,link.ld"), nil, false, "linker arguments need the client"},
+		{"response file", link("--test", "-C", "link-arg=@args"), nil, false, "linker arguments need the client"},
+		{"several arguments", link("--test", "-C", "link-args=-Wl,-z,now"), nil, false, "linker arguments need the client"},
+		{"joined", link("--test", "-Clink-arg=-Wl,-z,now"), nil, true, ""},
 	} {
 		p, err := Parse(tc.args)
 		reason := ""
@@ -188,5 +191,38 @@ func TestTestPrograms(t *testing.T) {
 		if reason != tc.reason || err == nil && (p.isNativeLink() != tc.link || tc.outputs != nil && !slices.Equal(p.outputNames(), tc.outputs)) {
 			t.Errorf("%s: link %t, outputs %v, %q", tc.name, p.isNativeLink(), p.outputNames(), reason)
 		}
+	}
+}
+
+// Cargo passes RUSTFLAGS to every crate. Linker arguments matter only where
+// rustc links.
+func TestLinkerArguments(t *testing.T) {
+	flags := []string{"-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,noexecstack", "-Clink-arg=-pie", "-C", "link-args=-a -b", "-Clink-args=-c"}
+	args := func(kind, emit string) []string {
+		args := append(leafArgs(), flags...)
+		args[slices.Index(args, "lib")] = kind
+		args[slices.Index(args, "--emit=dep-info,metadata,link")] = "--emit=" + emit
+		return args
+	}
+	for _, tc := range []struct {
+		kind, emit, want string
+	}{
+		{"lib", "dep-info,metadata,link", ""},
+		{"rlib", "dep-info,link", ""},
+		{"lib", "dep-info,metadata", ""},
+		{"bin", "dep-info,metadata", ""}, // cargo check
+		{"bin", "dep-info,link", "linker arguments need the client"},
+		{"proc-macro", "dep-info,link", "linker arguments need the client"},
+	} {
+		p, err := Parse(args(tc.kind, tc.emit))
+		if got := ""; err != nil && err.Error() != tc.want || err == nil && tc.want != got {
+			t.Errorf("%s with %s: %v, want %q", tc.kind, tc.emit, err, tc.want)
+		}
+		if err == nil && !slices.Contains(p.Args, "link-arg=-Wl,-z,relro,-z,now") {
+			t.Errorf("%s: the action lost the option", tc.kind)
+		}
+	}
+	if _, err := Parse(append(leafArgs(), "-Clinker=/tmp/cc")); err == nil {
+		t.Error("accepted another joined option")
 	}
 }

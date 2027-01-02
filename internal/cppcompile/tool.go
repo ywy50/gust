@@ -65,7 +65,8 @@ func (b Bundle) compilerName() string {
 var libraryName = regexp.MustCompile(`^[A-Za-z0-9_+.-]+$`)
 
 func systemProgram(path string) bool {
-	return absolute(path) && (within(path, "/usr/bin") || within(path, "/bin") || within(path, "/usr/lib/gcc"))
+	// Ubuntu 24.04 keeps cc1 and cc1plus in libexec.
+	return absolute(path) && (within(path, "/usr/bin") || within(path, "/bin") || within(path, "/usr/lib/gcc") || within(path, "/usr/libexec/gcc"))
 }
 
 var crossTargets = []string{"aarch64-linux-gnu", "mipsel-linux-gnu"}

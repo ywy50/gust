@@ -2,10 +2,14 @@ package app
 
 import (
 	"bytes"
+	"encoding/binary"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -282,5 +286,161 @@ func TestCObjectRejectsStaleHit(t *testing.T) {
 	}
 	if _, _, err := b.compile(p); !os.IsNotExist(err) {
 		t.Fatal("expected private cache failure", err)
+	}
+}
+
+// Built directly, Zig names the object of its own code after a random
+// directory, such as .zig-cache/tmp/0123abcd/demo_zcu.o. List the members of
+// a static library with the plain name for that one. Offsets depend on the
+// lengths of names, so leave them out.
+func libraryMembers(t *testing.T, data []byte) []string {
+	t.Helper()
+	rest, ok := bytes.CutPrefix(data, []byte("!<arch>\n"))
+	if !ok {
+		t.Fatalf("not a static library: %.20q", data)
+	}
+	var out []string
+	var names []byte
+	for len(rest) > 60 {
+		name := strings.TrimRight(string(rest[:16]), " ")
+		size, err := strconv.Atoi(strings.TrimRight(string(rest[48:58]), " "))
+		if err != nil || size > len(rest)-60 {
+			t.Fatal("damaged static library", err)
+		}
+		body := rest[60 : 60+size]
+		rest = rest[min(60+size+size%2, len(rest)):]
+		switch {
+		case name == "//":
+			names = body
+			continue
+		case name == "/" && len(out) == 0:
+			body = body[4+4*binary.BigEndian.Uint32(body):] // the symbol names
+		case name == "/":
+			continue // a second index for Windows
+		case strings.HasPrefix(name, "/"):
+			at, err := strconv.Atoi(name[1:])
+			if err != nil || at >= len(names) {
+				t.Fatal("damaged member name", name)
+			}
+			end := bytes.IndexAny(names[at:], "\n\x00")
+			name = string(names[at : at+end])
+		}
+		if base := filepath.Base(strings.TrimSuffix(name, "/")); strings.Contains(base, "_zcu.") {
+			name = base
+		}
+		out = append(out, name+"\x00"+string(body))
+	}
+	return out
+}
+
+// A miss compiles C code in a private cache. Its path must not reach any
+// output, and every output must be the one that Zig builds alone.
+func TestPrivateCacheStaysPrivate(t *testing.T) {
+	zig := setupCObject(t)
+	for name, data := range map[string]string{
+		"one.c": "#include \"one.h\"\nint one(void) {return ONE;}\n", "one.h": "#define ONE 1\n", "main.c": "int one(void);\nint main(void) {return one() - 1;}\n",
+		"second.cpp": "#include \"one.h\"\nextern \"C\" int second(void) {return ONE + 1;}\n",
+		"mixed.zig":  "extern fn one() c_int;\nexport fn three() c_int { return one() + 2; }\n",
+	} {
+		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := os.Getenv("GUST_CACHE_DIR")
+	type form struct {
+		name string
+		args []string
+	}
+	static := []form{
+		{"demo.a", []string{"build-lib", "one.c"}},
+		{"demo.a", []string{"build-lib", "one.c", "second.cpp"}},
+		{"demo.a", []string{"build-lib", "one.c", "mixed.zig"}},
+	}
+	others := []form{
+		{"demo.o", []string{"build-obj", "one.c"}},
+		{"demo.o", []string{"build-obj", "second.cpp"}},
+		{"libdemo.so", []string{"build-lib", "-dynamic", "one.c", "second.cpp"}},
+		{"demo", []string{"build-exe", "one.c", "main.c"}},
+	}
+	check := func(f form, target, cache string, flags ...string) {
+		t.Helper()
+		// Debug information for Windows stores the path of the object, and
+		// Gust does not publish Zig 0.16's libraries that mix Zig and C.
+		// Zig has to build those itself.
+		windowsDebug := strings.Contains(target, "windows") && slices.Contains(flags, "-fno-strip")
+		mayDelegate := windowsDebug || slices.Contains(f.args, "mixed.zig")
+		name := f.name
+		if strings.Contains(target, "windows") {
+			name = "demo.lib"
+		}
+		args := slices.Concat(f.args, flags, []string{"-target", target, "-OReleaseSmall", "-lc", "--name", "demo", "--cache-dir", cache, "-femit-bin=" + name})
+		label := strings.Join(args, " ")
+		output := func() []byte {
+			t.Helper()
+			out, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(label, err)
+			}
+			if err := errors.Join(os.Remove(name), os.RemoveAll(cache)); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		var plain [2][]byte
+		for i := range plain {
+			if out, err := exec.CommandContext(t.Context(), zig, args...).CombinedOutput(); err != nil {
+				t.Fatal(label, err, string(out))
+			}
+			plain[i] = output()
+		}
+		varies := !bytes.Equal(plain[0], plain[1])
+		if varies && !windowsDebug && !slices.Equal(libraryMembers(t, plain[0]), libraryMembers(t, plain[1])) {
+			t.Fatalf("%s: plain Zig varies in more than its random directory", label)
+		}
+		for hits := range int64(2) {
+			b := &build{ctx: t.Context(), opts: options{local: true}}
+			code, err := b.start(zig, args)
+			if err != nil && mayDelegate {
+				if _, statErr := os.Stat(name); !errors.Is(statErr, os.ErrNotExist) {
+					t.Errorf("%s: published an output before refusing it: %v", label, err)
+				}
+				t.Logf("%s stays with Zig: %v", label, err)
+				return
+			}
+			if code != 0 || err != nil {
+				t.Fatal(label, code, err)
+			}
+			if b.hits.Load() != hits || b.local.Load() != 1-hits {
+				t.Errorf("%s: wanted %d hits, got %d", label, hits, b.hits.Load())
+			}
+			got := output()
+			for _, private := range []string{store, "c-object-"} {
+				if bytes.Contains(got, []byte(private)) {
+					t.Errorf("%s: output contains %s", label, private)
+				}
+			}
+			if !bytes.Equal(got, plain[0]) && !(varies && !windowsDebug && slices.Equal(libraryMembers(t, got), libraryMembers(t, plain[0]))) {
+				t.Errorf("%s: output differs from plain Zig", label)
+			}
+		}
+	}
+	for _, target := range []string{"native", "aarch64-linux-musl", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu"} {
+		for _, f := range static {
+			check(f, target, ".zig-cache", "-fstrip")
+			check(f, target, ".zig-cache", "-fno-strip")
+		}
+	}
+	// The names contain the cache directory, so another one is another library.
+	for _, cache := range []string{filepath.Join(here, "deep/er/cache"), filepath.Join(t.TempDir(), "outside")} {
+		check(static[0], "native", cache)
+	}
+	for _, f := range others {
+		check(f, "native", ".zig-cache", "-fstrip")
+		check(f, "native", ".zig-cache", "-fno-strip")
 	}
 }
