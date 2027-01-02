@@ -252,6 +252,14 @@ func measuredBuild(t *testing.T, root, binary string, cfg fleet.Config, e automa
 		case "first", "fresh", "clean":
 			cmd = s.command(ctx, binary, append([]string{"--trace=json", "zig"}, args...)...)
 		}
+		if name == "fresh" && detail.copies != nil {
+			snapshot, err := detail.copies.inspect(trial, seed, e.Arm)
+			if err != nil {
+				must(detail.save(struct{ Incomplete string }{e.Arm}))
+				t.Fatal(err)
+			}
+			must(detail.save(snapshot))
+		}
 		var raw []byte
 		var elapsed time.Duration
 		if runMeasured != nil {
@@ -289,6 +297,11 @@ func measuredBuild(t *testing.T, root, binary string, cfg fleet.Config, e automa
 				if local.RemoteCompiles+local.ClientHits+local.WorkerHits+local.Retries+local.Passes != 0 || local.LocalCompiles != s.size+6 {
 					t.Fatalf("unexpected local trace %+v", local)
 				}
+				if detail.copies != nil {
+					trace, err := zigcheck.Parse(raw)
+					must(err)
+					must(detail.copies.prepare(trace, reference, s.size))
+				}
 			}
 			must(detail.verify(name))
 			must(os.RemoveAll(s.dir))
@@ -306,6 +319,9 @@ func measuredBuild(t *testing.T, root, binary string, cfg fleet.Config, e automa
 		must(err)
 		if detail != nil && detail.replay != nil {
 			must(detail.save(row))
+			if name == "fresh" && detail.copies != nil {
+				must(detail.copies.match(trace))
+			}
 			if name == "clean" && (row.ClientHits != s.size+6 || row.Requested != 0 || row.DirectoryRequests != 0) {
 				t.Fatal("retained Gust results did not restore every job locally")
 			}

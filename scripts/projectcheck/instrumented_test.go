@@ -29,6 +29,7 @@ var liveOptimization = flag.String("live-optimization", "small", "Zig optimizati
 var liveTrial = flag.Int("live-trial", 1, "new workload number for this pair")
 var probeOnly = flag.Bool("probe-only", false, "check the five observers without building")
 var repeatCache = flag.Bool("repeat-cache", false, "rebuild the original inputs with empty and retained client stores")
+var checkCopies = flag.Bool("check-copies", false, "independently verify worker copies before a separate same-input rebuild")
 
 type meter struct {
 	cmd    *exec.Cmd
@@ -50,6 +51,7 @@ type instrumented struct {
 	Controls  []control
 	journal   *os.File
 	replay    []workScreen
+	copies    *copyProbe
 }
 
 type control struct {
@@ -512,8 +514,14 @@ func TestInstrumentedLoad(t *testing.T) {
 		t.Fatal("expected 32 client slots, four Sortie workers and 36 graph jobs")
 	}
 	kind := "observed"
+	if *checkCopies && !*repeatCache {
+		t.Fatal("-check-copies requires -repeat-cache")
+	}
 	if *repeatCache {
 		kind = "replay"
+		if *checkCopies {
+			kind = "inventory"
+		}
 		if err := checkOriginalPair(*liveTrial, *liveSize, workloadLabel()); err != nil {
 			t.Fatal(err)
 		}
@@ -548,6 +556,9 @@ func TestInstrumentedLoad(t *testing.T) {
 		var r instrumented
 		if *repeatCache {
 			r.replay = make([]workScreen, 0, 2)
+			if *checkCopies {
+				r.copies = &copyProbe{observers: &m}
+			}
 		}
 		r.journal, err = os.OpenFile(path+"."+side+".timings", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
