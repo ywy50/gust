@@ -20,65 +20,62 @@ if(page==='rebuilds'){
   const el=id=>byId('rebuild-'+id);
   const available=data.loads.filter(l=>l.runs.some(r=>r.replay));
   const query=new URLSearchParams(location.search);
-  const project=el('project'),version=el('version');
-  const phases=['Plain Zig','Gust with workers off','Empty client Gust store','Retained client Gust store'];
+  const phases=['Plain Zig','Gust, workers off','Gust with workers, your computer starts empty','Gust, your computer kept its files'];
+  const load=available.find(l=>l.profile.trial===Number(query.get('trial')))??available[0];
+  let trial=load.profile.trial,version=query.get('version')==='baseline'?'baseline':'candidate';
   const duration=us=>us<1e6?fmt(Math.round(us/1000))+' ms':fmt(us/1e6)+' s';
-  project.innerHTML=available.map(({profile:p})=>'<option value="'+p.trial+'">'+fmt(p.size)+' programs · '+
-    fmt((p.extra+2)*p.records)+' fields each</option>').join('');
-  project.value=String((available.find(l=>l.profile.trial===Number(query.get('trial')))??available[0]).profile.trial);
-  version.value=query.get('version')==='baseline'?'baseline':'candidate';
+  const title=({size,extra,records})=>fmt(size)+' programs with '+fmt((extra+2)*records)+' fields each';
 
   function display(){
-    const {profile:{trial,size},runs}=available.find(l=>l.profile.trial===Number(project.value));
-    const {side,result,replay=[]}=runs.find(r=>r.side===version.value);
+    const {profile:{size},runs}=available.find(l=>l.profile.trial===trial);
+    const {side,result,replay=[]}=runs.find(r=>r.side===version);
     const pair=rebuildPair(runs);
     el('pair').hidden=!pair.length;
     const compare=(name,show)=>[name,...pair.map(show)];
-    if(pair.length)el('compare').innerHTML=table('Automatic rebuild with an empty client Gust store.',
-      ['','Before discovery','With discovery'],[
-        compare('Original worker programs recovered',r=>fmt(r.recovered)+' of '+fmt(r.remote)),
-        compare('Cache hits across all jobs',r=>fmt(r.hits)+' of '+fmt(size+6)),
-        compare('Cache misses across all jobs',r=>fmt(r.misses)),
-        compare('Elapsed time',r=>fmt(r.seconds)+' s'),
-        compare('Accepted jobs and directory traffic',r=>fmt(r.bytes)+' B')
+    if(pair.length)el('compare').innerHTML=table('Building the same code again when your computer starts empty.',
+      ['','Old version','New version'],[
+        compare('Files workers made the first time and sent back now',r=>fmt(r.recovered)+' of '+fmt(r.remote)),
+        compare('Jobs reused',r=>fmt(r.hits)+' of '+fmt(size+6)),
+        compare('Jobs compiled',r=>fmt(r.misses)),
+        compare('Build time',r=>fmt(r.seconds)+' s'),
+        compare('Data exchanged',r=>fmt(r.bytes)+' bytes')
       ]);
     el('first').href='?tab=sustained&trial='+trial;
     el('permalink').href='?tab=rebuilds&trial='+trial+'&version='+side;
     const [,local,fresh,clean]=replay;
-    const max=Math.max(1,...replay.filter(r=>r.verified).map(r=>r.WallUS));
-    el('bars').innerHTML=phases.map((name,i)=>{
-      const row=replay[i];
-      const time=row?.verified?duration(row.WallUS):row?'Unverified':'Pending';
-      const width=row?.verified?100*row.WallUS/max:0;
-      return '<div class="rebuild-line"><span>'+name+'</span><strong>'+time+'</strong></div>'+
-        '<div class="bar" aria-hidden="true"><span class="'+['','','worker','restore'][i]+'" style="width:'+width+'%"></span></div>';
+    // One scale for both versions, so the bars can be compared.
+    const max=Math.max(1,...runs.flatMap(r=>(r.replay??[]).filter(row=>row.verified).map(row=>row.WallUS)));
+    el('name').textContent=title(available.find(l=>l.profile.trial===trial).profile);
+    el('bars').innerHTML=armNames.map(arm=>{
+      const rows=runs.find(r=>r.side===arm)?.replay??[];
+      return '<div><h3>'+labels[arm]+'</h3>'+phases.map((name,i)=>{
+        const row=rows[i];
+        const time=row?.verified?duration(row.WallUS):row?'Unverified':'Pending';
+        return '<div class="rebuild-line"><span>'+name+'</span><strong>'+time+'</strong></div>'+
+          '<div class="bar" aria-hidden="true"><span class="'+['','','worker','restore'][i]+'" style="width:'+(row?.verified?100*row.WallUS/max:0)+'%"></span></div>';
+      }).join('')+'</div>';
     }).join('');
+    showAnswer(runs,size);
     el('details').hidden=!fresh?.verified;
-    if(!fresh?.verified){
-      el('answer').textContent='The same-code comparison for this version is still in progress. Only verified times appear below.';
-      return;
-    }
+    if(!fresh?.verified) return;
     const r=fresh.reuse;
     const difference=fresh.WallUS-local.WallUS;
     const elapsed=difference===0?'the same time as':fmt(Math.abs(difference)/1e6)+(difference<0?' s less than':' s longer than');
     const recovered=result.remote?' That includes '+fmt(r.same+r.other)+' of the '+fmt(result.remote)+
-      ' that workers supplied on the first build.':'';
-    el('answer').textContent='Workers returned '+fmt(r.hits)+' of '+fmt(size)+' programs from cache.'+recovered+
-      ' The build took '+elapsed+' local compilation.'+
-      (clean?.verified?' Keeping Gust’s local results restored every job in '+duration(clean.WallUS)+'.':'');
-    el('origin').textContent='On the first build, workers supplied '+fmt(result.remote)+' programs. On the rebuild with an empty client store, '+
-      'workers reused '+fmt(r.hits)+' and compiled '+fmt(r.compiled)+' more. The client compiled '+fmt(r.local)+
-      ', including '+fmt(r.overtakes)+' where it finished before a worker.';
+      ' they made for the first build.':'';
+    el('origin').textContent='Your computer started empty. Workers sent back '+fmt(r.hits)+' of '+fmt(size)+' finished programs.'+recovered+
+      ' They compiled '+fmt(r.compiled)+' more. Your computer compiled '+fmt(r.local)+', including '+fmt(r.overtakes)+
+      ' where it finished before a worker. The build took '+elapsed+' compiling everything on your computer.';
     el('machines').innerHTML=table('Numbered programs only. The last three columns describe the rebuild.',
-      ['Machine','First build','Hit through directory','Hit on submission','Compiled again'],
+      ['Machine','Supplied first time','Sent back, found by lookup','Sent back, found by chance','Compiled again'],
       r.workers.map((w,i)=>['Worker '+(i+1),fmt(result.places[i+1]),fmt(w.found),fmt(w.hits-w.found),fmt(w.compiled)]));
     el('stores').textContent='The build has '+fmt(size)+' numbered programs and six supporting jobs. A hit restores a result. A miss runs a compiler.';
     const counts=(name,hits,misses)=>[name,fmt(hits),fmt(misses),percent(hits/(size+6))];
     el('hits').innerHTML=table('Automatic scheduling with the same inputs on each build.',
-      ['Build','Hits','Misses','Hit rate'],[
+      ['Build','Reused','Compiled','Share reused'],[
         counts('First build',result.hits,result.misses),
-        counts('Empty client',r.allHits,r.misses),
-        ...(clean?.verified?[counts('Retained client',clean.reuse.allHits,clean.reuse.misses)]:[])
+        counts('Your computer starts empty',r.allHits,r.misses),
+        ...(clean?.verified?[counts('Your computer kept its files',clean.reuse.allHits,clean.reuse.misses)]:[])
       ]);
     el('sources').textContent='Workers returned '+fmt(r.same)+' cached programs they had supplied on the first build. '+
       fmt(r.other)+' came from a different worker. For '+fmt(r.client)+' worker hits, the client had supplied the original program. '+
@@ -101,6 +98,21 @@ if(page==='rebuilds'){
       saveCsv(csv,'rebuild-'+trial+'-'+side);
     };
   }
-  project.onchange=version.onchange=display;
+  // The new version leads. An older one fills in while it is being measured.
+  function showAnswer(runs,size){
+    const run=[...armNames].reverse().map(arm=>runs.find(r=>r.side===arm)).find(r=>r?.replay?.[3]?.verified);
+    if(!run){
+      el('answer').textContent='The same-code comparison is still in progress. Only verified times appear below.';
+      return;
+    }
+    const [plain,,fresh,clean]=run.replay;
+    el('answer').innerHTML='<b>If your computer kept its files, the build takes '+duration(clean.WallUS)+' instead of '+duration(plain.WallUS)+' with plain Zig.</b> '+
+      'If it starts empty, workers can send back what they made. Here that was '+fmt(fresh.reuse.hits)+' of '+fmt(size)+' programs, and the build took '+duration(fresh.WallUS)+'.';
+  }
+  el('project').hidden=available.length<2;
+  pills('rebuild-project','Which project?',available.map(({profile})=>[profile.trial,title(profile)]),trial);
+  pills('rebuild-version','Which version of Gust?',armNames.map(arm=>[arm,labels[arm]]),version);
+  el('project').onchange=({target})=>{trial=Number(target.value);display()};
+  el('version').onchange=({target})=>{version=target.value;display()};
   display();
 }

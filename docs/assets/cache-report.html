@@ -106,7 +106,9 @@ details[open]>summary{font-size:1.15rem}
 #machine-lines{margin:12px 0}
 .load-line{display:grid;grid-template-columns:5rem 1fr;align-items:center;gap:10px;margin-bottom:9px;font-size:.93rem}
 .load-line svg{display:block;width:100%;height:40px;background:var(--soft)}
-#load-select{max-width:100%}
+.project-button{padding:0;border:0;background:none;color:var(--link);font-weight:700;text-align:left;text-decoration:underline;text-underline-offset:.2em}
+.project-button[aria-pressed=true]{background:none;color:var(--ink);text-decoration:none}
+.plain td span{display:block;color:var(--muted);font-size:.86rem;line-height:1.4}
 footer{border-top:1px solid var(--line);margin-top:20px;padding:20px 0 48px;color:var(--muted);font-size:.94rem}
 footer p{margin:0 0 6px}
 .revs{display:flex;flex-wrap:wrap;gap:4px 20px}
@@ -247,13 +249,10 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 }
 .rebuild-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:12px;line-height:1.4}
 .rebuild-line strong{white-space:nowrap}
-#rebuilds-view select{max-width:100%}
 #rebuilds-view .bar{height:13px;margin:5px 0 16px}
 #rebuilds-view .bar span{background:var(--client)}
 #rebuilds-view .bar .worker{background:var(--worker)}
 #rebuilds-view .bar .restore{background:#6145a5}
-#rebuilds-view .pickers label{min-width:0}
-#rebuilds-view .pickers select{display:block;margin-top:4px}
 @media(max-width:1060px){
  .page-groups{order:1;width:100%}
  .top nav{padding-top:18px}
@@ -272,6 +271,11 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
  .top nav{gap:0 14px;font-size:.88rem}
  .top nav a{padding-block:6px}
  #tests tr{display:grid;grid-template-columns:repeat(4,1fr)}
+ #load-overview{font-size:.88rem}
+ #load-overview tr{display:grid;grid-template-columns:2fr 2fr 1fr 1fr}
+ #load-overview tr>:first-child{grid-column:1/-1;border:0;padding-bottom:0}
+ #load-overview thead th:first-child{display:none}
+ #load-overview td,#load-overview thead th{text-align:left;padding-left:0;padding-right:8px}
  #tests tr>:first-child{grid-column:1/-1;border:0;padding-bottom:0}
  #tests thead th:first-child{display:none}
  #tests td,#tests thead th{text-align:left;padding-left:0;padding-right:10px}
@@ -311,14 +315,20 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 
 <main id="sustained-view" class="wrap" hidden>
  <section id="measured-load">
-  <p class="answer" id="load-answer"></p>
-  <div class="choices"><label for="workload">Project</label><select id="workload"></select> <a id="workload-link" href="?tab=sustained">Link to this project</a></div>
-  <p class="note" id="workload-note"></p>
-  <p>The client is the computer that starts the build. We measure the same inputs with plain Zig, Gust before it supported workers, and each version of Gust with workers off and on. Gust decides where to compile when workers are on.</p>
+  <p class="answer" id="load-verdict"></p>
+  <p>The client is the computer that starts the build. We built each project with workers off and on, once with the old version of Gust and once with the new one. With workers on, Gust decides where to compile. <b>Choose a project to see its details.</b></p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Every project with workers off and on"><table id="load-overview" class="plain"></table></div>
+  <p class="note">Times are seconds for one build, so small differences mean little. Each version built its own new code. The two versions differ in how they find finished files on workers.</p>
+ </section>
+ <section id="load-project">
+  <h2 id="load-name"></h2>
+  <p id="workload-note"></p>
+  <p id="load-answer"></p>
   <div class="scroll" tabindex="0" role="region" aria-label="Elapsed time including baselines"><table id="load-times"></table></div>
-  <p class="note">Each column uses new inputs. The old and new Gust versions differ in how they find cached results on workers. A dash means the measurement is pending. We compare times only after the outputs match plain Zig.</p>
-  <div id="load-outcomes"></div>
+  <p class="note">Both columns are single builds. A dash means the measurement is pending. We compare times only after the outputs match plain Zig.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="What the workers did"><table id="load-outcomes"></table></div>
   <p><a id="load-rebuild" href="?tab=rebuilds">See what happened when we built the same code again</a></p>
+  <p class="note"><a id="workload-link" href="?tab=sustained">Link to this project</a> · <a href="#measured-load">Back to all projects</a></p>
   <details id="similar-work" hidden>
    <summary>Compare 309 large programs with 8,192 small ones</summary>
    <div class="inside">
@@ -337,14 +347,10 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
    </div>
   </details>
   <details id="load-summary">
-   <summary>Compare the projects</summary>
+   <summary>How much work was each program?</summary>
    <div class="inside">
-    <h3>How expensive was each program?</h3>
     <div class="scroll" tabindex="0" role="region" aria-label="Measured CPU cost of each project"><table id="load-costs"></table></div>
-    <p>We add up the CPU time of plain Zig and its children, including the six supporting jobs, then divide by the number of programs. The cost per program includes project overhead. A build using several CPUs can accumulate many CPU seconds in one second of elapsed time.</p>
-    <h3>How much did workers contribute?</h3>
-    <div class="scroll" tabindex="0" role="region" aria-label="Cost of each workload"><table id="load-overview"></table></div>
-    <p>Each row is a complete comparison on one set of inputs. More code and different compiler optimization settings change compilation cost. Compare automatic scheduling with workers off within the same row.</p>
+    <p>We add up the CPU time of plain Zig and its children, including the six supporting jobs, then divide by the number of programs. The cost per program includes project overhead. A build using several CPUs can accumulate many CPU seconds in one second of elapsed time. More code and different compiler optimization settings change the cost.</p>
    </div>
   </details>
   <details id="load-accounting" hidden>
@@ -357,14 +363,73 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   <details id="load-traces">
    <summary>What was each machine doing, second by second?</summary>
    <div class="inside">
-    <label for="load-select">Choose a build</label>
-    <select id="load-select"></select>
+    <fieldset id="load-version" class="options pills"></fieldset>
+    <fieldset id="load-route" class="options pills"></fieldset>
     <div id="machine-lines"></div>
     <p class="note">Time runs left to right. Each line goes from zero to the full capacity of that machine. We sample the numbered Zig compilers about every 20 ms. Short compilations and partial lifetimes can be missed. A flat zero means the observer saw no compiler CPU use.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Measured work by machine"><table id="load-cpu"></table></div>
     <p id="load-busy"></p>
     <p class="note">A compiler can be waiting for data. Seeing 32 processes in a scan does not establish that all 32 CPUs were busy. To check simultaneous use, all five responses must arrive within the same second. Only CPU ticks inside those requests count toward the requirement. The graphs include extra ticks observed between requests. We retain late samples but give them no credit for simultaneous use.</p>
     <button id="load-download">Download per-second CPU samples as CSV</button>
+   </div>
+  </details>
+  <p class="note"><a href="#load-plan">Workload calculation and test plan</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/live-load.md">8,192-program report</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#automatic-allocation-with-a-full-client">Saturated scheduler test through one million workers</a></p>
+ </section>
+ <section>
+  <h2>Background</h2>
+  <details id="load-plan">
+   <summary>How do we choose the size of a project?</summary>
+   <div class="inside">
+    <p>The first pilot counted results but did not record when all five machines were compiling. The follow-up measures the client and each worker every second from the first run, even when workers return nothing.</p>
+    <p>At the fastest rate seen in the larger builds, two minutes takes 4,387 programs. We start with 8,192. There is no maximum size. If the queue empties too soon, we increase its length. If work stays available but machines are underused, we increase the work per program and the amount of independent work ready at once.</p>
+    <p>We keep measuring when a build falls short. Only the 100 new pairs wait for both versions to qualify. <a href="https://github.com/ywy50/gust/blob/main/docs/designs/sustained-compilation.md#follow-up-with-measurements-on-all-five-machines">Read the full plan</a>.</p>
+   </div>
+  </details>
+  <details id="load-goal">
+   <summary>What does a build have to show before we repeat it 100 times?</summary>
+   <div class="inside">
+    <ol class="checks">
+     <li><b>Workers compile at least 25% of the programs.</b> We count only newly compiled programs that the client accepted. Reused results, reserved workers, discarded work and the six supporting jobs do not count.</li>
+     <li><b>4 of 4 workers take part.</b> Each one has to deliver a newly compiled program in the same build. The files and exit values must match plain Zig. Each version is checked separately.</li>
+     <li><b>Everyone is busy at the same time.</b> The client must use at least 85% of its CPU while every worker uses at least half a CPU for compiling. This must hold in at least half of the seconds measured, over 30 seconds or more, in every build. We confirm all three requirements in three additional pairs.</li>
+    </ol>
+   </div>
+  </details>
+  <details id="pilot">
+   <summary>Our first try, with up to 4,096 programs</summary>
+   <div class="inside">
+    <p>Each version built one project with 512 independent Zig programs that parse JSON. We doubled the number of programs at each step, up to 4,096, alternating which version ran first. Each build got new code and an empty client cache. Workers kept their caches.</p>
+    <p class="note">The client is a Ryzen 9 7950X. It reaches four virtual machines on the X570 computer through an SSH gateway. In the <a href="?route=natural#proof">earlier test with 160 programs</a>, the client was the X570 computer itself. Both the hardware and the connection are different now.</p>
+    <p id="screen-answer"></p>
+    <p>We wanted at least a quarter of each build to come from the four workers. Both versions fell short, so we stopped before checking simultaneous CPU use or starting the 100 new pairs of builds. This pilot tells us where new programs came from. It cannot tell us how much work a second checkout would reuse.</p>
+    <p class="note">The old version can reuse a result if the worker it contacts has a copy. The new version can also look up which worker already has that exact result.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Programs supplied by workers"><table id="screen-sizes"></table></div>
+    <h3>Why did the client still do most of the work?</h3>
+    <p>When a local slot frees up, Gust can start the same job the worker is handling. If the client finishes first, Gust uses its result. This happened 398 times across the eight builds with the usual settings. The trace cannot tell us how far the workers got on those jobs.</p>
+    <details id="pilot-details">
+     <summary>Programs compiled on each machine</summary>
+     <div class="scroll" tabindex="0" role="region" aria-label="Programs by machine"><table id="screen-machines"></table></div>
+     <p>Each program counts once, on the machine that supplied its result. Every installed file and program exit value matched plain Zig. No job needed a retry or bypassed the check.</p>
+    </details>
+    <details id="pilot-counters">
+     <summary>Cache hits, misses, elapsed time and client CPU</summary>
+     <p>Each build also had six supporting jobs. Every cache hit came from those jobs. A hit reuses an earlier result. A miss requires a new compilation. A local win is a job where the client finished before a worker.</p>
+     <div class="scroll" tabindex="0" role="region" aria-label="Build totals"><table id="screen-work"></table></div>
+     <p>Average CPU use covers the client and its child processes over the whole build. We divided their CPU time by elapsed time and the 32 logical CPUs. It cannot show which machines were busy during the same seconds.</p>
+    </details>
+    <details id="pilot-bytes">
+     <summary>Data sent between machines</summary>
+     <div class="scroll" tabindex="0" role="region" aria-label="Traffic in bytes"><table id="screen-traffic"></table></div>
+     <p>Worker traffic counts requests and replies for accepted results. Asking where a result is stored costs additional directory traffic. These figures exclude connection setup and work the client discarded.</p>
+    </details>
+    <div id="screen-diagnostic">
+     <h3>What if Zig can run more jobs at once?</h3>
+    <p>With the usual settings, Zig could run 36 jobs at once. Increasing the size of the project gave it more jobs in total, while that limit stayed the same.</p>
+    <p>We tried the 1,024-program project again with <code>-j64</code>. This allowed up to 64 jobs at once. Gust still chose where to run them. <b>All four workers supplied new programs in both builds.</b></p>
+    <p id="screen-wide"></p>
+    <p>Both were below the 256 programs required. We kept this test separate because it changes the usual settings. One run per version cannot explain the difference between them.</p>
+    </div>
+    <div class="choices"><button id="screen-download">Download this pilot as CSV</button></div>
    </div>
   </details>
   <details id="load-method">
@@ -376,63 +441,8 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
     <p><a href="https://github.com/ywy50/gust/commit/03b9bdea11bb2672c3e779efd9ae6751a252966c">Gust before distribution</a> · <a href="https://github.com/ywy50/gust/tree/main/docs/reports/cache-discovery">All recorded timings</a></p>
    </div>
   </details>
-  <p class="note"><a href="#load-plan">Workload calculation and test plan</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/live-load.md">8,192-program report</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#automatic-allocation-with-a-full-client">Saturated scheduler test through one million workers</a></p>
- </section>
- <section>
-  <h2>Earlier pilot with up to 4,096 programs</h2>
-  <p class="answer" id="screen-answer"></p>
-  <p>We wanted at least a quarter of each build to come from the four workers. Both versions fell short, so we stopped before checking simultaneous CPU use or starting the 100 new pairs of builds. This pilot tells us where new programs came from. It cannot tell us how much work a second checkout would reuse.</p>
-  <p class="note">The old version can reuse a result if the worker it contacts has a copy. The new version can also look up which worker already has that exact result.</p>
-  <div class="scroll" tabindex="0" role="region" aria-label="Programs supplied by workers"><table id="screen-sizes"></table></div>
- </section>
- <section id="screen-diagnostic">
-  <h2>What if Zig can run more jobs at once?</h2>
-  <p>With the usual settings, Zig could run 36 jobs at once. Increasing the size of the project gave it more jobs in total, while that limit stayed the same.</p>
-  <p>We tried the 1,024-program project again with <code>-j64</code>. This allowed up to 64 jobs at once. Gust still chose where to run them. <b>All four workers supplied new programs in both builds.</b></p>
-  <p id="screen-wide"></p>
-  <p>Both were below the 256 programs required. We kept this test separate because it changes the usual settings. One run per version cannot explain the difference between them.</p>
- </section>
- <section>
-  <h2>Why did the client still do most of the work?</h2>
-  <p>When a local slot frees up, Gust can start the same job the worker is handling. If the client finishes first, Gust uses its result. This happened 398 times across the eight builds with the usual settings. The trace cannot tell us how far the workers got on those jobs.</p>
-  <details id="pilot-details">
-   <summary>Programs compiled on each machine</summary>
-   <div class="scroll" tabindex="0" role="region" aria-label="Programs by machine"><table id="screen-machines"></table></div>
-   <p>Each program counts once, on the machine that supplied its result. Every installed file and program exit value matched plain Zig. No job needed a retry or bypassed the check.</p>
-  </details>
-  <details id="pilot-counters">
-   <summary>Cache hits, misses, elapsed time and client CPU</summary>
-   <p>Each build also had six supporting jobs. Every cache hit came from those jobs. A hit reuses an earlier result. A miss requires a new compilation. A local win is a job where the client finished before a worker.</p>
-   <div class="scroll" tabindex="0" role="region" aria-label="Build totals"><table id="screen-work"></table></div>
-   <p>Average CPU use covers the client and its child processes over the whole build. We divided their CPU time by elapsed time and the 32 logical CPUs. It cannot show which machines were busy during the same seconds.</p>
-  </details>
-  <details id="pilot-bytes">
-   <summary>Data sent between machines</summary>
-   <div class="scroll" tabindex="0" role="region" aria-label="Traffic in bytes"><table id="screen-traffic"></table></div>
-   <p>Worker traffic counts requests and replies for accepted results. Asking where a result is stored costs additional directory traffic. These figures exclude connection setup and work the client discarded.</p>
-  </details>
- </section>
- <section>
-  <h2 id="load-plan">How we size the follow-up</h2>
-  <p>The first pilot counted results but did not record when all five machines were compiling. The follow-up measures the client and each worker every second from the first run, even when workers return nothing.</p>
-  <p>At the fastest rate seen in the larger builds, two minutes takes 4,387 programs. We start with 8,192. There is no maximum size. If the queue empties too soon, we increase its length. If work stays available but machines are underused, we increase the work per program and the amount of independent work ready at once.</p>
-  <p>We keep measuring when a build falls short. Only the 100 new pairs wait for both versions to qualify. <a href="https://github.com/ywy50/gust/blob/main/docs/designs/sustained-compilation.md#follow-up-with-measurements-on-all-five-machines">Read the full plan</a>.</p>
- </section>
- <section>
-  <h2>What a build has to show</h2>
-  <ol class="checks">
-   <li><b>Workers compile at least 25% of the programs.</b> We count only newly compiled programs that the client accepted. Reused results, reserved workers, discarded work and the six supporting jobs do not count.</li>
-   <li><b>4 of 4 workers take part.</b> Each one has to deliver a newly compiled program in the same build. The files and exit values must match plain Zig. Each version is checked separately.</li>
-   <li><b>Everyone is busy at the same time.</b> The client must use at least 85% of its CPU while every worker uses at least half a CPU for compiling. This must hold in at least half of the seconds measured, over 30 seconds or more, in every build. We confirm all three requirements in three additional pairs.</li>
-  </ol>
- </section>
- <section>
-  <h2>How we tested bigger builds</h2>
-  <p>Each version built one project with 512 independent Zig programs that parse JSON. We doubled the number of programs at each step, up to 4,096, alternating which version ran first. Each build got new code and an empty client cache. Workers kept their caches.</p>
-  <p class="note">The client is a Ryzen 9 7950X. It reaches four virtual machines on the X570 computer through an SSH gateway. In the <a href="?route=natural#proof">earlier test with 160 programs</a>, the client was the X570 computer itself. Both the hardware and the connection are different now.</p>
  </section>
  <footer>
-  <div class="choices"><button id="screen-download">Download this pilot as CSV</button></div>
   <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/sustained-compilation.md">Full results</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/designs/sustained-compilation.md">Test plan</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/cache-discovery/sustained.jsonl">Per-program data</a></p>
   <div class="revs" id="pilot-revisions"></div>
  </footer>
@@ -440,22 +450,21 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 
 <main id="rebuilds-view" class="wrap" hidden>
  <section>
-  <div class="pickers">
-   <label>Project<select id="rebuild-project"></select></label>
-   <label>Gust version<select id="rebuild-version"><option value="candidate">With discovery</option><option value="baseline">Before discovery</option></select></label>
-  </div>
   <p id="rebuild-answer" class="answer" role="status"></p>
-  <div id="rebuild-bars"></div>
-  <p class="note">Elapsed seconds for each build. Shorter is faster. The project starts with no installed files each time. Zig’s global toolchain cache and the four worker stores stay in place.</p>
-  <p><a id="rebuild-first" href="?tab=sustained">First build and historical timing</a> · <a id="rebuild-permalink" href="?tab=rebuilds">Link to this comparison</a></p>
+  <fieldset id="rebuild-project" class="options pills" hidden></fieldset>
+  <h2 id="rebuild-name"></h2>
+  <div id="rebuild-bars" class="pair"></div>
+  <p class="note">Time for each build. Shorter is faster. Every build starts without installed files. Zig’s own toolchain cache and the files on the four workers stay in place.</p>
+  <p><a id="rebuild-first" href="?tab=sustained">See the first build of this project</a> · <a id="rebuild-permalink" href="?tab=rebuilds">Link to this comparison</a></p>
  </section>
  <section id="rebuild-pair" hidden>
-  <h2>Did discovery find more copies?</h2>
+  <h2>Did the new version find more files on the workers?</h2>
   <div class="scroll" tabindex="0" role="region" aria-label="Comparison of both versions"><table id="rebuild-compare" class="plain"></table></div>
-  <p class="note">Each version rebuilt the code from its own first build. These are single observations. Reusing a result saves compilation work, while finding and transferring that result has a cost.</p>
+  <p class="note">Each version rebuilt the code from its own first build. These are single observations. Reusing a file saves compiling it, but finding and sending it also costs time.</p>
  </section>
  <section id="rebuild-details" hidden>
   <h2>Where did the programs come from?</h2>
+  <fieldset id="rebuild-version" class="options pills"></fieldset>
   <p id="rebuild-origin"></p>
   <div class="scroll" tabindex="0" role="region" aria-label="Numbered programs on each worker"><table id="rebuild-machines"></table></div>
   <p class="note">A worker can save a copy even if the client finished first. A worker may also have a result that the directory does not list. <a href="?tab=routing">Try each path</a>.</p>
@@ -767,8 +776,8 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
  <section>
   <h2>All the details</h2>
   <details id="explore"><summary>Every number for one build</summary><div class="inside">
-   <p class="pickers"><label>Test <select id="test"><option value="natural">Main test</option><option value="fleet">Small project</option><option value="remote">Small project, workers forced</option><option value="control">Small project, simulated workers</option></select></label>
-   <label>Build <select id="build"><option value="first">1. New code</option><option value="warm">2. Same folder again</option><option value="fresh">3. Fresh copy</option><option value="edit">4. Small edit</option></select></label></p>
+   <fieldset id="test" class="options pills"><legend>Which test?</legend><label><input type="radio" name="test" id="test-natural" value="natural" checked><b>Main test</b></label><label><input type="radio" name="test" id="test-fleet" value="fleet"><b>Small project</b></label><label><input type="radio" name="test" id="test-remote" value="remote"><b>Small project, workers forced</b></label><label><input type="radio" name="test" id="test-control" value="control"><b>Small project, simulated workers</b></label></fieldset>
+   <fieldset id="build" class="options pills"><legend>Which build?</legend><label><input type="radio" name="build" id="build-first" value="first"><b>1. New code</b></label><label><input type="radio" name="build" id="build-warm" value="warm"><b>2. Same folder again</b></label><label><input type="radio" name="build" id="build-fresh" value="fresh" checked><b>3. Fresh copy</b></label><label><input type="radio" name="build" id="build-edit" value="edit"><b>4. Small edit</b></label></fieldset>
    <div aria-live="polite" aria-atomic="true">
     <h3 id="heading"></h3>
     <p class="note" id="tag"></p>
@@ -811,7 +820,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 
   <details id="routes"><summary>What happens if workers must do the compiling?</summary><div class="inside">
    <p>This uses the small project with eight programs. Left to decide for itself, Gust compiled everything on the client. The other rows show the same project with Gust forced to use the four workers.</p>
-   <p><label>Show <select id="scope"><option value="fresh">build 3, fresh copy</option><option value="first">build 1, new code</option><option value="warm">build 2, same folder again</option><option value="edit">build 4, small edit</option><option value="all">all four builds together</option></select></label></p>
+   <fieldset id="scope" class="options pills"><legend>Which build?</legend><label><input type="radio" name="scope" id="scope-first" value="first"><b>1. New code</b></label><label><input type="radio" name="scope" id="scope-warm" value="warm"><b>2. Same folder again</b></label><label><input type="radio" name="scope" id="scope-fresh" value="fresh" checked><b>3. Fresh copy</b></label><label><input type="radio" name="scope" id="scope-edit" value="edit"><b>4. Small edit</b></label><label><input type="radio" name="scope" id="scope-all" value="all"><b>All four together</b></label></fieldset>
    <div class="scroll" tabindex="0" role="region" aria-label="Small project with and without forcing"><table id="routesTable"></table></div>
    <p class="note">“From workers” includes both reused and newly compiled results. Traffic covers accepted jobs and lookups. The two tests ran at different times, so only compare old with new inside the same test. The total for all four builds gives each build equal weight.</p>
   </div></details>
