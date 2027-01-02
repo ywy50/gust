@@ -44,9 +44,11 @@ After a Gust miss, [Zig's own cache can still select the old object](../research
 
 Zig names each object in a static library after its path in the local cache, such as `.zig-cache/o/<digest>/add.o`. The digest does not depend on where the cache is. With the private cache above, the library would name a random directory of this computer.
 
-Before capturing the outputs, replace that directory with the requested cache in the archive's name table and [move the offsets](../../internal/zig/archive.go) that follow it. The result must equal a plain build byte for byte. Only the GNU format, which Zig writes for ELF targets, is supported. Leave any other static library to Zig, and any output that still names the private cache. The request key of a static library includes the cache directory, because the names contain it. Client keys move to version 5, because version 4 stored libraries that named the private cache.
+Before capturing the outputs, replace that directory with the requested cache in the archive's name table and [move the offsets](../../internal/zig/archive.go) that follow it. The result must equal a plain build byte for byte. This covers the ELF and Windows formats that Zig writes. Mach-O libraries hold bare file names and need no change.
 
-[TestStaticCLibrary](../../internal/app/cobject_test.go) compares native and AArch64 libraries with plain Zig, for cache directories inside and outside the project.
+Then search every output and the compiler reply for the private cache. Anything left means that Zig has to run again by itself. Debug information does this on two systems: macOS programs list their objects, and Windows objects store their own path. The request key of a static library includes the cache directory, because the names contain it. Client keys move to version 5, because version 4 stored libraries that named the private cache.
+
+[TestPrivateCacheStaysPrivate](../../internal/app/cobject_test.go) compares C, C++ and mixed Zig and C libraries for ELF, Mach-O and Windows with plain Zig, and native objects, a dynamic library and a program, each with and without debug information. When Zig builds an ELF or Windows library from Zig and C directly, it names the Zig object after a random directory. The test compares everything else there.
 
 #### Generated configuration headers
 
