@@ -117,6 +117,28 @@ func TestSkipAtEveryBoundary(t *testing.T) {
 	}
 }
 
+func TestSkipMixedTokens(t *testing.T) {
+	tokens := []byte("/\\\"'@")
+	for size := range 130 {
+		for first := range size {
+			for second := first + 1; second < size; second++ {
+				for _, a := range tokens {
+					for _, b := range tokens {
+						// The bytes after the slice contain a token. Reading them
+						// would produce a wrong offset.
+						data := append(bytes.Repeat([]byte{'x'}, size), "@@@@"...)[:size]
+						data[first] = a
+						data[second] = b
+						if got := skipPlain(data); got != first || skipTable(data) != first {
+							t.Fatalf("size %d, tokens %q at %d and %q at %d, got %d", size, a, first, b, second, got)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestScannerMatchesReference(t *testing.T) {
 	pieces := []string{
 		`@import("a.zig")`, `@import("std")`, `@embedFile("b.txt")`, `@import ( "c.zig" , )`, "@embedFile(// note\n\"d\")",
