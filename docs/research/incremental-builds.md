@@ -1,15 +1,17 @@
 ---
 kind: research
-topic: native incremental builds and how a cache can work with them
+topic: selective rebuilds and incremental compilation, and how a cache can work with them
 audience: contributors
 date: 2027-01-02
 ---
 
-# Which languages rebuild only what changed, and what can Gust add?
+# Which languages recompile only what changed, and what can Gust add?
+
+**Two terms:** a *selective rebuild* skips unchanged files, packages or crates and works with workers. *Incremental compilation* skips unchanged code inside one of them, using the compiler's state, and works on the client only. The Zig and Rust sections are about incremental compilation. [Other languages](#other-languages) lists mostly selective rebuilds.
 
 Read 2027-01-02 in the linked sources. **Tested** = run locally on Linux x86-64 with Zig 0.17.1 or rustc 1.100.1. **Reported** = one person's account. The [design](../designs/incremental-builds.md) uses these findings.
 
-## Zig keeps and expands incremental builds
+## Zig keeps and expands incremental compilation
 
 Zig is not removing incremental compilation or `--watch`.
 

@@ -69,5 +69,6 @@ With Rust 1.100.1 and two offline worker processes, the libraries compiled on di
 
 - Cargo can skip fresh crates entirely. A `hit` or `cached: true` means Gust reused an earlier result. Editing just the binary leaves unchanged libraries alone.
 - A single crate remains one compiler job even with many code generation units. For tiny libraries, transferring the compiler and dependencies can take longer than compiling locally.
+- After an edit, a worker compiles the whole crate. Rust's incremental compilation, which redoes only the changed code inside a crate, [works on your machine only](../contracts/languages.md#what-an-edit-recompiles).
 - Cargo runs build scripts locally. Supported native GNU links can run on workers. [Explicit local linker selection](../cookbook/traditional.md#local-rust-linker-selection) keeps the final link on your machine.
 - For missing worker events, check [Cargo wrapper settings](../cookbook/traditional.md#cargo-and-rustc), `CARGO_INCREMENTAL=1` and [worker diagnostics](../cookbook/troubleshooting.md). Keep packages whose macros read private files or environment variables local with [`GUST_RUST_LOCAL_PACKAGES`](../contracts/configuration.md#environment-variables).

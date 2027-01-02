@@ -783,6 +783,14 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
    </div>
   </details>
+  <details id="calc-edit">
+   <summary>Can a worker compile only the line I changed?</summary>
+   <div class="inside">
+    <p><b>Not yet.</b> If you change one line in <code>add.zig</code>, a worker compiles all of <code>add.zig</code> again. It does not compile <code>mul.zig</code>, because you did not touch that file.</p>
+    <p>Some compilers can redo only the changed code inside a file, for example Zig with <code>-fincremental</code> and Rust in debug builds. They need what they remember from the last compile. Today that is on your computer only, so only your computer can do this. Workers will learn it in a later version.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md#what-an-edit-recompiles">See what works for each language</a>.</p>
+   </div>
+  </details>
   <details id="calc-pass">
    <summary>Which builds does Zig compile alone?</summary>
    <div class="inside">
