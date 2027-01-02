@@ -144,6 +144,9 @@ func fixtureWorker(ctx context.Context, name string, in io.Reader, out io.Writer
 			return err
 		}
 		if name == "gust-stuck" {
+			if err := os.WriteFile(os.Getenv("FLEET_TEST_RECEIVED"), nil, 0600); err != nil {
+				return err
+			}
 			<-ctx.Done() // Never answer. The client has to close the stream.
 			return nil
 		}

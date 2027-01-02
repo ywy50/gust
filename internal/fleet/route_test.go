@@ -197,6 +197,8 @@ func TestRandomFailuresCompleteOnce(t *testing.T) {
 
 // A worker that never answers costs nothing once the client is idle.
 func TestIdleClientOvertakesWorker(t *testing.T) {
+	received := filepath.Join(t.TempDir(), "received")
+	t.Setenv("FLEET_TEST_RECEIVED", received)
 	p := autoPool(t, 1, "gust-stuck")
 	if _, err := p.take(nil); !errors.Is(err, ErrLocal) {
 		t.Fatal(err)
@@ -217,7 +219,7 @@ func TestIdleClientOvertakesWorker(t *testing.T) {
 		p.local.mu.Lock()
 		waiting := len(p.local.idle)
 		p.local.mu.Unlock()
-		if waiting == 1 {
+		if _, err := os.Stat(received); err == nil && waiting == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
