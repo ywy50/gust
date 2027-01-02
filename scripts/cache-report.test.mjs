@@ -188,6 +188,19 @@ test('size the expensive graph from the two controls and report its actual CPU d
   assert.equal(Math.ceil(target/(mean(5)/64)),profiles[6].size);
   assert.equal((100*(1-mean(7)/target)).toFixed(2),'0.96');
 });
+test('chat apps find a title, a description and a picture before any styles',()=>{
+  const html=build();
+  const head=html.slice(html.indexOf('<head>'),html.indexOf('<style>'));
+  assert.ok(html.indexOf('<head>')>0&&html.indexOf('</style>\n</head>\n<body>')>0);
+  assert.ok(head.length<4000);
+  const meta=name=>head.match(new RegExp('<meta (?:property|name)="'+name+'" content="([^"]+)">'))?.[1];
+  for(const name of ['description','og:title','og:description','og:url','og:image:alt']) assert.ok(meta(name)?.length>10,name);
+  assert.equal(meta('og:image'),meta('og:url')+'preview.png');
+  const png=readFileSync('docs/assets/preview.png');
+  assert.equal(png.toString('latin1',1,4),'PNG');
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)].map(String),[meta('og:image:width'),meta('og:image:height')]);
+  assert.ok(png.length<300_000,'WhatsApp ignores large pictures');
+});
 test('no tab shows a wall of text before the reader opens a section',()=>{
   const words=view=>{
     // A hidden guide is not on screen. Every guide is measured on its own below.

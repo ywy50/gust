@@ -1,4 +1,4 @@
-import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {guides,languageTab} from './cache-guides.mjs';
@@ -456,4 +456,5 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   const html=build();
   mkdirSync(output,{recursive:true});
   writeFileSync(resolve(output,'index.html'),html);
+  copyFileSync('docs/assets/preview.png',resolve(output,'preview.png'));
 }
