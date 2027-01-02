@@ -231,6 +231,12 @@ Then it builds the same code in [two folders with one cache](../../scripts/rustc
 make rustcheck
 ```
 
+[When a worker has held a crate for a minute](../designs/scheduling.md#c-c-rust-go-and-hare), an idle client compiles it too. Check both outcomes with the real delay, leftover processes included. This takes about three minutes:
+
+```sh
+make rustcheck RUSTCHECK_FLAGS="-rust-repeat"
+```
+
 Compare eight offline workers with independent stores. Allow several GiB of scratch disk. To compare another Gust executable add `-rust-baseline` and its absolute path to `RUSTCHECK_FLAGS`.
 
 ```sh

@@ -1071,7 +1071,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-other">
   <summary>Is this the same for C, C++, Rust and Go?</summary>
   <div class="inside">
-   <p><b>Mostly.</b> Your computer also goes first, and workers take what is left. But it does not start a second try right away. It waits until a worker has had the file for a minute.</p>
+   <p><b>Mostly.</b> Your computer also goes first, and workers take what is left. But it does not start a second try right away. It waits until a worker has had the file for a minute. Then both compile it, the first finished result counts, and the other compile is stopped. If the compiler prints straight to your terminal, as in a plain <code>gust make</code>, the second try always counts.</p>
    <p>Cargo starts only as many jobs as your computer has processors. Ask for more to leave work for others, for example <code>gust cargo build -j 32</code> with 16 processors. For ordinary Make and CMake builds, Gust raises the number itself if you do not set one.</p>
    <p>Workers also compile and link test programs, for example those of <code>cargo test</code>. The tests themselves always run on your computer. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md">See what workers can do in each language</a>.</p>
   </div>
