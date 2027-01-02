@@ -47,7 +47,7 @@ func (c *Conn) serveZigResults(s *store.Store, h Hello) error {
 	for {
 		var request resultRequest
 		if err := c.recv(&request); err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err

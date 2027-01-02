@@ -57,7 +57,7 @@ func Serve(ctx context.Context, s *store.Store, in io.Reader, out io.Writer) err
 	for {
 		var a zig.Action
 		if err := c.recv(&a); err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
@@ -135,6 +135,9 @@ func libraryCache(dir string) (string, error) {
 		err := os.Mkdir(path, 0700)
 		if !os.IsExist(err) {
 			return path, err
+		}
+		if i > store.MaxFiles {
+			return "", errors.New("too many Zig cache directories")
 		}
 		path = fmt.Sprintf("%s-%d", base, i)
 	}

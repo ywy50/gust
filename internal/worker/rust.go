@@ -142,7 +142,7 @@ func (c *Conn) stageNativeToolchain(ctx context.Context, s *store.Store, files [
 		if err == nil {
 			break
 		}
-		if !errors.Is(err, syscall.EWOULDBLOCK) {
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
 			return "", err
 		}
 		select {
@@ -152,10 +152,14 @@ func (c *Conn) stageNativeToolchain(ctx context.Context, s *store.Store, files [
 		}
 	}
 	if stamp, err := os.ReadFile(filepath.Join(dir, ".ready")); err == nil && string(stamp) == key {
+		changed := "installed toolchain file changed"
+		if namespace == "rust-tools" {
+			changed = "installed Rust toolchain file changed"
+		}
 		for _, f := range files {
 			info, err := os.Lstat(filepath.Join(dir, f.Path))
 			if err != nil || !info.Mode().IsRegular() || info.Size() != f.Size {
-				return "", errors.New("installed Rust toolchain file changed")
+				return "", errors.New(changed)
 			}
 		}
 		// Only runtime publication requires the tool lock. The input protocol
