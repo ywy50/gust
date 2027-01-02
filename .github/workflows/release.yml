@@ -113,6 +113,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy bubblewrap ninja-build
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Download pinned compilers and build tools
+        run: make rebuildtools
       - name: Compare selective rebuilds with the plain tools
         run: make rebuildcheck REBUILD_REQUIRE=all
 

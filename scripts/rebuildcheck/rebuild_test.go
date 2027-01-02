@@ -43,8 +43,11 @@ type check struct {
 	build   []string
 	env     []string
 	units   func(log string) []string
+	written string    // instead of units: each rewritten class file is a compile
 	want    [4]string // units compiled in each step
-	command string    // trace command of a compile, empty when Gust delegates
+	command string    // trace command of a compile
+	unnamed string    // unit that the trace reports without a name
+	handoff string    // trace event when Gust runs the tool without taking part
 	local   [4]string // trace event of those compiles without workers
 	remote  [4]string // and with the worker. Empty means no worker route
 	outputs []string  // compared byte for byte
@@ -68,6 +71,7 @@ type event struct{ Event, Command, Name, Worker, Reason string }
 type result struct {
 	units, events []string
 	code          int
+	handoffs      int
 	files         map[string][]byte
 	behavior      string
 	log           string
@@ -90,9 +94,17 @@ func TestSelectiveRebuilds(t *testing.T) {
 		if err != nil || len(dirs) != 1 || !filepath.IsAbs(*tools) {
 			t.Fatalf("-tools needs the absolute directory prepared by tools.sh")
 		}
-		path = dirs[0] + ":" + path
+		// Gust accepts c3c only as a regular file, so it has no link in bin.
+		path = dirs[0] + ":" + filepath.Join(*tools, "c3/c3") + ":" + path
 	}
 	t.Setenv("PATH", path)
+	if os.Getenv("HAREPATH") == "" {
+		stdlib := "/usr/src/hare/stdlib"
+		if *tools != "" {
+			stdlib = filepath.Join(*tools, "hare", stdlib)
+		}
+		t.Setenv("HAREPATH", stdlib)
+	}
 	sandbox := exec.Command("/usr/bin/bwrap", "--unshare-all", "--ro-bind", "/", "/", "/bin/true").Run() == nil
 	for _, c := range checks {
 		t.Run(c.name, func(t *testing.T) {
@@ -108,7 +120,10 @@ func TestSelectiveRebuilds(t *testing.T) {
 					missing(t, tool)
 				}
 			}
-			out, err := exec.CommandContext(t.Context(), c.version[0], c.version[1:]...).CombinedOutput()
+			version := exec.CommandContext(t.Context(), c.version[0], c.version[1:]...)
+			home := t.TempDir()
+			version.Env = append(os.Environ(), "HOME="+home, "GRADLE_USER_HOME="+home, "DOTNET_CLI_HOME="+home)
+			out, err := version.CombinedOutput()
 			if err != nil {
 				missing(t, "a working "+c.tools[0])
 			}
@@ -161,6 +176,9 @@ func (c check) compare(t *testing.T, plain, got [4]result, placement [4]string) 
 		if len(want.files) != len(have.files) {
 			t.Errorf("%s: outputs %v, plain tool %v", step, slices.Sorted(maps.Keys(have.files)), slices.Sorted(maps.Keys(want.files)))
 		}
+		if c.handoff != "" && have.handoffs != 1 {
+			t.Errorf("%s: want one %q event\n%s", step, c.handoff, have.log)
+		}
 		var events []string
 		if c.command != "" && placement[i] != "" {
 			for _, unit := range want.units {
@@ -201,21 +219,27 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 		must(os.MkdirAll(filepath.Dir(name), 0700))
 		must(os.WriteFile(name, []byte(text), 0600))
 	}
+	// Plugins and libraries are downloaded once and shared by all routes.
+	downloads := filepath.Join(root, "downloads")
+	if *tools != "" {
+		downloads = filepath.Join(*tools, "downloads")
+	}
+	expand := strings.NewReplacer("$ROOT", root, "$DOWNLOADS", downloads, "$HAREPATH", os.Getenv("HAREPATH")).Replace
 	env, err := zigcheck.Environment(root, driver, "", "cache", config, false, false)
 	must(err)
-	env = append(env, "PATH="+filepath.Join(root, "bin")+":"+os.Getenv("PATH"), "ROOT="+root, "GUST_WORKER_SLOTS=2",
+	env = append(env, "PATH="+filepath.Join(root, "bin")+":"+os.Getenv("PATH"), "GUST_WORKER_SLOTS=2",
 		"JAVA_HOME="+os.Getenv("JAVA_HOME"), "GOCOVERDIR="+os.Getenv("GOCOVERDIR"))
 	if route != "worker" {
 		env = append(env, "GUST_WORKERS=off", "GUST_ROUTE=auto")
 	}
 	for _, v := range c.env {
-		env = append(env, strings.ReplaceAll(v, "$ROOT", root))
+		env = append(env, expand(v))
 	}
 	invoke := func(args []string, wrapped bool) (string, int) {
 		t.Helper()
 		args = slices.Clone(args)
 		for i := range args {
-			args[i] = strings.ReplaceAll(args[i], "$ROOT", root)
+			args[i] = expand(args[i])
 		}
 		if wrapped {
 			args = append([]string{bin, "--trace=json"}, args...)
@@ -240,6 +264,23 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 	if edited == string(original) {
 		t.Fatalf("the edit does not apply to %s", c.edit[0])
 	}
+	classes := map[string]time.Time{}
+	rewritten := func() (units []string) {
+		names, err := filepath.Glob(filepath.Join(project, c.written))
+		must(err)
+		for _, name := range names {
+			info, err := os.Stat(name)
+			must(err)
+			if classes[name] != info.ModTime() {
+				// Scala and Kotlin also write Leaf$.class or MainKt.class.
+				unit, _, _ := strings.Cut(strings.TrimSuffix(filepath.Base(name), ".class"), "$")
+				units = append(units, strings.TrimSuffix(unit, "Kt"))
+			}
+			classes[name] = info.ModTime()
+		}
+		slices.Sort(units)
+		return slices.Compact(units)
+	}
 	for i, step := range steps {
 		switch step {
 		case "edit":
@@ -259,13 +300,24 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 			if route == "plain" || e.Event == "remote" && e.Worker != worker {
 				t.Fatalf("%s %s: unexpected event %s", route, step, line)
 			}
+			if e.Event+" "+e.Command == c.handoff {
+				r.handoffs++
+				continue
+			}
+			if e.Name == "" && c.unnamed != "" {
+				e.Name = c.unnamed
+			}
 			// Go reports standard library packages without a name.
-			library := e.Name == "" && step == "first"
+			library := e.Reason == "local Go tool" && step == "first"
 			if e.Command == c.command && !library && !strings.Contains(e.Reason, "link") {
 				r.events = append(r.events, e.Event+" "+filepath.Base(e.Name))
 			}
 		}
-		r.units = c.units(log.String())
+		if c.written != "" {
+			r.units = rewritten()
+		} else {
+			r.units = c.units(log.String())
+		}
 		slices.Sort(r.units)
 		slices.Sort(r.events)
 		for _, pattern := range c.outputs {
