@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.3 - 2027-01-03
+
 ### Fixed
 
 - Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build.
