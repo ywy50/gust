@@ -44,6 +44,15 @@ for compiler in zig zig16; do
 done
 ```
 
+Check [long commands](../../internal/app/long_commands_test.go) with a generated program of 400 modules. The second clean build must be one `hit`. Altered, missing, foreign, symlinked and oddly quoted argument files must give the exit code and output of plain Zig and one `pass` event. Set `GUST_TEST_SHIM` to test the embedded shim and also require a compile on a simulated worker. Without it the Go fallback runs on the client only.
+
+```sh
+GUST_BUILD_SHIM=on make build
+for compiler in zig zig16; do
+    scripts/headless.sh env GUST_TEST_ZIG="$compiler" GUST_TEST_SHIM="$PWD/internal/shim/generated/linux_amd64" go test ./internal/app -run '^TestLongZigCommand$' -count=1 -v || exit 1
+done
+```
+
 ## Zig translation
 
 On Linux, `GUST_TEST_ZIG=zig make check` runs the [translation fixture](../../internal/app/translate_test.go) with Zig 0.17.1 and the Go fallback shim. To check the embedded shim, point the same fixture at the built binary. It compares generated Zig bytes with plain builds, including header edits, a new shadowing file, an optional header, macros, target changes, unsupported options and compiler errors.

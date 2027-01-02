@@ -11,15 +11,22 @@ const Reply = struct {
     data: []const u8,
 };
 
+fn eligible(args: []const []const u8) bool {
+    if (args.len < 2) return false;
+    // Zig's build system passes a long command as COMMAND @FILE. The
+    // coordinator checks the file, which then contains --listen=-.
+    const file = args.len == 2 and std.mem.startsWith(u8, args[1], "@");
+    const listen = std.mem.eql(u8, args[args.len - 1], "--listen=-");
+    for ([_][]const u8{ "build-exe", "build-lib", "build-obj", "test", "test-obj" }) |name| {
+        if (std.mem.eql(u8, args[0], name)) return file or listen;
+    }
+    return listen and std.mem.eql(u8, args[0], "translate-c");
+}
+
 fn compile(init: std.process.Init, args: []const []const u8) !Reply {
     const allocator = init.arena.allocator();
     const io = init.io;
-    if (args.len < 2 or !std.mem.eql(u8, args[args.len - 1], "--listen=-")) return error.Pass;
-    var eligible = false;
-    for ([_][]const u8{ "build-exe", "build-lib", "build-obj", "test", "test-obj", "translate-c" }) |name| {
-        if (std.mem.eql(u8, args[0], name)) eligible = true;
-    }
-    if (!eligible) return error.Pass;
+    if (!eligible(args)) return error.Pass;
     const address = try std.Io.net.UnixAddress.init(init.environ_map.get(socket_env) orelse return error.Pass);
     const stream = try address.connect(io);
     errdefer stream.close(io);
@@ -69,6 +76,18 @@ pub fn main(init: std.process.Init) !void {
     var ack = reply.socket.writer(init.io, &.{});
     try ack.interface.writeAll(&.{1});
     try ack.interface.flush();
+}
+
+test eligible {
+    try std.testing.expect(eligible(&.{ "build-exe", "@args" }));
+    try std.testing.expect(eligible(&.{ "translate-c", "a.h", "--listen=-" }));
+    for ([_][]const []const u8{
+        &.{"build-exe"},
+        &.{ "build-exe", "a.zig" },
+        &.{ "build-exe", "@args", "a.zig" },
+        &.{ "translate-c", "@args" },
+        &.{ "fetch", "--listen=-" },
+    }) |args| try std.testing.expect(!eligible(args));
 }
 
 test {

@@ -139,6 +139,8 @@ Gust caches pure Zig sources, declared modules, generated Zig sources in-project
 | `gust zig build -fincremental` | One `pass` event per compile step with its `name`, except steps with `incremental = false` in `build.zig`. Gust requests no workers and no extra jobs |
 | `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others |
 
+From 30 KiB of arguments, Zig's build system passes them in a file. Gust [expands the file](../designs/incremental-builds.md#1-long-zig-commands) and treats the command like a shorter one. A file Zig did not write, or one that changed, goes to Zig as it is, with a `pass` event whose `reason` starts with `argument file`.
+
 Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
 
 For those objects, [project include directories](../designs/zig-workers.md#project-include-directories) can use top-level `-I dir` or `-Idir` before the module boundary. Use clean project subdirectories and literal quoted or angle-bracket `.h` names. All headers must resolve in the project when using `-I`. Mixed bundled and project searches, external paths, per-file include flags and unresolved names keep the original local route.

@@ -49,14 +49,25 @@ No tool was found that distributes Zig compilations to other machines. ccache an
 
 ### Long compiler commands
 
-From 30 KiB of arguments, Zig's build system writes them to `args/SHA-256` in the local cache and passes `@path` instead (0.17.1 `lib/compiler/Maker/Step/Compile.zig`). `--listen=-` is then no longer the last argument, so [Gust's shim](../../internal/shim/shim.zig) hands the call to Zig without contacting the coordinator.
+From 30 KiB of arguments, Zig's build system writes them to `args/SHA-256` in the local cache and passes `@path` instead (0.17.1 `lib/compiler/Maker/Step/Compile.zig`). Zig 0.16.0 has the same code in `lib/std/Build/Step/Compile.zig`. `--listen=-` is then no longer the last argument, so Gust's shim handed the call to Zig without contacting the coordinator until [this was fixed](../designs/incremental-builds.md#1-long-zig-commands).
 
-**Tested** with Gust built from `main` at `20ae308`. Each project was built twice after deleting `.zig-cache` and `zig-out`.
+**Tested before the fix** with Gust built from `main` at `20ae308`. Each project was built twice after deleting `.zig-cache` and `zig-out`.
 
 | Modules in one program | First build | Second build |
 | --- | --- | --- |
 | 10 | One `local` event | One `hit` event |
 | 400 | No event for the program | No event for the program, compiled again |
+
+The [build test](../../internal/app/long_commands_test.go) repeats the 400-module case on Zig 0.17.1 and 0.16.0. The second clean build is now one `hit`.
+
+**Zig does not read back every argument it writes.** The writer puts a backslash before each `"` and `\`. The compiler's reader (`lib/std/process/Args.zig`) also treats `'` as a quote inside double quotes, and keeps both backslashes unless a `"` follows. **Tested** on 0.17.1 and 0.16.0 by compiling with an argument file containing `--name`:
+
+| Value Zig has to write | Written to the file | Value the compiler used |
+| --- | --- | --- |
+| `a"b` | `"a\"b"` | `a"b` |
+| `a\` | `"a\\"` | `a\` |
+| `a\b` | `"a\\b"` | `a\\b` |
+| `a'b`, last in the file | `"a'b"` | `ab`. Earlier in the file, it also merges with the arguments after it |
 
 ### Zig 0.18
 
