@@ -5,7 +5,18 @@ export GOWORK := off
 VERSION ?= dev
 REVISION := $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 
-.PHONY: build install test check clean
+.PHONY: build install test check clean help
+help:
+	@printf '%s\n' \
+		'make help          List contributor targets' \
+		'make build         Build bin/gust' \
+		'make test          Run unit tests' \
+		'make check         Format, vet, race tests and docs' \
+		'make plan          List open roadmap tasks' \
+		'make smoke         Build the Zig example end to end' \
+		'GUST_TEST_ZIG=zig make check  Run the same Zig compiler tests as CI' \
+		'See docs/cookbook/development.md for the full target list.'
+
 build:
 	GO="$(GO)" VERSION="$(VERSION)" REVISION="$(REVISION)" scripts/headless.sh scripts/build.sh bin/gust
 

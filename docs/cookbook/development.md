@@ -10,7 +10,14 @@ Read [the brief](../brief.md), run `make plan`, then build and test from the rep
 
 ```sh
 make build
-make check
+GUST_TEST_ZIG=zig make check
+```
+
+Run one test or one package:
+
+```sh
+scripts/headless.sh go test ./docs -run '^TestHandbook$'
+scripts/headless.sh env GUST_TEST_ZIG=zig go test ./internal/zig -run '^TestRealBuildRunner$'
 ```
 
 ## Code map
@@ -49,6 +56,7 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 
 | Target | Purpose |
 | --- | --- |
+| `make help` | List the contributor targets |
 | `make plan` | List open roadmap tasks |
 | `make nixcheck` | [Build Zig objects through Nix](traditional.md#nix) with a pinned isolated store on Linux x86-64 |
 | `make build` | Build `bin/gust` and reuse a [verified native shim](../reports/shim.md#building-gust-itself) on eligible development builds |
@@ -56,7 +64,7 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 | `make install-skill` | Link agent skill into `SKILLDIR` (default `~/.agents/skills`) |
 | `make test` | Run unit tests |
 | `make coverage` | Run the Go suite and handbook checks and [show untested changes](verification.md#review-test-coverage) |
-| `make check` | Check formatting, modules, vet, race tests and documentation, including interactive examples when Node.js is available |
+| `make check` | Check formatting, modules, vet, race tests and documentation, including interactive examples when Node.js is available. Prefix with `GUST_TEST_ZIG=zig` to run the same Zig compiler tests as CI |
 | `make pagescheck` | [Check the interactive pages](documentation.md#keep-github-pages-current) against Gust and changes from `BASE` (default `origin/main`). Requires Node.js and Go. |
 | `make smoke` | Build the Zig example end to end |
 | `make nativeclientscheck` | [Verify Bazel and Buck2](traditional.md#bazel-and-buck2) with isolated, offline C actions using installed tools. Add `NATIVECLIENTS_FLAGS=--pinned` to fetch verified binaries |
@@ -99,7 +107,7 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 
 | Change | Run |
 | --- | --- |
-| Any | `make check` |
+| Any | `GUST_TEST_ZIG=zig make check` |
 | Zig discovery, planning, cache | `make smoke`, `make projectcheck` and `make ccodecheck` across [supported versions](verification.md) |
 | Worker, transport, protocol | `make fleetcheck`, then [live check](fleet.md#check-enrolled-sortie-workers) |
 | Shim | `GUST_BUILD_SHIM=on make build`, `make shimcheck`, `make enginecheck` |

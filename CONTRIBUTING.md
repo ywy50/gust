@@ -6,11 +6,11 @@
 git clone https://github.com/ywy50/gust
 cd gust
 make build
-make check
+GUST_TEST_ZIG=zig make check
 make plan
 ```
 
-Requires Go 1.27.5, Git, Make, and Bash (plus Zig 0.17.1 for compiler tests).
+Requires Go 1.27.5, Git, Make, Bash, and Zig 0.17.1. CI runs `GUST_TEST_ZIG=zig make check`; without that variable the Zig compiler tests skip.
 
 ## Before you start
 
