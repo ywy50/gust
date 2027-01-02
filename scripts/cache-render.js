@@ -31,6 +31,7 @@ const pages={
   cache:['Does Gust reuse work from other machines?','We tested whether a build can reuse what another computer has already compiled.'],
   rebuilds:['What happens when you build the same code again?','We built a project with four workers, then built the same code a second time.'],
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
+  languages:['Use Gust with your language','Put gust in front of your usual build command. Pick your language to see what can run at the same time and how to set it up.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
   sustained:['Do workers speed up a bigger build?','We built projects with many small programs and projects with fewer large ones, with and without four workers.'],
   routing:['Does someone already have this file?','Gust looks for a finished copy before it compiles anything. This page follows one file, add.o.'],
