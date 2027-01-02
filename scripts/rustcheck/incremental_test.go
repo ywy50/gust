@@ -42,17 +42,26 @@ fn unused_helper() {}
 pub fn answer() -> u32 { shapes::area(&shapes::Shape { sides: 6, label: "1234567".into() }) }
 `
 
+const incrementalTest = `
+#[test]
+fn program() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_tool")).output().unwrap();
+    assert!(String::from_utf8(out.stdout).unwrap().starts_with(&app::total().to_string()));
+}
+`
+
 var incrementalFixture = map[string]string{
-	"Cargo.toml":        incrementalManifest,
-	"base/Cargo.toml":   "[package]\nname='base'\nversion='0.1.0'\nedition='2021'\n",
-	"base/src/lib.rs":   incrementalBase,
-	"macros/Cargo.toml": "[package]\nname='macros'\nversion='0.1.0'\nedition='2021'\n[lib]\nproc-macro=true\n",
-	"macros/src/lib.rs": "#[proc_macro]\npub fn one(_: proc_macro::TokenStream) -> proc_macro::TokenStream { \"1u32\".parse().unwrap() }\n",
-	"app/Cargo.toml":    "[package]\nname='app'\nversion='0.1.0'\nedition='2021'\n[dependencies]\nbase={path='../base'}\nmacros={path='../macros'}\n[[bin]]\nname='tool'\npath='src/main.rs'\n",
-	"app/build.rs":      "fn main() {\n    println!(\"cargo:rerun-if-changed=build.rs\");\n    println!(\"cargo:rustc-env=APP_BONUS=0\");\n}\n",
-	"app/src/lib.rs":    "pub fn total() -> u32 { base::answer() * macros::one!() + env!(\"APP_BONUS\").parse::<u32>().unwrap() }\n#[cfg(test)]\nmod tests { #[test] fn total() { assert!(super::total() > 0) } }\n",
-	"app/src/main.rs":   "fn main() { println!(\"{} {}\", app::total(), base::words::join(&[1, 2])); }\n",
-	"app/tests/it.rs":   "#[test]\nfn total() { assert!(app::total() > 0) }\n",
+	"Cargo.toml":         incrementalManifest,
+	"base/Cargo.toml":    "[package]\nname='base'\nversion='0.1.0'\nedition='2021'\n",
+	"base/src/lib.rs":    incrementalBase,
+	"macros/Cargo.toml":  "[package]\nname='macros'\nversion='0.1.0'\nedition='2021'\n[lib]\nproc-macro=true\n",
+	"macros/src/lib.rs":  "#[proc_macro]\npub fn one(_: proc_macro::TokenStream) -> proc_macro::TokenStream { \"1u32\".parse().unwrap() }\n",
+	"app/Cargo.toml":     "[package]\nname='app'\nversion='0.1.0'\nedition='2021'\n[dependencies]\nbase={path='../base'}\nmacros={path='../macros'}\n[[bin]]\nname='tool'\npath='src/main.rs'\n[[test]]\nname='plain'\nharness=false\n",
+	"app/build.rs":       "fn main() {\n    println!(\"cargo:rerun-if-changed=build.rs\");\n    println!(\"cargo:rustc-env=APP_BONUS=0\");\n}\n",
+	"app/src/lib.rs":     "pub fn total() -> u32 { base::answer() * macros::one!() + env!(\"APP_BONUS\").parse::<u32>().unwrap() }\n#[cfg(test)]\nmod tests { #[test] fn total() { assert!(super::total() > 0) } }\n",
+	"app/src/main.rs":    "fn main() { println!(\"{} {}\", app::total(), base::words::join(&[1, 2])); }\n#[test]\nfn joins() { assert_eq!(base::words::join(&[1, 2]), \"1,2\") }\n",
+	"app/tests/it.rs":    incrementalTest,
+	"app/tests/plain.rs": "fn main() { assert!(app::total() > 0); println!(\"plain harness ran\") }\n",
 }
 
 // With incremental compilation rustc names the objects in a library after a
@@ -219,6 +228,7 @@ func TestCargoIncremental(t *testing.T) {
 	}
 
 	all := []string{"base", "macros", "build_script_build", "app", "tool"}
+	tests := append(slices.Clone(all), "it", "plain")
 	auto := []string{"GUST_ROUTE=auto"}
 	base := func(answer int) string {
 		return strings.Replace(incrementalBase, "sides: 6", fmt.Sprintf("sides: %d", answer/7), 1)
@@ -229,12 +239,13 @@ func TestCargoIncremental(t *testing.T) {
 	c.equal("plain Cargo repeated", c.reference(nil, "build", "--all-targets"), plain)
 	first := c.cargo(false, nil, "build", "--all-targets")
 	c.equal("distributed development build", first, plain)
-	c.placed("distributed development build", first, "remote", "", all...)
+	c.placed("distributed development build", first, "remote", "", tests...)
 	c.fresh("second build", c.cargo(false, nil, "build", "--all-targets"), first)
 	c.clean()
 	replay := c.cargo(false, nil, "build", "--all-targets")
 	c.equal("clean build from the cache", replay, plain)
-	c.placed("clean build from the cache", replay, "hit", "", all...)
+	c.placed("clean build from the cache", replay, "hit", "", tests...)
+	c.tests(tests)
 	if *workspaceLive {
 		return // The other phases need a worker this test can stop and inspect.
 	}
@@ -364,8 +375,50 @@ func (c *incrementalCheck) reference(settings []string, args ...string) cargoRes
 	return r
 }
 
-// placed checks where the named crates compiled, and that no other did. Test
-// programs always compile on the client and are left out.
+// tests builds every kind of test program with the linker options of a hardened
+// project, then runs them. Gust may compile a test on a worker but never runs
+// one there or remembers its outcome.
+func (c *incrementalCheck) tests(names []string) {
+	c.Helper()
+	flags := []string{"RUSTFLAGS=-C link-arg=-Wl,-z,relro,-z,now -C link-arg=-Wl,-z,noexecstack"}
+	want := c.reference(flags, "test", "--no-run")
+	c.clean()
+	built := c.cargo(false, flags, "test", "--no-run")
+	c.equal("hardened tests", built, want)
+	c.placed("hardened tests", built, "remote", "", names...)
+	// base, macros, app and tool each compile a second time for their unit tests.
+	if len(built.events) != len(names)+4 {
+		c.Fatalf("expected a compilation for each test program\n%s", built.stderr)
+	}
+	for range 2 {
+		ran := c.cargo(false, flags, "test")
+		output := strings.Join(ran.messages, "")
+		for _, line := range []string{"test tests::total ... ok\n", "test joins ... ok\n", "test program ... ok\n", "plain harness ran\n"} {
+			if ran.code != 0 || len(ran.events) != 0 || strings.Count(output, line) != 1 {
+				c.Fatalf("running the tests: status %d, missing %q or compiled again\n%s\n%s", ran.code, line, output, ran.stderr)
+			}
+		}
+	}
+	c.edit("app/tests/it.rs", "#[test]\nfn program() { panic!(\"expected failure\") }\n")
+	if failed := c.cargo(false, flags, "test"); failed.code != 101 || !strings.Contains(strings.Join(failed.messages, ""), "expected failure") {
+		c.Fatalf("a failing test ended with status %d\n%s", failed.code, failed.stderr)
+	}
+	c.edit("app/tests/it.rs", incrementalTest)
+	want = c.reference(nil, "check", "--tests")
+	c.clean()
+	checked := c.cargo(false, nil, "check", "--tests")
+	c.equal("checked tests", checked, want)
+	for _, e := range checked.events {
+		if e.Event != "remote" && e.Event != "hit" && e.Reason != dynamicTest {
+			c.Fatalf("checking %s: %s (%s)", e.Name, e.Event, e.Reason)
+		}
+	}
+}
+
+// A procedural macro's own tests link Rust's shared standard library.
+const dynamicTest = "dynamic Rust program linking"
+
+// placed checks where the named crates compiled, and that no other did.
 func (c *incrementalCheck) placed(phase string, r cargoResult, place, reason string, names ...string) {
 	c.Helper()
 	if phase == "lost worker" || phase == "library recorded on the client" {
@@ -373,7 +426,7 @@ func (c *incrementalCheck) placed(phase string, r cargoResult, place, reason str
 	}
 	var got []string
 	for _, e := range r.events {
-		if e.Event == "unavailable" || e.Reason == "unsupported compiler option" {
+		if e.Event == "unavailable" || e.Reason == dynamicTest {
 			continue
 		}
 		got = append(got, e.Name)
