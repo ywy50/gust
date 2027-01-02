@@ -123,7 +123,7 @@ func (a Action) run(ctx context.Context, t Tool, dir, cache string, extra, env [
 	cmd.Stdin = bytes.NewReader(UpdateExit[:])
 	isolateCompiler(cmd)
 	// Never forward worker or launcher credentials to the compiler.
-	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "LC_ALL=C", "TZ=UTC"}, env...)
+	cmd.Env = compilerEnv(env)
 	if a.SourceDateEpoch != "" {
 		cmd.Env = append(cmd.Env, "SOURCE_DATE_EPOCH="+a.SourceDateEpoch)
 	}
@@ -155,4 +155,14 @@ func isolateCompiler(cmd *exec.Cmd) {
 		}
 		return err
 	}
+}
+
+// compilerEnv keeps PATH, HOME and LC_ALL, and preserves TZ when the caller
+// set it. Zig's C frontend formats __DATE__ and __TIME__ in that zone.
+func compilerEnv(extra []string) []string {
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "LC_ALL=C"}
+	if tz, ok := os.LookupEnv("TZ"); ok {
+		env = append(env, "TZ="+tz)
+	}
+	return append(env, extra...)
 }
