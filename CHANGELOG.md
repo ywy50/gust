@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.4 - 2027-01-03
+
 ### Fixed
 
 - Gust accepts [every valid Sortie session name](docs/contracts/configuration.md#worker-names) you list or enroll, such as `team-gust-1`. Until now a name had to begin with `gust-`. This also covers numbered ranges, gateways and distcc. Gust still uses only the sessions you name and never starts or stops one.
