@@ -109,7 +109,7 @@ func TestIncremental(t *testing.T) {
 			}
 			out, err := exec.CommandContext(t.Context(), c.version[0], c.version[1:]...).CombinedOutput()
 			if err != nil {
-				missing(t, "a working " + c.tools[0])
+				missing(t, "a working "+c.tools[0])
 			}
 			for line := range strings.Lines(string(out)) {
 				if strings.ContainsAny(line, "0123456789") {

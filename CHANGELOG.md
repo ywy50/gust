@@ -56,6 +56,8 @@
 
 ### Added
 
+- `make incrementalcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#incremental-builds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 
 - [How Gust works](https://ywy50.github.io/gust/?tab=architecture) follows two Zig object files into one executable. Switch between automatic, worker-first and client-only builds or edit one function to see what Gust reuses.

@@ -132,7 +132,7 @@ The [design](../designs/incremental-builds.md) keeps each language's own increme
 - [ ] **Fast Zig edits without watch mode**. [Keep the compiler running](../designs/incremental-builds.md#5-fast-zig-edits-without-watch-mode) between ordinary builds. Opt-in, starting with x86-64 Linux debug builds without C code. Zig plans this itself without a date. Never store or send these outputs.
 - [ ] **Zig on Mac and ARM clients**. Use Linux workers from macOS and AArch64 clients once [output parity across hosts](../designs/zig-workers.md#6-more-clients) is proven.
 - [ ] **Rust incremental builds**. Crates sent to workers lose `-C incremental`, which [changes the program](../research/incremental-builds.md#rust). [Use an empty directory instead](../designs/incremental-builds.md#6-rust-incremental-builds), honor every explicit setting and keep edited crates on the client. Done when a distributed dev build equals plain Cargo byte for byte.
-- [ ] **Incremental builds in every language**. One [automated check per language](../designs/incremental-builds.md#7-incremental-builds-in-every-language) compares an unchanged build and one edit with the plain tool.
+- [ ] **Incremental builds in every language**. One [automated check per language](../designs/incremental-builds.md#7-incremental-builds-in-every-language) compares an unchanged build, one edit and that edit undone with the plain tool. C, C++ and Go [pass](../cookbook/verification.md#what-is-verified) with and without a simulated worker. Swift, Java, Kotlin, Scala, C#, C3 and Hare remain. Done when every language in the design table has run.
 
 ### 2. Sortie distribution
 
