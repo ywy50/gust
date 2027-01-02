@@ -193,8 +193,16 @@ The controlled workspace grants permission for its pure macro consumer. The offl
 
 The command also compares [development builds](../../scripts/rustcheck/incremental_test.go) of a library, a program, tests, a build script and a procedural macro. It checks every output in the target directory except Cargo's own records, Cargo's messages, edits with and without local state, errors, a lost worker and each setting that turns incremental compilation on or off. It masks the [random characters](../research/incremental-builds.md#rust) in which two plain builds differ. At the end it interrupts a worker and looks for leftover incremental state in every store.
 
+A third part edits a workspace while [workers keep its incremental state](../../scripts/rustcheck/state_test.go). Plain Cargo follows the same edits in its own target directory.
+
 ```sh
 make rustcheck
+```
+
+Let rustc itself confirm in the worker's sandbox which objects it reused. This needs Bubblewrap.
+
+```sh
+GUST_TEST_RUSTC=/usr/bin/rustc scripts/headless.sh go test ./internal/rustcompile -run '^TestStateReusedByRustc$' -count=1
 ```
 
 Compare eight offline workers with independent stores. Allow several GiB of scratch disk. To compare another Gust executable add `-rust-baseline` and its absolute path to `RUSTCHECK_FLAGS`.

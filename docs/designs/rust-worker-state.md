@@ -121,17 +121,21 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 ## Implementation steps
 
 1. This design.
-2. `GUST_ROUTE=remote`, with limits, cleanup, traces and tests.
+2. `GUST_ROUTE=remote`, with limits, cleanup, traces and tests. Done.
 3. The choice in `auto` and the cache-only route. The scheduler then needs to know which machine has state for a crate, and how long the crate takes with and without it.
 
 ## Checks
 
-- rustc's own files show reuse: after a one-line edit most objects are still the same file on disk, and rustc loads the kept state when told to fail otherwise.
-- Edit, undo, error, fix, changed feature, changed dependency, changed compiler and lost worker behave and report like plain Cargo.
-- Outputs are compared with plain Cargo going through the same edits, except for the random characters.
-- Two projects, two clients and two targets use different state directories.
-- No result compiled from state is stored on either side.
-- Busy, missing, damaged and expired state, and two jobs at once, lead to a full compile.
+**These pass with Rust 1.101.0 on simulated workers.**
+
+| Check | What it shows |
+| --- | --- |
+| [rustc's own report](../../internal/rustcompile/state_rustc_test.go) | In the worker's sandbox, rustc loads the state, reuses the object of the unchanged module and recompiles the changed one. The test uses assertions built into rustc, which fail the compile otherwise. A wrong expectation does fail |
+| [The same edits with plain Cargo](../../scripts/rustcheck/state_test.go) | Edit, undone edit, error, fix, changed feature, explicit target, lost worker and busy worker. Every output equals plain Cargo's own incremental build, except for the random characters. After an undone edit only messages, exit status and the program's result are compared, because Gust restores the clean result |
+| [Who gets a state](../../internal/rustcompile/state_test.go) | Another client, project, target, feature set, option, dependency or compiler never does. Two jobs at once, a restarted worker, damaged records and every limit lead to a full compile or a deletion |
+| Nothing is stored | The same edited source compiles again after a clean, for this client and for another one |
+
+Only errors that need type checking reach a worker. The dependency scan on the client already stops at a missing name.
 
 ## Measurement
 
@@ -172,3 +176,4 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 
 - When is a worker with state faster than a client without? The measurement answers this for the scheduler.
 - Is 8 GiB enough for large workspaces? Traces report the bytes kept.
+- Is copying reused objects a noticeable cost? rustc hard-links them on the client. In the sandbox the output and the state are separate mounts, so it copies them twice.
