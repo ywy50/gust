@@ -95,6 +95,9 @@ func (p Plan) CompileForeign(ctx context.Context, t Tool, s *store.Store) (resul
 	}
 	facts, doubt = p.Observe(t, report, log, started, before)
 	dir := filepath.Join(p.Cache, "o", report.Digest)
+	if p.Cache != p.Foreign.projectCache && bytes.Contains(result.Reply, []byte(filepath.Base(p.Cache))) {
+		return result, nil, nil, errors.New("the compiler reply names Gust's private cache")
+	}
 	if err := p.publicNames(dir); err != nil {
 		return result, nil, nil, err
 	}
