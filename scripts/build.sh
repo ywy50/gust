@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LC_ALL=C TZ=UTC GOENV=off
+export LC_ALL=C TZ=UTC GOENV=off GOWORK=off GOFIPS140=off GOFLAGS=
+toolchain=$(awk '$1 == "go" { print $2; exit }' "$(dirname "$0")/../go.mod")
+test -n "$toolchain"
+export GOTOOLCHAIN="go$toolchain"
 if [[ $# != 1 ]]; then
     echo 'Usage: scripts/build.sh OUTPUT' >&2
     exit 2

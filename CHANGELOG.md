@@ -12,6 +12,7 @@
 - A relay silence timeout that races with the next client frame no longer panics by closing the same shutdown channel twice.
 - Concurrent compiler traces no longer interleave on stderr.
 - Zig compiles keep the caller's `TZ`, so `__DATE__` and `__TIME__` match plain Zig instead of UTC.
+- `scripts/build.sh` pins `GOTOOLCHAIN` from `go.mod` and clears `GOFLAGS`, `GOFIPS140`, and `GOWORK`, so a local `make build` matches the release binary when those variables are set in the environment.
 - C, C++ and Cosmopolitan compiles accept only the listed `-O` optimization flags. `-ObjC` and `-ObjC++` stay with the original compiler.
 - After staging a native C or Rust worker toolchain, Gust rechecks the staged files and refuses a changed copy.
 - Zig C compiles that finish on a worker without a local observe pass are no longer stored under empty dependency notes. Those notes made later Recall hits ignore source changes.
