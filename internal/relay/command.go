@@ -28,6 +28,10 @@ func Process(cmd *exec.Cmd) (*Command, error) {
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = in.Close()
+		if stdin, ok := cmd.Stdin.(io.Closer); ok {
+			_ = stdin.Close()
+		}
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {

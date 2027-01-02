@@ -174,7 +174,7 @@ func TestInterruptedBuildDropsItsSession(t *testing.T) {
 		t.Fatal("could not borrow the kept session")
 	}
 	// A killed process closes its descriptors without returning the lease.
-	borrowed.close()
+	borrowed.drop()
 	eventually(t, "the keeper drops the session", func() bool { return len(Links()) == 0 })
 	compiles(t, next(t, p))
 	contacts(t, "gust-1", "gust-1")

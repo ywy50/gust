@@ -316,6 +316,27 @@ func TestLostConnectionEndsEverything(t *testing.T) {
 	}
 }
 
+func TestProcessClosesStdinWhenStdoutPipeFails(t *testing.T) {
+	before := openDescriptors(t)
+	cmd := exec.Command("/bin/true")
+	cmd.Stdout = io.Discard
+	if _, err := Process(cmd); err == nil {
+		t.Fatal("StdoutPipe succeeded with Stdout already set")
+	}
+	if after := openDescriptors(t); after > before {
+		t.Fatalf("leaked %d descriptors", after-before)
+	}
+}
+
+func openDescriptors(t *testing.T) int {
+	t.Helper()
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
+}
+
 func TestBadPeersAreRefused(t *testing.T) {
 	serve := func(frames ...[]byte) error {
 		return Serve(context.Background(), bytes.NewReader(slices.Concat(frames...)), io.Discard, func(Request) (*Command, error) {

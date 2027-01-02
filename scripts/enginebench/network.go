@@ -184,6 +184,10 @@ echo READY
 	}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = in.Close()
+		if stdin, ok := cmd.Stdin.(io.Closer); ok {
+			_ = stdin.Close()
+		}
 		cancel()
 		return nil, err
 	}

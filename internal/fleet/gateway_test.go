@@ -181,7 +181,7 @@ func TestOneSessionCarriesEveryJobOfAMachine(t *testing.T) {
 			}
 			held = append(held, s)
 		}
-		held[3].conn.close()
+		held[3].conn.drop()
 		for i, s := range held {
 			_, err := s.conn.conn.Submit(p.s, fixturePlan())
 			if lost := !errors.Is(err, worker.ErrAction); lost != (i == 3) {

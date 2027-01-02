@@ -37,7 +37,7 @@ func Cache(ctx context.Context, name string, req worker.CacheRequest) (worker.Ca
 	if err != nil {
 		return result, report.As("network", "Check the saved worker connection", err)
 	}
-	defer t.close()
+	defer t.drop()
 	stream, err := converse(ctx, client, name, worker.CacheHello())
 	if err != nil {
 		return result, report.As("network", "Check the worker executable and connection", err)

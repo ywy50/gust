@@ -182,6 +182,20 @@ func TestBootstrapPublicationRejectsReplacementAndRetries(t *testing.T) {
 	}
 }
 
+func TestDropClosesSessionLog(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cmd := exec.CommandContext(ctx, "/bin/cat")
+	tr, err := launch(cmd, cancel, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := tr.files[2]
+	tr.drop()
+	if _, err := log.Stat(); err == nil {
+		t.Fatal("session log stayed open after drop")
+	}
+}
+
 func TestBoundedDiagnostic(t *testing.T) {
 	log, err := os.Create(filepath.Join(t.TempDir(), "log"))
 	if err != nil {

@@ -220,7 +220,7 @@ func lease(key string) *transport {
 	}
 	_ = c.SetDeadline(time.Time{})
 	t := &transport{key: key, in: files[0], out: files[1], files: files, lease: c}
-	t.cancel = func() { closeAll(files[:2]); c.Close() }
+	t.cancel = func() { closeAll(files); c.Close() }
 	return t
 }
 

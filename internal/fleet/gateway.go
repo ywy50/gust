@@ -91,7 +91,7 @@ func (p *Pool) relay(ctx context.Context, bin binary) (*relay.Client, error) {
 		return nil, nil
 	}
 	if g.t != nil {
-		g.t.close()
+		g.t.drop()
 		g.t, g.client = nil, nil
 	}
 	var err error
@@ -132,7 +132,7 @@ func (g *gateway) close(c Config) {
 			return
 		}
 	}
-	g.t.close()
+	g.t.drop()
 }
 
 func (c Config) openRelay(ctx context.Context, bin binary) (*transport, *relay.Client, error) {
@@ -392,7 +392,7 @@ func (m *machine) close(c Config, name string) {
 			}
 		}
 	}
-	m.t.close()
+	m.t.drop()
 }
 
 // converse opens one job slot on a connected worker (verifies toolchain per slot).
@@ -407,7 +407,7 @@ func converse(ctx context.Context, m *relay.Client, name string, h worker.Hello)
 	}
 	t := &transport{in: s, out: s, stream: s, cancel: func() { s.Close() }, conn: worker.NewConn(s, s)}
 	if err := t.within(ctx, openTimeout, func() error { return t.conn.AwaitReady(h) }); err != nil {
-		t.close()
+		t.drop()
 		return nil, err
 	}
 	return t, nil
@@ -451,7 +451,7 @@ func (c Config) dial(ctx context.Context, bin binary, command func(context.Conte
 			if client, err := t.greet(ctx, bin, true); err == nil {
 				return t, client, nil
 			}
-			t.close()
+			t.drop()
 		}
 	}
 	var client *relay.Client
@@ -483,7 +483,9 @@ func (c Config) dial(ctx context.Context, bin binary, command func(context.Conte
 		if c.Via != "" && t.code == 255 { // OpenSSH's own errors
 			err = errLogin
 		}
-		return nil, t.detail(err)
+		err = t.detail(err)
+		t.closeLog()
+		return nil, err
 	})
 	return t, client, err
 }

@@ -258,6 +258,9 @@ func (t *transport) detail(err error) error {
 		return err // The relay adds the last words itself.
 	}
 	log := t.files[2]
+	if log == nil {
+		return err
+	}
 	st, statErr := log.Stat()
 	if statErr != nil {
 		return err
@@ -282,6 +285,20 @@ func (t *transport) close() {
 		}
 		t.cancel()
 	})
+}
+
+// closeLog releases the unlinked stderr file. Callers that still need
+// detail() after close must close the log afterwards.
+func (t *transport) closeLog() {
+	if len(t.files) > 2 && t.files[2] != nil {
+		_ = t.files[2].Close()
+		t.files[2] = nil
+	}
+}
+
+func (t *transport) drop() {
+	t.close()
+	t.closeLog()
 }
 
 // login retries SSH MaxStartups refusals with jittered backoff; other errors are final.

@@ -165,7 +165,7 @@ func (p *Pool) Close() {
 		wg.Go(func() {
 			for _, s := range h.slots {
 				if s.conn != nil {
-					s.conn.close()
+					s.conn.drop()
 				}
 			}
 			h.machine.close(p.config, h.name)
@@ -220,7 +220,7 @@ func (p *Pool) connect(ctx context.Context, s *slot) error {
 	if err == nil {
 		s.conn.conn.ConnectTime = time.Since(start)
 	} else if s.conn != nil {
-		s.conn.close()
+		s.conn.drop()
 		s.conn = nil
 	}
 	p.mu.Lock()
@@ -370,5 +370,6 @@ func (p *Pool) retire(s *slot, err error) error {
 	if s.link != nil && s.link.connectionError() != nil {
 		err = p.rustLinks.worker(s.host.name).lost(err)
 	}
+	s.conn.closeLog()
 	return err
 }
