@@ -39,7 +39,7 @@ Pull requests and release builds run the walkthrough on the packaged files. Afte
 scripts/headless.sh go run ./scripts/walkthrough --published "v$(cat VERSION)"
 ```
 
-On 2027-01-03 this mode refused v0.10.1, which lacks the documented `gust upgrade` and `gust uninstall`. With both removed from a temporary copy of the README, the remaining README commands passed against GitHub. The skill stopped at `gust emerge`, which v0.10.1 lacks too. A complete published run needs the next release.
+On 2027-01-03 this passed with the published v0.10.3, for the README and the skill. It refused v0.10.1, which lacks the documented `gust upgrade` and `gust uninstall`. The automatic job first runs with the next release tag.
 
 Not covered: macOS, Linux ARM64, real workers, and the replacement of an older version by `gust update`.
 
