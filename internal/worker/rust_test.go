@@ -116,7 +116,7 @@ func TestRustCompilerAndSysrootOneUpload(t *testing.T) {
 			"-C", "extra-filename=-abc", "--out-dir", root + "/target/deps"}}
 	// The fake compiler cannot execute. The declared crate input should still
 	// reach the worker and failure must never publish an action.
-	if _, err := pair(t, s, h).SubmitRust(client, a); !errors.Is(err, ErrAction) || !s.Has(src) {
+	if _, err := pair(t, s, h).SubmitRust(client, a, nil); !errors.Is(err, ErrAction) || !s.Has(src) {
 		t.Fatalf("unexpected failure for unusable compiler: %v", err)
 	}
 	if _, hit := s.Lookup(a.Key()); hit {

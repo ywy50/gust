@@ -77,9 +77,10 @@ type answer struct {
 	Need                  []string
 	Hit                   bool
 	Result                store.Result
-	ReplyHash             []byte        `json:",omitempty"`
-	ReplySize             int64         `json:",omitempty"`
-	Queue, Compile, Stage time.Duration `json:",omitempty"`
+	ReplyHash             []byte           `json:",omitempty"`
+	ReplySize             int64            `json:",omitempty"`
+	RustState             *RustStateReport `json:",omitempty"`
+	Queue, Compile, Stage time.Duration    `json:",omitempty"`
 }
 
 type fetchReq struct {
@@ -897,6 +898,7 @@ func (c *Conn) CPUs() int { return c.cpus }
 
 type Outcome struct {
 	Result                                         store.Result
+	RustState                                      *RustStateReport // set if the worker keeps the crate's state
 	Cached                                         bool
 	Sent, Received                                 int64
 	ToolSent                                       int64
@@ -912,7 +914,8 @@ func (c *Conn) Submit(s *store.Store, p zig.Plan) (Outcome, error) {
 	})
 }
 
-func (c *Conn) SubmitRust(s *store.Store, a rustcompile.Action) (Outcome, error) {
+// SubmitRust asks the worker to keep the crate's incremental state if state is set.
+func (c *Conn) SubmitRust(s *store.Store, a rustcompile.Action, state *RustState) (Outcome, error) {
 	if a.Toolchain == nil || a.Toolchain.Key() != a.ToolID {
 		return Outcome{}, errors.New("missing Rust toolchain manifest")
 	}
@@ -921,7 +924,7 @@ func (c *Conn) SubmitRust(s *store.Store, a rustcompile.Action) (Outcome, error)
 	}
 	setup, connect := c.setup, c.ConnectTime
 	c.setup, c.ConnectTime = Outcome{}, 0
-	out, err := c.submit(s, a, "/", a.Files, func(result store.Result) error {
+	out, err := c.submit(s, rustRequest{a, state}, "/", a.Files, func(result store.Result) error {
 		_, err := a.CheckResult(result)
 		return err
 	})
@@ -1011,6 +1014,9 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 		}
 		if response.Failure == failureCPPCPU {
 			return out, fmt.Errorf("%w: %w", ErrAction, cppcompile.ErrCPU)
+		}
+		if response.Failure == failureBusy {
+			return out, fmt.Errorf("%w: %w", ErrAction, ErrBusy)
 		}
 		if response.Failure == failureRustCPU {
 			return out, fmt.Errorf("%w: %w", ErrAction, rustcompile.ErrCPU)
@@ -1111,7 +1117,7 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 	}
 	basisFor(s).record(meta, response.Result.Files)
 	out.Queue, out.Compile, out.Stage = response.Queue, response.Compile, response.Stage
-	out.Cached = response.Hit
+	out.Cached, out.RustState = response.Hit, response.RustState
 	out.Result = store.Result{Reply: reply, Files: response.Result.Files}
 	return out, nil
 }

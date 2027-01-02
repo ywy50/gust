@@ -156,7 +156,7 @@ func (p *Pool) Do(plan zig.Plan, local func(context.Context) (store.Result, erro
 // (preventing racing), idle clients overtake only after a worker hold delay.
 func (p *Pool) DoRust(action rustcompile.Action, local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
 	return p.do(action.Files, func(c *worker.Conn) (worker.Outcome, error) {
-		return c.SubmitRust(p.s, action)
+		return c.SubmitRust(p.s, action, nil)
 	}, local, retry)
 }
 

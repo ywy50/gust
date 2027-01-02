@@ -135,6 +135,9 @@ func workers(ctx context.Context, opts options, p parsed) (int, error) {
 	case "workers disconnect":
 		return disconnect(p.json)
 	case "workers clear":
+		if err := forgetRustStates(ctx); err != nil {
+			return 0, err
+		}
 		if err := config.Save(); err != nil {
 			return 0, err
 		}

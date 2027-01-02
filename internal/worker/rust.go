@@ -62,28 +62,32 @@ func (c *Conn) serveRust(ctx context.Context, s *store.Store, h Hello) error {
 	if err := c.send(answer{}); err != nil {
 		return err
 	}
+	_ = rustcompile.SweepStates(s, time.Now())
 	for {
-		var a rustcompile.Action
+		var a rustRequest
 		if err := c.recv(&a); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
 		}
-		if err := c.processRust(ctx, s, t, a); err != nil {
+		if err := c.processRust(ctx, s, t, a.Action, a.State); err != nil {
 			return err
 		}
 	}
 }
 
-func (c *Conn) processRust(ctx context.Context, s *store.Store, t rustcompile.Tool, a rustcompile.Action) error {
+func (c *Conn) processRust(ctx context.Context, s *store.Store, t rustcompile.Tool, a rustcompile.Action, state *RustState) error {
 	p, err := a.Validate()
 	if err != nil || a.CheckTool(t) != nil {
 		return c.send(answer{Error: "invalid Rust compile request"})
 	}
+	if state != nil && p.Incremental() {
+		return c.processRustState(ctx, s, t, a, p, *state)
+	}
 	return c.processNative(ctx, s, a.Key(), t.Inputs(a.Files), p.WorkerSlots(), failureRustCPU, rustcompile.ErrCPU,
 		func(result store.Result) error { _, err := a.CheckResult(result); return err },
-		func(duration *time.Duration) (store.Result, error) { return a.Compile(ctx, t, s, duration) })
+		func(duration *time.Duration) (store.Result, error) { return a.Compile(ctx, t, s, "", duration) })
 }
 
 func (c *Conn) processNative(ctx context.Context, s *store.Store, key string, inputs []store.File, weight int,

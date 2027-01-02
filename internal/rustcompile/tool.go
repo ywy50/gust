@@ -20,7 +20,7 @@ import (
 )
 
 // Version identifies the Rust toolchain exchange, independently of rustc's release.
-const Version = "bundle-v3"
+const Version = "bundle-v4"
 
 type Bundle struct {
 	Exe, Interpreter string

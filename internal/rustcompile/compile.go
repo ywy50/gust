@@ -2,6 +2,7 @@ package rustcompile
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,10 @@ import (
 	"gust/internal/compiler"
 	"gust/internal/store"
 )
+
+// ErrCompile is an ordinary error in the source. rustc leaves the state of the
+// last successful compilation unchanged.
+var ErrCompile = errors.New("worker Rust compile")
 
 var ErrCPU = errors.New("worker CPU is incompatible with this Rust toolchain")
 
@@ -54,7 +59,8 @@ func illegalInstruction(err error, stderr string, nativeLink bool) bool {
 }
 
 // Compile runs rustc inside an empty mount namespace exposing only declared inputs, toolchain, and outdir.
-func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTime *time.Duration) (store.Result, error) {
+// An incremental compilation continues from state, or from nothing if it is empty.
+func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, state string, compilerTime *time.Duration) (store.Result, error) {
 	var result store.Result
 	p, err := a.Validate()
 	if err != nil {
@@ -154,9 +160,9 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTim
 		"--bind", out, p.OutDir, "--chdir", a.Dir}
 	args = append(args, mounts...)
 	if p.incremental != "" {
-		// An empty directory gives the output of a clean Cargo build. Its
-		// contents disappear with the job and are never an output.
-		state := filepath.Join(work, "incremental")
+		// An empty directory gives the output of a clean Cargo build, and its
+		// contents disappear with the job. State is never an output.
+		state = cmp.Or(state, filepath.Join(work, "incremental"))
 		for _, dir := range []string{state, filepath.Join(root, p.incremental)} {
 			if err := os.MkdirAll(dir, 0700); err != nil {
 				return result, err
@@ -210,7 +216,10 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTim
 					}
 				}
 				message, _, _ := strings.Cut(diagnostic.Message, "\n")
-				return result, fmt.Errorf("worker Rust compile: %.240s", message)
+				if cmd.ProcessState.ExitCode() == 1 {
+					return result, fmt.Errorf("%w: %.240s", ErrCompile, message)
+				}
+				return result, fmt.Errorf("worker Rust compiler failure: %.240s", message)
 			}
 			if strings.Contains(line, "error while loading shared libraries") {
 				return result, fmt.Errorf("worker Rust runtime: %.240s", line)

@@ -75,11 +75,11 @@ func TestSysrootSelectionAndMounts(t *testing.T) {
 	a := Action{ToolID: tool.ID, Compiler: tool.Exe, Interpreter: tool.Interpreter, Args: args,
 		Dir: "/tool", PackageDir: "/tool", SourceFiles: []string{"/" + src.Path, "/tool/lib"},
 		Files: append(slices.Clone(files), block)}
-	if _, err := a.Compile(t.Context(), tool, s, new(time.Duration)); !errors.Is(err, syscall.ENOTDIR) {
+	if _, err := a.Compile(t.Context(), tool, s, "", new(time.Duration)); !errors.Is(err, syscall.ENOTDIR) {
 		t.Fatalf("mount collision returned %v", err)
 	}
 	a.Files, a.SourceFiles = files, a.SourceFiles[:1]
-	if _, err := a.Compile(t.Context(), tool, s, new(time.Duration)); err == nil {
+	if _, err := a.Compile(t.Context(), tool, s, "", new(time.Duration)); err == nil {
 		t.Fatal("compiled without an installed compiler")
 	}
 	root := t.TempDir()
