@@ -113,6 +113,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | Design | Status |
 | --- | --- |
 | [Compile Zig on Gust workers](designs/zig-workers.md) | In progress |
+| [Keep each language's incremental builds](designs/incremental-builds.md) | Planned |
 | [Find an existing worker result](designs/result-index.md) | Implemented |
 | [Cache Zig programs that use C](designs/zig-c-code.md) | In progress |
 | [One connection for any number of machines](designs/large-fleets.md) | In progress |
@@ -159,6 +160,7 @@ Primary-source notes with dates and takeaways for Gust.
 | [Finding cached results](research/result-index.md) | Why must Gust find the exact output and still verify it on the worker? |
 | [Nix build inputs](research/nix.md) | How can a derivation include Gust without changing launcher policy? |
 | [Zig and scheduling](research/zig-and-scheduling.md) | How does Zig schedule work, and how do other tools choose between local and remote? |
+| [Native incremental builds](research/incremental-builds.md) | Which languages rebuild only what changed, and what can Gust add? |
 | [C code in Zig projects](research/zig-c-inputs.md) | Which files does Zig read when a project contains C code? |
 | [C, C++ and linkers](research/cpp-and-linkers.md) | How do other tools find inputs and ship compilers, and which linkers are ready? |
 | [Build tool compiler selection](research/build-tools.md) | Where can Gust safely intercept Autotools, Meson, SCons and BitBake? |
