@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"encoding/csv"
 	"encoding/json"
@@ -240,8 +241,13 @@ func TestShareEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := 0
+	seen, later := 0, ""
 	for _, b := range builds {
+		if b.Block > 60 {
+			if later = cmp.Or(later, b.Gust); b.Gust != later {
+				t.Errorf("block %d ran %s, the stage started with %s", b.Block, b.Gust, later)
+			}
+		}
 		routes, workers, size := sharePlan(b.Block)
 		if !slices.Contains(shareBlocks, b.Block) || b.Workers != workers || b.Programs != size || len(b.LoadBefore) != workers+1 {
 			t.Errorf("block %d %s: unexpected plan", b.Block, b.Route)

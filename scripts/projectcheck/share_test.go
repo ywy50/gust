@@ -33,7 +33,7 @@ var shareLive = flag.Bool("share-live", false, "use the four enrolled workers, o
 
 // The order of block 1. Blocks 2 and 3 start one route further along each.
 var shareRoutes = []string{"plain", "off", "auto", "j64", "j128"}
-var shareBlocks = []int{0, 30, 10, 1, 2, 3, 11, 41, 42, 43, 44, 51, 52, 53, 54}
+var shareBlocks = []int{0, 30, 10, 1, 2, 3, 11, 41, 61, 62, 63, 64}
 
 // sharePlan returns the routes, workers and programs of a block. Blocks 0 and
 // 10 are pilots, 1 to 3 the primary comparison and the rest vary the workers.
@@ -55,9 +55,6 @@ func sharePlan(block int) (routes []string, workers, programs int) {
 		programs = 4096
 	}
 	routes = []string{"off", "auto", fmt.Sprintf("j%d", 32+4*n), fmt.Sprintf("j%d", 32+8*n), fmt.Sprintf("j%d", 2*(32+8*n))}
-	if block > 50 {
-		slices.Reverse(routes)
-	}
 	return routes, n, programs
 }
 

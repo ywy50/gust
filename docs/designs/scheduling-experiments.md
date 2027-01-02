@@ -148,7 +148,7 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 - **Demand.** In stage 2 a worker compiled a program in about 1.15 s and the client in about 1.45 s. 22 workers can therefore finish about 77 programs per second and the client 22. At 99 per second, 1,024 programs last about 10 s and 4,096 at least 41 s. Compare budgets within one size only, because the program count differs between sizes.
 - **Order within a size.** Repetition 1 runs workers off, then the budgets from small to large. Repetition 2 reverses that.
 - **Sharing the client.** *Deviation 2027-01-03, after two routes at 22 workers.* Several other projects need the client, and a reference build doubled each exclusive hold. Workers off and the default budget at 22 workers still ran together with their references. From the third route on, only the timed build runs alone. Its output check and its reference run next to other work, so those references have no usable times. At least 10 minutes of other work separate two timed builds. Every record keeps the client load before and after its build, and that load can be high because other work has just stopped.
-- **Scope for now.** *Same deviation.* One repetition at 22 and then 16 workers. The second repetition and the sizes 4 and 1 follow once the client is free. Until then no rule can be chosen for every size from these builds alone.
+- **Stopped early.** *Deviation 2027-01-03, during the third route.* This stage ends after workers off, the default and the *CPUs* budget at 22 workers, one build each. Other work needed the client, and two changes to worker jobs and Zig builds were about to merge. The *slots* and *double* budgets, the sizes 16, 4 and 1 and the second repetition never ran here. [Stage 4](#stage-4-the-same-question-with-shorter-trips) asks for them again. The finished builds stay published as they are, and no rule is chosen from them.
 - **Prediction.** With 22 workers, *CPUs* takes at least 25% less time than the default, and *double* takes at least 10% less than *CPUs*, because Zig hands out work in waves and needs a longer queue than there are free slots.
 - **Evidence against it.** A smaller gain in either comparison, or a slower build with the larger budget.
 - **Choice.** Take the smallest rule whose elapsed time is within 10% of the fastest at every size, if the client never runs more compilers than its 32 slots. If no rule qualifies, report that and do not change the default.
@@ -156,6 +156,20 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 - **Observers.** With more than four workers only the client is sampled. Worker use comes from the compile spans that workers report.
 
 Two repetitions show direction and spread only. Report every build.
+
+### Stage 4, the same question with shorter trips
+
+**Registered 2027-01-03, before any build on the new revision.** Nothing here has run.
+
+**Why again.** In stage 3 a worker job took about 0.74 s longer than its compilation, and the client won 56% of races at the default budget. [Pull request 163](https://github.com/ywy50/gust/pull/163) is meant to remove two of the three round trips per job. [Pull request 160](https://github.com/ywy50/gust/pull/160) changes how Gust runs Zig builds. Both can change which budget is right, so every budget has to run on one revision.
+
+- **Revision.** One Gust build from `main` with pull request 163 merged. Record its commit here before the first build, and whether it contains pull request 160. All builds of this stage use that binary.
+- **Blocks.** 61 to 64 repeat the sizes, programs, budgets and order of blocks 41 to 44 with new seeds: 22, 16, 4, then 1 worker. Each block runs workers off, the default, *CPUs*, *slots* and *double*. Workers off is included because the new revision needs its own baseline. Block 61 runs first and is reported alone as one round.
+- **Main comparison.** The budgets within a block. The prediction, the evidence against it, the choice of a rule and the list of limits are those of stage 3.
+- **Second comparison.** Block 61 against block 41 for workers off, the default and *CPUs*. These are single builds at different times on two revisions that differ in more than the round trips. Describe the difference and do not assign it to one change.
+- **Prediction for shorter trips.** At 22 workers and the default budget, the median time a lost worker job spends outside compilation falls from 744 ms to under 350 ms, and the client wins fewer than 40% of races instead of 56%.
+- **Evidence against it.** Either number stays above its limit.
+- **Sharing the client.** As at the end of stage 3: only timed builds run alone, and references have no usable times.
 
 ### Run the live stages
 
@@ -173,7 +187,7 @@ Run the pilot:
 GUST_HEADLESS_MEMORY=10G GUST_HEADLESS_TASKS=6000 scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -timeout 14m -run '^TestWorkerShare$' -args -share-live -share-block=0 -share-dir="$PWD/.scratch/share" -live-fields=64
 ```
 
-Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 41 to 44 and 51 to 54 for stage 3. Add `-share-position=0` to run only the first route of a block, and so on, which keeps each hold of the client short. On a shared client, `-share-queue=COMMAND` names a program that waits for its turn and then runs its arguments. The runner passes it `--exclusive` for the timed build only. Use `-timeout 0` with it, since the wait counts towards the limit. The program count comes from the manifest. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
+Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 41 for stage 3 and 61 to 64 for stage 4. Add `-share-position=0` to run only the first route of a block, and so on, which keeps each hold of the client short. On a shared client, `-share-queue=COMMAND` names a program that waits for its turn and then runs its arguments. The runner passes it `--exclusive` for the timed build only. Use `-timeout 0` with it, since the wait counts towards the limit. The program count comes from the manifest. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
 
 ### Decision
 
