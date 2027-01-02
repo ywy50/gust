@@ -69,12 +69,6 @@ The measurements tell us when machines compiled and which results won. They do n
 
 ## Reproduce
 
-Use the [trial 8 commands](../designs/sustained-compilation.md#more-work-at-the-original-width). The [interactive report](https://ywy50.github.io/gust/?tab=sustained&trial=8) retains each verified time, worker breakdown and the sampled CPU history.
+Use the [trial 8 commands for both stages](../designs/sustained-compilation.md#more-work-at-the-original-width) with the measured limits of 12 GiB and 3,500 tasks. The [interactive report](https://ywy50.github.io/gust/?tab=sustained&trial=8) retains each verified time, worker breakdown and the sampled CPU history.
 
-For the [same-input rebuild](../designs/sustained-compilation.md#rebuilds-after-distributed-compilation), keep the original workers, stores and directory. Run the following in the original study directory’s checkout after both first builds have passed verification. The runner reverses the order of the two versions, checks each installed file against plain Zig, and runs each program outside the build clock.
-
-```sh
-GUST_HEADLESS_MEMORY=26G GUST_HEADLESS_TASKS=3500 scripts/headless.sh go test -timeout 3h -count=1 -v -run '^TestInstrumentedLoad$' ./scripts/projectcheck -args -live-load="$PWD/.scratch/cache-study" -live-trial=8 -live-programs=8192 -live-fields=64 -live-optimization=small -repeat-cache
-scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study 8 --replay
-make pagescheck
-```
+For the [same-input rebuild](../designs/sustained-compilation.md#rebuilds-after-distributed-compilation), keep the original workers, stores and directory. The runner reverses the order of the two versions, checks each installed file against plain Zig, and runs each program outside the build clock.
