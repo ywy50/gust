@@ -170,6 +170,7 @@ Two repetitions show direction and spread only. Report every build.
 - **Prediction for shorter trips.** At 22 workers and the default budget, the median time a lost worker job spends outside compilation falls from 744 ms to under 350 ms, and the client wins fewer than 40% of races instead of 56%.
 - **Evidence against it.** Either number stays above its limit.
 - **Sharing the client.** As at the end of stage 3: only timed builds run alone, and references have no usable times.
+- **Running and stopping.** The blocks take hours, so they run as one detached process group. Its number and a stop script stay with the private study files. Stopping ends the whole group and closes the worker sessions. A build that is cut off leaves no timing. Note it here as an incomplete attempt and repeat that route.
 
 ### Run the live stages
 
