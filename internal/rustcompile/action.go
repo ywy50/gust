@@ -23,7 +23,7 @@ type Invocation struct {
 	dynamic, static       []string
 	kind, linker          string
 	lto                   bool
-	incremental           bool
+	incremental           string
 	emissions             []string
 	suffix                string
 	emit                  int
@@ -209,7 +209,10 @@ func Parse(args []string) (Invocation, error) {
 			case "lto":
 				p.lto = value != "off" && value != "no"
 			case "incremental":
-				p.incremental = true
+				p.incremental = value
+				if value == "" {
+					return p, errors.New("unsupported incremental directory")
+				}
 			case "prefer-dynamic":
 				preferDynamic = true
 			case "linker":
@@ -240,6 +243,12 @@ func Parse(args []string) (Invocation, error) {
 		!jsonErrors || !artifacts || !slices.Contains(p.emissions, "dep-info") || len(p.emissions) < 2 ||
 		!suffix.MatchString(p.suffix) && !(p.kind == "bin" && p.suffix == "") {
 		return p, errors.New("unsupported Cargo compiler invocation")
+	}
+	// Cargo keeps this directory beside deps, build and examples. Any other
+	// one comes from the user's own flags and stays on the client.
+	if p.incremental != "" && (!sandboxPath(p.incremental) || filepath.Base(p.incremental) != "incremental" ||
+		!below(p.OutDir, filepath.Dir(p.incremental)) || p.OutDir == p.incremental || below(p.OutDir, p.incremental)) {
+		return p, errors.New("unsupported incremental directory")
 	}
 	return p, nil
 }
@@ -277,34 +286,6 @@ func sourceAt(dir, name string) string {
 	return filepath.Join(dir, name)
 }
 
-// ForRemote removes Cargo's incremental directory from a remote invocation.
-// The wrapper retains the original arguments for local execution.
-func ForRemote(args []string) ([]string, bool) {
-	var clean []string
-	for i := 0; i < len(args); i++ {
-		if args[i] == "-C" && i+1 < len(args) && strings.HasPrefix(args[i+1], "incremental=") {
-			if clean == nil {
-				clean = append(make([]string, 0, len(args)), args[:i]...)
-			}
-			i++
-			continue
-		}
-		if strings.HasPrefix(args[i], "-C=incremental=") {
-			if clean == nil {
-				clean = append(make([]string, 0, len(args)), args[:i]...)
-			}
-			continue
-		}
-		if clean != nil {
-			clean = append(clean, args[i])
-		}
-	}
-	if clean == nil {
-		return args, false
-	}
-	return clean, true
-}
-
 type Variable struct {
 	Name  string
 	Value *string
@@ -332,6 +313,8 @@ type Action struct {
 	ProbeTime                          time.Duration `json:"-"`
 }
 
+// Key covers the incremental option. Entries from before workers received it
+// have keys without the option and never match an incremental request.
 func (a Action) Key() string {
 	b, _ := json.Marshal(a)
 	if len(a.PackageFiles) != 0 {
@@ -350,7 +333,7 @@ func (a Action) Validate() (Invocation, error) {
 	root := filepath.Dir(filepath.Dir(a.Compiler))
 	source := sourceAt(a.Dir, p.Source)
 	if !sandboxPath(a.Dir) || !sandboxPath(root) || !strings.HasSuffix(a.Compiler, "/bin/rustc") ||
-		p.incremental || !sandboxPath(a.PackageDir) || !sandboxPath(p.OutDir) || !a.sourceInput(source) ||
+		p.holdsState(a.Dir) || !sandboxPath(a.PackageDir) || !sandboxPath(p.OutDir) || !a.sourceInput(source) ||
 		below(a.Dir, p.OutDir) || a.Dir == p.OutDir ||
 		below(a.Compiler, p.OutDir) || p.OutDir == root ||
 		!slices.Contains([]string{"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-x86-64.so.2"}, a.Interpreter) ||
@@ -407,6 +390,9 @@ func (a Action) Validate() (Invocation, error) {
 		path := "/" + f.Path
 		if privateInput(path) {
 			return p, errors.New("private Rust input")
+		}
+		if p.holdsState(path) {
+			return p, errors.New("Rust input inside the incremental directory")
 		}
 		switch {
 		case sources[path] || packageFiles[path]:

@@ -37,12 +37,11 @@ func TestLeafCompilerBoundary(t *testing.T) {
 			t.Errorf("%v: got %v, want %s", tc.option, err, tc.reason)
 		}
 	}
-	args := append(leafArgs(), "-C", "incremental=/target", "--extern", "dep=/target/libdep.rmeta",
+	args := append(leafArgs(), "-C", "incremental=/target/incremental", "--extern", "dep=/target/libdep.rmeta",
 		"--extern", "derive=/target/libderive.so", "-L", "dependency=/target")
-	clean, removed := ForRemote(args)
-	p, err = Parse(clean)
-	if err != nil || !removed || p.incremental || len(p.externs) != 2 || len(p.deps) != 1 {
-		t.Fatalf("remote invocation = %+v, %v", p, err)
+	p, err = Parse(args)
+	if err != nil || !p.Incremental() || len(p.externs) != 2 || len(p.deps) != 1 {
+		t.Fatalf("incremental invocation = %+v, %v", p, err)
 	}
 	if p.LocalCacheable() {
 		t.Fatal("a procedural macro must not be probed for local caching")
