@@ -100,3 +100,4 @@ With two offline worker processes, GCC/G++ 16.2.1 and Clang/Clang++ 23.1.7 each 
 - A `hit` or `cached: true` means reuse. Make's `-B` leaves Gust's caches intact. Edit both sources to exercise both compiles again.
 - One worker name means one machine handled both jobs. Even with two slots available across the fleet, the first job can finish before a second worker is ready.
 - Small jobs often fit on the client. For a local compile, check the trace reason, [driver and flag restrictions](../cookbook/traditional.md#workers-for-c-and-c) and [worker connectivity](../cookbook/troubleshooting.md). A successful build alone can hide a local retry.
+- Gust checks every header a source file read before it reuses an object. Compiles that create or use a precompiled header stay on your machine.

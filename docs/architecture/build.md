@@ -87,12 +87,12 @@ Maker's [translation step](../../internal/zig/translate.go) goes through both sh
 
 ### One compilation across the network
 
-The [README overview](../../README.md#how-distributed-compilation-works) shows two workers compiling parts of [one Zig executable](../guides/zig.md). This sequence follows one of those compiler calls. Gust chooses a worker by load and the files it already has. A worker cache hit skips source uploads and compilation. On a miss the worker requests only missing files by hash. The client verifies the result and runs tests and programs locally. If an input changed, Gust discards the result and lets Zig rebuild locally.
+The [README overview](../../README.md#how-distributed-compilation-works) shows two workers compiling parts of [one Zig executable](../guides/zig.md). This sequence follows one of those compiler calls. Gust chooses a worker by load and the files it already has. A worker cache hit skips compilation. [Small files travel without being asked for](../designs/hot-path.md#round-trips-per-job). On a miss the worker requests any other missing files by hash. The client verifies the result and runs tests and programs locally. If an input changed, Gust discards the result and lets Zig rebuild locally.
 
 ```mermaid
 sequenceDiagram
     accTitle: How distributed compilation works
-    accDescr: The local scheduler sends one eligible miss to a trusted worker with a matching Zig toolchain. A worker cache hit skips input transfer and compilation. Otherwise the worker requests missing files by hash and compiles in a fresh directory. Gust verifies and restores the result on the client. If the connection fails, Gust can retry another ready worker or compile locally. Zig runs tests and programs on the client.
+    accDescr: The local scheduler sends one eligible miss to a trusted worker with a matching Zig toolchain. The request carries small inputs the worker may lack. A worker cache hit skips compilation. Otherwise the worker requests other missing files by hash and compiles in a fresh directory. The answer carries small outputs. Gust verifies and restores the result on the client. If the connection fails, Gust can retry another ready worker or compile locally. Zig runs tests and programs on the client.
     participant Z as Local Zig runner
     participant G as Gust on the client
     participant W as Enrolled worker
@@ -100,17 +100,21 @@ sequenceDiagram
     Note over G: Choose a worker by load<br/>and cached inputs
     G->>W: Zig version and toolchain hash
     W-->>G: Matching toolchain verified
-    G->>W: Flags, target and input hashes
+    G->>W: Flags, target, input hashes<br/>and small new inputs
     alt Worker cache hit
         Note over W: Verify cached output
     else Worker cache miss
-        W-->>G: Request missing inputs by hash
-        G->>W: Only the requested files
+        opt Inputs still missing
+            W-->>G: Request them by hash
+            G->>W: Only the requested files
+        end
         Note over W: Check inputs and compile<br/>in a fresh directory
     end
-    W-->>G: Compiler reply and output hashes
-    G->>W: Request missing outputs
-    W-->>G: Only the requested bytes
+    W-->>G: Compiler reply, output hashes<br/>and small outputs
+    opt Outputs still missing
+        G->>W: Request them
+        W-->>G: Only the requested bytes
+    end
     Note over G: Recheck local inputs<br/>Verify and restore outputs
     G-->>Z: Return the artifact
     Note over Z: Run tests and programs<br/>on the client
@@ -133,7 +137,7 @@ The client [records a patch base](../../internal/fleet/transport.go) once per mi
 
 [Each job slot](../../internal/fleet/gateway.go) queues its protocol version, Zig version and toolchain fingerprint with the stream open. Only greetings can precede acknowledgment. The client waits for the stream and the verified toolchain reply before sending a job. This permits different Zig versions on one session while detecting toolchain changes. Reused sessions skip bootstrap and reconnect if the greeting times out after 5 s.
 
-[Protocol v9](../../internal/worker/wire.go) uses size-bounded control frames with a session sliding compression dictionary, solid `flate` batches for small missing inputs, and client-driven output fetches: clients skip locally verified outputs/large replies and send 8-byte base prefixes; workers resolve bases from sharded blob dirs and transmit the smallest of raw, `flate`, or binary delta. Intermediate LLVM `*_zcu.o` / `*_zcu.obj` files beside linked Zig outputs are skipped. Clients reject undeclared hash requests, validate replies before storing blobs, recheck local inputs, and never send host env. Workers compile in fresh dirs, recompile if stored output is corrupt, and verify manifests.
+[Protocol v10](../../internal/worker/wire.go) uses size-bounded control frames with a session sliding compression dictionary and solid `flate` batches for small missing inputs. [Small inputs and outputs are sent ahead](../../internal/worker/push.go) within fixed limits. Clients fetch the remaining outputs: they skip locally verified outputs/large replies and send 8-byte base prefixes; workers resolve bases from sharded blob dirs and transmit the smallest of raw, `flate`, or binary delta. Intermediate LLVM `*_zcu.o` / `*_zcu.obj` files beside linked Zig outputs are skipped. Clients reject undeclared hash requests, validate replies before storing blobs, recheck local inputs, and never send host env. Workers compile in fresh dirs, recompile if stored output is corrupt, and verify manifests.
 
 Clean worker rejections leave streams reusable. Broken connections drop the slot for the build, waking waiting jobs to run locally when the last slot fails. Cache entries do not attest worker identity. Enroll trusted workers only.
 

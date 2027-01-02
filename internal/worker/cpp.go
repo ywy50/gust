@@ -86,7 +86,7 @@ func (c *Conn) serveCPP(ctx context.Context, s *store.Store, h Hello) error {
 	}
 	for {
 		var request cppRequest
-		if err := c.recv(&request); err != nil {
+		if err := c.receiveAction(&request); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}

@@ -36,7 +36,7 @@ Gateways normally share [one SSH relay](large-fleets.md#one-connection-many-stre
 
 After a failed open, the client stops opening streams to that worker for the rest of the build. Existing healthy streams remain available. A transport failure can retry once on an already open free stream at a different worker before returning to the local compiler.
 
-Each stream still uses the existing action exchange. An optimistic upload path and weighted compile slots need separate measurements and protocol work.
+Each stream carries one action at a time. [Small files travel with the request and the answer](hot-path.md#round-trips-per-job), so a small job waits for one round trip. Weighted compile slots need separate measurements and protocol work.
 
 For ordinary `gust zig build`, use configured local slots plus the sum of explicitly configured worker slots as the automatic Zig job budget, with Zig's normal CPU count as the minimum. With automatic worker limits, use one slot per enrolled worker before the first connection, as today. Keep explicit Zig `-j` and local-only modes authoritative. The job budget controls available graph work. Worker health, compiler admission, client memory and compile slots still control where work runs.
 

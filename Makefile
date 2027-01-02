@@ -103,7 +103,7 @@ projectcheck: build
 .PHONY: rustcheck
 RUSTCHECK_FLAGS ?=
 rustcheck: build
-	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargo(Workspace|Incremental)$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
+	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargo(Workspace|Incremental|Folders)$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
 
 .PHONY: zigsurvey zigsurvey-public-coverage
 ZIGSURVEY_FLAGS ?= --project examples/zig -- -Doptimize=small
@@ -127,6 +127,15 @@ turbocheck: build
 .PHONY: kernelwire
 kernelwire: build
 	scripts/headless.sh bash scripts/kernelwire/check.sh "$(KERNEL_ARCHIVE)"
+
+# The package holds the files that a release would publish for this system.
+.PHONY: walkthrough
+walkthrough:
+	@set -eu; stage=$$(mktemp -d); trap 'rm -rf "$$stage"' EXIT; file="gust_$$(cat VERSION)_linux_amd64"; \
+	GUST_BUILD_SHIM=on VERSION="$$(cat VERSION)" scripts/headless.sh scripts/build.sh "$$stage/$$file"; \
+	(cd "$$stage" && sha256sum "$$file" > checksums.txt); \
+	scripts/headless.sh $(GO) run ./scripts/walkthrough --assets "$$stage"; \
+	GUST_TEST_RELEASE="$$stage" scripts/headless.sh $(GO) test -count=1 -run '^TestBroken' ./scripts/walkthrough
 
 containercheck: build
 	scripts/headless.sh scripts/container-check.sh

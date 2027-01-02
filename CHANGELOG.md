@@ -2,15 +2,26 @@
 
 ## Unreleased
 
-### Fixed
-
-- Gust accepts [every valid Sortie session name](docs/contracts/configuration.md#worker-names) you list or enroll, such as `team-gust-1`. Until now a name had to begin with `gust-`. This also covers numbered ranges, gateways and distcc. Gust still uses only the sessions you name and never starts or stops one.
-- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
-- `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
-
 ### Changed
 
 - On Linux, more Zig projects with C code are restored after a clean build, for example mbedTLS, zstd and libpng. Gust now understands [includes through a macro](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions) that is undefined, has several definitions or uses angle brackets, `__has_include` under another name, and conditions that paste names with `##`. It watches every header such code could name. Existing Linux C and system-library cache entries rebuild once.
+- Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
+- Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
+
+### Fixed
+
+- The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
+- The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
+- The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
+
+## 0.10.4 - 2027-01-03
+
+### Fixed
+
+- Gust accepts [every valid Sortie session name](docs/contracts/configuration.md#worker-names) you list or enroll, such as `team-gust-1`. Until now a name had to begin with `gust-`. This also covers numbered ranges, gateways and distcc. Gust still uses only the sessions you name and never starts or stops one.
+- Rust libraries can be reused when you build the same code in another folder. Give both folders one name with `--remap-path-prefix=FOLDER=/name`. Libraries from outside the checkout, such as registry dependencies, need no remap. Gust had included the folder in every Rust cache key, so a second checkout compiled everything again. A library that could contain the folder, for example through `env!("CARGO_MANIFEST_DIR")`, [still compiles again](docs/cookbook/traditional.md#the-same-code-in-another-folder). Existing results stay valid in their own folder.
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
+- `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
 
 ## 0.10.3 - 2027-01-03
 

@@ -329,6 +329,14 @@ func (c candidate) build(dir string) error {
 			return err
 		}
 	}
+	// Follow the README and the agent skill with the files to be published,
+	// then require a failure for each page that was broken on purpose.
+	if err := execute(nil, "scripts/headless.sh", "go", "run", "./scripts/walkthrough", "--assets", dir); err != nil {
+		return err
+	}
+	if err := execute([]string{"GUST_TEST_RELEASE=" + dir}, "scripts/headless.sh", "go", "test", "-count=1", "-run", "^TestBroken", "./scripts/walkthrough"); err != nil {
+		return err
+	}
 	return c.manifests(dir, false)
 }
 

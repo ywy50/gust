@@ -435,6 +435,6 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 	report(event{Event: "remote", Key: key, Worker: done.Worker, Cached: done.Cached,
 		InputBytes: inputs, OutputBytes: outputs,
 		Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Duration: time.Since(start).Milliseconds(),
-		rustRemoteMetrics: nativeMetrics(done.Outcome)})
+		RemoteMetrics: nativeMetrics(done.Outcome)})
 	return reply, nil
 }

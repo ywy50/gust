@@ -365,6 +365,13 @@ func (o *observer) directives(text []byte, dir string, system bool) error {
 	return nil
 }
 
+// rawString reports whether the word right before a quote makes it a raw
+// string. A longer word that ends in R is a macro name.
+func rawString(before []byte) bool {
+	word := before[bytes.LastIndexFunc(before, notWord)+1:]
+	return slices.Contains([]string{"R", "LR", "uR", "UR", "u8R"}, string(word))
+}
+
 // Comments can separate the #, directive and operand, or span several
 // physical lines. Replace them in place after line splicing. Leave quotes
 // intact so comment delimiters inside strings cannot hide a directive.
@@ -376,7 +383,7 @@ func stripComments(text []byte) bool {
 	for i := 0; i+1 < len(text); i++ {
 		switch text[i] {
 		case '\'', '"':
-			if text[i] == '"' && i > 0 && text[i-1] == 'R' {
+			if text[i] == '"' && rawString(text[:i]) {
 				return false // a raw string can span lines
 			}
 			quote := text[i]
