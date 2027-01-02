@@ -785,6 +785,14 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
    </div>
   </details>
+  <details id="calc-edit">
+   <summary>Can a worker compile only the line I changed?</summary>
+   <div class="inside">
+    <p><b>Not yet.</b> If you change one line in <code>add.zig</code>, a worker compiles all of <code>add.zig</code> again. It does not compile <code>mul.zig</code>, because you did not touch that file.</p>
+    <p>Some compilers can redo only the changed code inside a file, for example Zig with <code>-fincremental</code> and Rust in debug builds. They need what they remember from the last compile. Today that is on your computer only, so only your computer can do this. Workers will learn it in a later version.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md#what-an-edit-recompiles">See what works for each language</a>.</p>
+   </div>
+  </details>
   <details id="calc-pass">
    <summary>Which builds does Zig compile alone?</summary>
    <div class="inside">
@@ -935,6 +943,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
+   <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
    <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
@@ -1026,6 +1035,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
+   <p>After an edit, a worker compiles the whole changed file. It cannot yet redo only the lines you changed, as some compilers do on your computer. <a href="?tab=architecture#calc-edit">See why</a>.</p>
   </div>
  </details>
  <details id="scheduling-modes">

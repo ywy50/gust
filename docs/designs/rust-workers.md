@@ -17,7 +17,7 @@ Supports Linux x86-64 libraries, proc-macro producers, and executables/build scr
 
 ## Design
 
-1. **Eligibility:** Native library builds and links using a supported GNU driver with system linker or bundled LLD. Incremental crates get an empty incremental directory on the worker. Those with [local state or an explicit setting](incremental-builds.md#6-rust-incremental-builds) stay on the client.
+1. **Eligibility:** Native library builds and links using a supported GNU driver with system linker or bundled LLD. Incremental crates get an empty incremental directory on the worker. Those with [local state or an explicit setting](incremental-builds.md#6-rust-incremental-compilation) stay on the client.
 2. **Inputs:** Dep-info scan with binary dependency reporting; hashes reachable externs, declared package/workspace/`OUT_DIR` regular files, native archives (including named/shadowing static archives in system search dirs), and Cargo-provided compile-time env vars. Keeps scan and local fallback concurrency separate; excludes Cargo registry config, credentials, and host-only env.
 3. **Proc macro consumers.** [Unreported inputs](../research/rust.md#unreported-procedural-macro-inputs) can change an expansion silently. A crate loading a procedural macro stays with local rustc before Gust cache lookup or publication. Check direct shared externs before probing and any additional shared dependency found by the scan. A macro producer can still compile on a worker.
 

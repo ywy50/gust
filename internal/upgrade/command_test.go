@@ -130,6 +130,28 @@ func TestCheckAndNoOp(t *testing.T) {
 	}
 }
 
+// Nobody should mistake an untouched build for a finished update.
+func TestNothingUpdatedText(t *testing.T) {
+	const replace = "development build (revision). To replace it with " + testTag + ", run:\n"
+	for _, tc := range []struct {
+		current, out, diag string
+		args               []string
+		code               int
+	}{
+		{"dev", "", "gust: Not updated: this is a " + replace + "      gust update --version " + testTag + "\n", nil, 2},
+		{"dev", "This is a " + replace + "gust update --version " + testTag + "\n", "", []string{"--check"}, 0},
+		{"1.0.0", "Nothing to update. Gust v1.0.0 is newer than " + testTag + ".\n", "", nil, 0},
+		{"1.0.0", "Nothing to update. Gust v1.0.0 is newer than " + testTag + ".\n", "", []string{"--check"}, 0},
+	} {
+		fakeGitHub(t, testTag, []byte("unused payload"), testCommit)
+		var out, diag bytes.Buffer
+		code := invoke(t, tc.args, tc.current, nil, &out, &diag)
+		if code != tc.code || out.String() != tc.out || diag.String() != tc.diag {
+			t.Errorf("%s %q: %d %q %q", tc.current, tc.args, code, out.String(), diag.String())
+		}
+	}
+}
+
 func TestRejectedLocalPackage(t *testing.T) {
 	gh := fakeGitHub(t, testTag, []byte("unused"), testCommit)
 	dst := installed(t)
