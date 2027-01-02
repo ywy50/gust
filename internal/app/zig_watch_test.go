@@ -523,6 +523,40 @@ func TestZigWatchNoticesAnotherLibrary(t *testing.T) {
 	w.interrupt()
 }
 
+// Zig writes the command of this program to an argument file for each compile.
+func TestZigWatchLongCommand(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"build.zig": strings.NewReplacer(`"main.zig"`, `"src/main.zig"`, `"parts/`, `"src/`).Replace(longBuild)}
+	main, sum := "const std = @import(\"std\");\npub fn main() void {\n    var sum: u32 = 0;\n", 0
+	for i := range longModules {
+		sum += i
+		files[fmt.Sprintf("src/application_component_%d.zig", i)] = value(i)
+		main += fmt.Sprintf("    sum += @import(\"application_component_%d\").value;\n", i)
+	}
+	files["src/main.zig"] = main + "    std.debug.print(\"{d}\", .{sum});\n}\n"
+	p := newZigProject(t, scratchOn(t, false), files)
+	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
+	w.prints(strconv.Itoa(sum))
+	w.ready()
+	if written, err := filepath.Glob(filepath.Join(p.root, "project/.zig-cache/args/*")); err != nil || len(written) == 0 {
+		t.Fatalf("Zig wrote no argument file: %v", err)
+	}
+	seen := len(w.steps(0))
+	for _, tc := range []struct {
+		value int
+		want  string
+	}{{5, "local app"}, {0, "hit app"}} {
+		p.write("src/application_component_0.zig", value(tc.value))
+		w.prints(strconv.Itoa(sum + tc.value))
+		now := w.steps(seen)
+		seen += len(now)
+		if got := summarize(now); got != tc.want {
+			t.Errorf("%q, want %q\n%s", got, tc.want, w.text())
+		}
+	}
+	w.interrupt()
+}
+
 func TestZigWatchCSources(t *testing.T) {
 	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), map[string]string{

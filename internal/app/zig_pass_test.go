@@ -44,6 +44,7 @@ func newZigProject(t testing.TB, root string, files map[string]string) *zigProje
 	p := &zigProject{t: t, root: root, zig: z, version: strings.TrimSpace(string(version)), env: []string{
 		"HOME=" + root, "PATH=" + os.Getenv("PATH"), "ZIG_GLOBAL_CACHE_DIR=" + filepath.Join(global, "zig"),
 		"GUST_CACHE_DIR=" + filepath.Join(root, "gust"), "GUST_ZIG=" + z, "GUST_WORKERS=off", "NO_COLOR=1", "LC_ALL=C",
+		"GUST_ZIG_SHIM=" + os.Getenv("GUST_TEST_SHIM"),
 	}}
 	for name, data := range files {
 		p.write(name, data)

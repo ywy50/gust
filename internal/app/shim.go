@@ -44,7 +44,7 @@ func execZig(args []string) int {
 // An unsupported invocation, a broken socket or a compiler error therefore
 // resumes ordinary Zig, including its original diagnostics and exit behavior.
 func Shim(args []string) int {
-	if len(args) == 0 || (!zig.IsCompile(args) && args[0] != "translate-c") || args[len(args)-1] != "--listen=-" {
+	if !zig.IsArgumentFile(args) && (len(args) == 0 || (!zig.IsCompile(args) && args[0] != "translate-c") || args[len(args)-1] != "--listen=-") {
 		return execZig(args)
 	}
 	dir, err := os.Getwd()
@@ -147,8 +147,12 @@ func (b *build) handle(c net.Conn) {
 		return
 	}
 	var p zig.Plan
+	args, err = zig.ExpandArguments(b.dir, args)
 	var reply []byte
-	if err = b.recheck(); err == nil {
+	if err == nil {
+		err = b.recheck()
+	}
+	if err == nil {
 		p, err = b.sources.Plan(b.tool, b.id, b.dir, args, true)
 	}
 	if err == nil {
