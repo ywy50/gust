@@ -942,6 +942,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>When does Gust not look for a copy?</summary>
   <div class="inside">
    <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
+   <p>With <code>GUST_ZIG_KEEP=on</code>, Gust still looks in your own cache first. If an edited debug program is not there, a compiler that kept running on your computer updates it. Gust does not ask a worker and does not store the result. The trace shows <code>kept</code>.</p>
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
   </div>
  </details>
@@ -1029,6 +1030,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p><code>GUST_ROUTE=remote</code> offers eligible misses to workers without competing for a local slot. A worker can return a verified copy or request missing inputs and compile. No enrolled workers, a failed worker or a failed restore can still lead to local work.</p>
    <p><code>GUST_ROUTE=local</code>, <code>gust --local</code> and <code>GUST_WORKERS=off</code> skip workers here. All keep the client’s Gust cache. <code>gust --no-cache</code> bypasses Gust entirely for this build. Zig’s own caches still apply.</p>
+   <p><code>GUST_ZIG_KEEP=on</code> keeps edited debug programs on your computer, even with workers first. Each one takes a local place while it compiles. Your other files use workers as before.</p>
    <p>Look for <code>event</code> in the JSON trace. A <code>hit</code> uses the client cache. A <code>local</code> result runs Zig here. For <code>remote</code>, <code>cached</code> tells you whether the worker reused the result. <code>discovered</code> appears for a successful directory fetch.</p>
   </div>
  </details>

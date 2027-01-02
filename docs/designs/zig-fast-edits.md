@@ -7,11 +7,19 @@ status: in progress
 
 # Fast Zig edits without watch mode
 
-After an edit, a plain `gust zig build` should recompile only the changed code. Zig can do that, but only inside a compiler that is still running. Gust therefore keeps that compiler running between two builds.
+## Goal
 
-This page settles who owns the kept compiler, how a build finds it and when it stops. The [incremental build design](incremental-builds.md#5-fast-zig-edits-without-watch-mode) sets the rules. The [experiments](../research/incremental-builds.md#driving-the-compiler-directly) show what Zig 0.17.1 does.
+After an edit, a plain `gust zig build` recompiles only the changed code. Zig can do that, but only inside a compiler that is still running. Gust therefore keeps that compiler running between two builds.
 
-## What a build does
+This page settles who owns the kept compiler, how a build finds it and when it stops. The [incremental build design](incremental-builds.md#5-fast-zig-edits-without-watch-mode) sets the rules.
+
+## Current behavior
+
+Without this feature, an edit recompiles the whole program. Zig's own fast edits need `zig build -fincremental --watch`. The [experiments](../research/incremental-builds.md#driving-the-compiler-directly) show that Zig 0.17.1's compiler also accepts updates from another program, and what can go wrong.
+
+## Design
+
+### What a build does
 
 With the setting on, each compile step takes the first row that applies.
 
@@ -25,7 +33,7 @@ With the setting on, each compile step takes the first row that applies.
 
 Starting a compiler only after the first edit keeps clean builds on the cache and the workers. It also avoids one kept compiler for every step of a large project.
 
-## Who owns the compiler
+### Who owns the compiler
 
 A background **keeper** starts the compilers and is their parent. There is one keeper per Gust cache directory.
 
@@ -51,13 +59,13 @@ sequenceDiagram
 
 **Why not the existing worker keeper?** The [session keeper](sessions.md) passes open pipes to the next build and never sees what they carry. A compiler also needs a parent that can measure its memory, read its exit, kill it in the middle of an update and delete its directory. The new keeper copies the parts that fit: a private Unix socket, one owner chosen by a file lock, a start on demand and an exit when nothing is left.
 
-## How a build finds it
+### How a build finds it
 
 - **Location.** `compilers/` in Gust's cache directory holds the lock, the socket and one private directory per compiler. Another `GUST_CACHE_DIR` has another keeper. Linux can reach the socket through an open directory, so a long path is no problem.
 - **Identity.** A compiler is found by the SHA-256 of the project directory, the complete Zig command, the environment passed to Zig and the toolchain fingerprint. Another command or Zig version means another compiler. The old one is never asked again and stops at its limit.
 - **Inputs.** The build sends the path, hash, size, time and inode of every input. The keeper compares them with the previous update and [restarts the compiler](#when-the-compiler-restarts) if an update cannot be trusted.
 
-## Limits
+### Limits
 
 | Limit | Value | At the limit |
 | --- | --- | --- |
@@ -67,7 +75,7 @@ sequenceDiagram
 
 The keeper exits one second after its last compiler stops.
 
-## How it stops
+### How it stops
 
 | Event | Result |
 | --- | --- |
@@ -79,7 +87,7 @@ The keeper exits one second after its last compiler stops.
 
 Kept compilers have no window, terminal or network port.
 
-## Two builds at once
+### Two builds at once
 
 One compiler serves one build at a time. If another build is using it, the second build compiles as usual and traces `unkept`. It never waits. Builds of different steps or projects use different compilers.
 
@@ -87,7 +95,7 @@ A plain `zig build` is never blocked. The kept compiler writes only to its priva
 
 An idle compiler also holds a shared lock on Zig's runtime library in the global cache, which [blocked plain Zig](../research/incremental-builds.md#driving-the-compiler-directly) after an edit to Zig's own library. The library is linked once, so the compiler no longer needs the lock. After every update the keeper releases all file locks of the compiler. If Linux refuses, for example under a strict `ptrace` policy, the keeper stops the compiler. A separate global cache would avoid the lock too, but each new compiler would first have to build the runtime library again.
 
-## When the compiler restarts
+### When the compiler restarts
 
 | Change | Why an update is not enough |
 | --- | --- |
@@ -98,9 +106,21 @@ An idle compiler also holds a shared lock on Zig's runtime library in the global
 
 Changed arguments, build options or toolchains select another compiler.
 
-## When the result is discarded
+### Keeping the output local
 
-Every case ends with an ordinary build of the step and a traced reason.
+The kept compiler changes its program in place, so Gust copies it to `.zig-cache/o` under a name made from its contents before Zig's build system sees it. The copy bypasses Gust's store. The code path has no access to the worker pool other than its client job slots.
+
+### Supported steps
+
+Executables and tests for x86-64 Linux, in debug mode, on Zig 0.17, built on x86-64 Linux. A step with C sources, native libraries, objects, the LLVM backend or an option that Gust does not know compiles as usual. So does a step that chooses incremental compilation itself in `build.zig`.
+
+## Settings
+
+`GUST_ZIG_KEEP` is the only setting. It is off by default. `on` uses the 10 minute idle limit, and a duration from `1s` to `24h` sets another. Without it, a build never starts or contacts a keeper.
+
+## Failure handling
+
+Gust discards the kept compiler's result in each of these cases, traces the reason and builds the step as usual.
 
 | Problem | Kept compiler |
 | --- | --- |
@@ -112,17 +132,12 @@ Every case ends with an ordinary build of the step and a traced reason.
 
 Diagnostics always come from the ordinary compiler.
 
-## Keeping the output local
+## Implementation steps
 
-The kept compiler changes its program in place, so Gust copies it to `.zig-cache/o` under a name made from its contents before Zig's build system sees it. The copy bypasses Gust's store. The code path has no access to the worker pool other than its client job slots.
-
-## Supported steps
-
-Executables and tests for x86-64 Linux, in debug mode, on Zig 0.17, built on x86-64 Linux. A step with C sources, native libraries, objects, the LLVM backend or an option that Gust does not know compiles as usual. So does a step that chooses incremental compilation itself in `build.zig`.
-
-## Setting
-
-`GUST_ZIG_KEEP` is the only setting. It is off by default. `on` uses the 10 minute idle limit, and a duration from `1s` to `24h` sets another. Without it, Gust never starts or contacts a keeper.
+1. Record the [experiments](../research/incremental-builds.md#driving-the-compiler-directly) with Zig 0.17.1.
+2. Add the keeper and its client in their own package, with a stand-in compiler for tests.
+3. Connect them to `gust zig build` behind the setting, with traces and `gust compilers`.
+4. Run the [measurement](#measurement).
 
 ## Checks
 
@@ -148,7 +163,7 @@ No speed is claimed. This protocol is committed before the first timed run, and 
 | Uncertainty | Paired differences within a session, with a bootstrap 95% interval over the sessions |
 | Costs to report beside any gain | The slower first edit, and the memory a kept compiler holds while idle |
 
-## Left out
+## Out of scope
 
 - **Starting the compiler in the background after a clean build.** It would make the first edit fast too, at the cost of a second compile that may never be used.
 - **Libraries, objects and programs with C code.** Zig does not update native inputs.

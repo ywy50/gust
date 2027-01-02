@@ -82,6 +82,8 @@ gust --trace=json zig build 2> gust-trace.jsonl
 | `script` | `build.zig` compiled (or restored if `cached: true`); excluded from totals |
 | `unavailable` | `worker` failed to open; build continues without it |
 | `pass` | Delegated to original compiler or build tool. Group by `command`, `reason` and the optional Zig graph artifact `name` |
+| `kept` | With `GUST_ZIG_KEEP`, a compiler that stays running compiled the Zig step. `reason` says `started` or `updated` |
+| `unkept` | With `GUST_ZIG_KEEP`, the step took the ordinary path for the cause in `reason` |
 | `cache` | Cache maintenance note in `reason` |
 | `summary` | Build totals |
 

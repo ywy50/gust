@@ -132,6 +132,7 @@ ENVIRONMENT
   GUST_CACHE_DIR    Directory for verified compiler outputs
   GUST_ZIG          Zig executable to use
   GUST_ZIG_SHIM     Select auto, go, zig or a trusted executable path
+  GUST_ZIG_KEEP     Fast Zig edits: on, off (default) or an idle time
   GUST_TRACE        Set to 1 for traces or json for compiler events
   GUST_CPP_SCAN_JOBS    Maximum simultaneous C and C++ dependency scans
   GUST_LINKER       Native linker: default, auto, mold, lld or wild
