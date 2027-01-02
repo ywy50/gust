@@ -959,7 +959,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>Which cache survives a clean build?</summary>
   <div class="inside">
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
-   <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and contents of every input, including C headers. A filename alone cannot identify the right object.</p>
+   <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
    <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
    <p>Try <b>Your computer has it</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
