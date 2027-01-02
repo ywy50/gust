@@ -348,6 +348,10 @@ func (c *cScan) close() error {
 					return err
 				}
 			}
+			if c.have["\x00"+name] {
+				continue // an earlier round searched for it
+			}
+			c.have["\x00"+name] = true
 			for _, dir := range search {
 				if err := c.candidate(dir, name); err != nil {
 					return err
