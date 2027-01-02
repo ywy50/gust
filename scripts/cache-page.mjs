@@ -6,7 +6,7 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
   const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(([,id])=>{
     let markup='';
     return [id,{
-      dataset:{},children:[],
+      dataset:{},children:[],style:{},
       get innerHTML(){return markup},
       set innerHTML(value){
         markup=value;
@@ -42,7 +42,7 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
   };
 }
 
-// Both guides share these playback rules.
+// The guides with a list of steps share these playback rules.
 export function checkPlayback({elements,timers,tick},id){
   const ui=name=>elements[id+'-'+name];
   const current=()=>ui('list').children.findIndex(item=>item.ariaCurrent==='step');

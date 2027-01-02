@@ -25,7 +25,7 @@ BASE ?= origin/main
 pagescheck:
 	scripts/headless.sh node scripts/cache-freshness.mjs "$(BASE)"
 	scripts/headless.sh node --test scripts/cache-*.test.mjs
-	scripts/headless.sh $(GO) test -count=1 -timeout 2m -run '^TestPagesRouting$$' ./internal/fleet
+	scripts/headless.sh $(GO) test -count=1 -timeout 2m -run '^TestPages' ./internal/fleet
 
 coverage:
 	mkdir -p .scratch

@@ -32,7 +32,8 @@ const pages={
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
   sustained:['Do workers speed up a bigger build?','We built projects with many small programs and projects with fewer large ones, with and without four workers.'],
-  routing:['Where does each file come from?','A build needs one compiled file, add.o. Gust can reuse a copy, or have your computer or a worker compile it. Pick a situation to see what it does.']
+  routing:['Does someone already have this file?','Gust looks for a finished copy before it compiles anything. This page follows one file, add.o.'],
+  scheduling:['Who compiles each file?','If nobody has a finished copy, someone has to compile the file. This page follows a whole build and shows who gets which file.']
 };
 const requestedPage=new URLSearchParams(location.search).get('tab');
 const page=Object.hasOwn(pages,requestedPage)?requestedPage:'cache';

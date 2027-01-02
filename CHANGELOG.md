@@ -33,11 +33,10 @@
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 
-- [How Gust works](https://ywy50.github.io/gust/?tab=architecture) follows two Zig object files into one executable. Switch between automatic, worker-first and client-only builds or edit one function to see what Gust reuses. [Cache and scheduling](https://ywy50.github.io/gust/?tab=routing) plays what happens in eight named situations, such as an offline worker.
-
+- [How Gust works](https://ywy50.github.io/gust/?tab=architecture) follows two Zig object files into one executable. Switch between automatic, worker-first and client-only builds or edit one function to see what Gust reuses.
 - [Costs and limits](https://ywy50.github.io/gust/?tab=caveats) brings together worker traffic, missed work, slower builds and tradeoffs from earlier releases.
 
-- [Cache and scheduling](https://ywy50.github.io/gust/?tab=routing) lets you play through one Zig job. Change the route, cache contents, available slots and connection to see who supplies the object and why.
+- [Caching](https://ywy50.github.io/gust/?tab=routing) plays how Gust looks for a finished copy of one file, for example when a worker is offline or has deleted it. [Scheduling](https://ywy50.github.io/gust/?tab=scheduling) plays a whole build and shows which files your computer and the workers compile.
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained) shows the four-worker pilot, the 25% requirement, results from each machine and how often the client finished first. [Repeat the measurement](docs/designs/sustained-compilation.md#settings).
 
