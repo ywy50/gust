@@ -37,12 +37,11 @@ func TestLeafCompilerBoundary(t *testing.T) {
 			t.Errorf("%v: got %v, want %s", tc.option, err, tc.reason)
 		}
 	}
-	args := append(leafArgs(), "-C", "incremental=/target", "--extern", "dep=/target/libdep.rmeta",
+	args := append(leafArgs(), "-C", "incremental=/target/incremental", "--extern", "dep=/target/libdep.rmeta",
 		"--extern", "derive=/target/libderive.so", "-L", "dependency=/target")
-	clean, removed := ForRemote(args)
-	p, err = Parse(clean)
-	if err != nil || !removed || p.incremental || len(p.externs) != 2 || len(p.deps) != 1 {
-		t.Fatalf("remote invocation = %+v, %v", p, err)
+	p, err = Parse(args)
+	if err != nil || !p.Incremental() || len(p.externs) != 2 || len(p.deps) != 1 {
+		t.Fatalf("incremental invocation = %+v, %v", p, err)
 	}
 	if p.LocalCacheable() {
 		t.Fatal("a procedural macro must not be probed for local caching")
@@ -148,6 +147,49 @@ func TestRustDependencyReport(t *testing.T) {
 		}
 		if _, err := readDependencies(file, "/src/leaf"); err == nil {
 			t.Errorf("accepted invalid dependency report %q", changed)
+		}
+	}
+}
+
+func TestTestPrograms(t *testing.T) {
+	base := slices.DeleteFunc(leafArgs(), func(a string) bool { return a == "--crate-type" || a == "lib" })
+	emit := func(kinds string, args ...string) []string {
+		out := slices.Clone(base)
+		out[slices.Index(out, "--emit=dep-info,metadata,link")] = "--emit=dep-info," + kinds
+		return append(out, args...)
+	}
+	link := func(args ...string) []string { return emit("link", args...) }
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		outputs []string
+		link    bool
+		reason  string
+	}{
+		{"test harness", link("--test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"library tests", link("--test", "-Adead_code_pub_in_binary", "-Dwarnings"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"unknown joined option", link("--test", "-Zunpretty"), nil, false, "unsupported compiler option"},
+		{"own harness", link("--cfg", "test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"check", emit("metadata", "--test"), []string{"leaf-abc.d", "libleaf-abc.rmeta"}, false, ""},
+		{"hardened", link("--test", "-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,max-page-size=4096"), nil, true, ""},
+		{"macro tests", link("--test", "-C", "prefer-dynamic"), nil, false, "dynamic Rust program linking"},
+		{"library named as a test", append(leafArgs(), "--test"), nil, false, "unsupported test crate type"},
+		{"repeated", link("--test", "--test"), nil, false, "unsupported compiler option"},
+		{"value", link("--test=yes"), nil, false, "unsupported compiler option"},
+		{"map file", link("--test", "-C", "link-arg=-Wl,-Map=out.map"), nil, false, "linker arguments need the client"},
+		{"path after a keyword", link("--test", "-C", "link-arg=-Wl,-z,now,/tmp/extra.o"), nil, false, "linker arguments need the client"},
+		{"script", link("--test", "-C", "link-arg=-Wl,-T,link.ld"), nil, false, "linker arguments need the client"},
+		{"response file", link("--test", "-C", "link-arg=@args"), nil, false, "linker arguments need the client"},
+		{"several arguments", link("--test", "-C", "link-args=-Wl,-z,now"), nil, false, "linker arguments need the client"},
+		{"joined", link("--test", "-Clink-arg=-Wl,-z,now"), nil, true, ""},
+	} {
+		p, err := Parse(tc.args)
+		reason := ""
+		if err != nil {
+			reason = err.Error()
+		}
+		if reason != tc.reason || err == nil && (p.isNativeLink() != tc.link || tc.outputs != nil && !slices.Equal(p.outputNames(), tc.outputs)) {
+			t.Errorf("%s: link %t, outputs %v, %q", tc.name, p.isNativeLink(), p.outputNames(), reason)
 		}
 	}
 }
