@@ -10,7 +10,7 @@ Use a project guide when a maintainer needs to adapt their code or build graph. 
 
 Give each guide a stable path under `docs/guides/` so another repository can link to it directly. Set `kind` to `guide`, give the page a specific `topic` and name its `audience`. Link it from the project guides and [documentation index](../INDEX.md). Follow the [Zig example](../guides/zig.md).
 
-[Your language](https://ywy50.github.io/gust/?tab=languages) on GitHub Pages shows every guide. It uses the first paragraph as the answer, the first table as a picture of who does what and each second-level heading as a closed section. Keep the text before the first heading under 400 words. Use headings, paragraphs, tables, flat lists and fenced code.
+[How to use Gust](https://ywy50.github.io/gust/?tab=languages) on GitHub Pages shows every guide. It uses the first paragraph as the answer, the first table as a picture of who does what and each second-level heading as a closed section. Keep the text before the first heading under 400 words. Use headings, paragraphs, tables, flat lists and fenced code.
 
 Title the guide with the outcome. Open with the smallest unit of parallel work, what a single build produces and when no project edits are needed. Keep these four headings in order so readers can link to them.
 

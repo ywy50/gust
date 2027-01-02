@@ -17,7 +17,9 @@ test('the two navigation landmarks cover every page exactly once, guides first',
       return id;
     });
   });
-  assert.deepEqual(guides,[...views,...generated]);
+  // How it works, how to use it, then the details.
+  assert.deepEqual(guides,['architecture','languages','routing','scheduling']);
+  assert.deepEqual(guides.toSorted(),[...views,...generated].sort());
   assert.equal(experiments[0],'cache');
   assert.equal(experiments.at(-1),'caveats');
   const tabs=[...guides,...experiments];

@@ -31,7 +31,7 @@ const pages={
   cache:['Does Gust reuse work from other machines?','Our main test builds 160 Zig programs. Each parses a JSON record with a seed and a program number. We timed rebuilding the same code to see how often four workers could send back a saved result.'],
   rebuilds:['What happens when you build the same code again?','Each Zig program parses JSON. We timed rebuilding the same programs with four workers available, first with an empty Gust cache on our computer and then with its saved results.'],
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
-  languages:['Use Gust with your language','Put gust in front of your usual build command. Pick your language to see what can run at the same time and how to set it up.'],
+  languages:['How to use Gust','Put gust in front of your usual build command. Then see what to change so several computers can compile your project at the same time.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
   sustained:['Do workers speed up a Zig build?','One build creates many separate programs. Each parses JSON. We time compilation, then run the programs to check their answers.'],
   routing:['Does someone already have this file?','Gust looks for a finished copy before it compiles anything. This page follows one file, add.o.'],
