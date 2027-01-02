@@ -36,6 +36,7 @@ type Tool struct {
 	state            map[string]fs.FileInfo
 	standard         map[string]store.File
 	sysroot          *mountedSysroot
+	assertions       []string // rustc's own checks of incremental reuse, for tests
 }
 
 func (b Bundle) Key() string {

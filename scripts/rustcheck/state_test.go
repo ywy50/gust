@@ -14,6 +14,7 @@ import (
 
 // TestCargoWorkerState edits a workspace while workers keep its incremental
 // state, and lets plain Cargo follow the same edits in its own target directory.
+// TestStateReusedByRustc in internal/rustcompile shows that rustc reuses it.
 func TestCargoWorkerState(t *testing.T) {
 	if *workspaceGust == "" {
 		t.Skip("pass -rust-gust to check incremental compilation on workers")
@@ -31,7 +32,6 @@ func TestCargoWorkerState(t *testing.T) {
 	c.edit("base/src/lib.rs", source(42, ""))
 	first := c.step("first build", nil, true)
 	holders := c.state("first build", first, false, "", "base", "macros", "build_script_build", "app", "tool")
-	before := c.objects(holders["base"])
 	c.fresh("unchanged build", c.cargo(false, nil, "build"), first)
 
 	// One line changes. Each worker continues from its own state.
@@ -39,19 +39,6 @@ func TestCargoWorkerState(t *testing.T) {
 	edited := c.step("edit", nil, true)
 	c.continued("edit", edited, holders, "base", "app", "tool")
 	c.runs("14 1,2")
-	kept, compiled := 0, 0
-	for name, id := range c.objects(holders["base"]) {
-		if before[name] == id {
-			kept++ // rustc hard-links what it reuses.
-		} else {
-			compiled++
-		}
-	}
-	if kept == 0 || compiled == 0 || kept < compiled {
-		t.Fatalf("rustc reused %d objects of the edited crate and compiled %d", kept, compiled)
-	}
-	t.Logf("edit: rustc reused %d objects of base and compiled %d", kept, compiled)
-	c.accepts(holders["base"])
 	if *workspaceLive {
 		return
 	}
@@ -66,7 +53,7 @@ func TestCargoWorkerState(t *testing.T) {
 	c.placed("undone edit", undone, "hit", "", "base", "app", "tool")
 	c.runs("42 1,2")
 
-	c.edit("base/src/lib.rs", source(42, "pub fn broken() -> u32 { missing() }\n"))
+	c.edit("base/src/lib.rs", source(42, "pub fn broken() -> u32 { \"text\" }\n"))
 	broken := c.cargo(false, nil, "build")
 	c.swap()
 	want := c.cargo(true, nil, "build")
@@ -224,89 +211,6 @@ func (c *stateCheck) script(name, text string) {
 
 func (c *stateCheck) worker(name string) string {
 	return filepath.Join(c.root, "homes", name, ".cache", "gust", "worker")
-}
-
-// session finds rustc's only finished session for base on a worker.
-func (c *stateCheck) session(worker string) string {
-	c.Helper()
-	found, err := filepath.Glob(filepath.Join(c.worker(worker), "rust-state", "*", "*", "incremental", "base-*", "s-*", "dep-graph.bin"))
-	if err != nil || len(found) != 1 {
-		c.Fatalf("expected one state of base on %s: %v %v", worker, found, err)
-	}
-	return filepath.Dir(found[0])
-}
-
-// objects identifies each compiled object in base's state by its inode.
-func (c *stateCheck) objects(worker string) map[string]uint64 {
-	c.Helper()
-	if *workspaceLive {
-		return map[string]uint64{"reused": 0}
-	}
-	paths, err := filepath.Glob(filepath.Join(c.session(worker), "*.o"))
-	if err != nil || len(paths) == 0 {
-		c.Fatal("no objects in the state", err)
-	}
-	ids := map[string]uint64{}
-	for _, path := range paths {
-		info, err := os.Stat(path)
-		if err != nil {
-			c.Fatal(err)
-		}
-		ids[filepath.Base(path)] = info.Sys().(*syscall.Stat_t).Ino
-	}
-	return ids
-}
-
-// accepts lets rustc itself confirm that it loads the kept state. With this
-// option it fails if it has to start over.
-func (c *stateCheck) accepts(worker string) {
-	c.Helper()
-	if *workspaceLive {
-		return
-	}
-	dir := filepath.Join(c.root, "accept")
-	defer os.RemoveAll(dir)
-	if err := os.CopyFS(filepath.Join(dir, "incremental"), os.DirFS(filepath.Dir(filepath.Dir(c.session(worker))))); err != nil {
-		c.Fatal(err)
-	}
-	args := c.verbose("base")
-	for i, arg := range args {
-		if strings.HasPrefix(arg, "incremental=") {
-			args[i] = "incremental=" + filepath.Join(dir, "incremental")
-		}
-		if i > 0 && args[i-1] == "--out-dir" {
-			args[i] = dir
-		}
-	}
-	for state, want := range map[string]int{"loaded": 0, "not-loaded": 1} {
-		cmd := exec.CommandContext(c.Context(), c.rustc, append(slices.Clone(args), "-Zassert-incr-state="+state)...)
-		cmd.Dir, cmd.Env = filepath.Join(c.root, "project"), append(slices.Clone(c.env), "RUSTC_BOOTSTRAP=1")
-		out, err := cmd.CombinedOutput()
-		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want {
-			c.Fatalf("rustc with the state expected to be %s: %v\n%s", state, err, out)
-		}
-	}
-}
-
-// verbose asks plain Cargo for the compiler arguments of a crate.
-func (c *stateCheck) verbose(name string) []string {
-	c.Helper()
-	log := filepath.Join(c.root, "rustc-args")
-	c.script("bin/record-rustc", "#!/bin/sh\ncase \" $* \" in *' --crate-name "+name+" '*) for a in \"$@\"; do printf '%s\\n' \"$a\"; done > "+log+";; esac\nexec \"$@\"\n")
-	aside := c.target + "-args"
-	if err := os.Rename(c.target, aside); err != nil {
-		c.Fatal(err)
-	}
-	c.cargo(true, []string{"RUSTC_WRAPPER=" + filepath.Join(c.root, "bin", "record-rustc")}, "build")
-	c.clean()
-	if err := os.Rename(aside, c.target); err != nil {
-		c.Fatal(err)
-	}
-	data, err := os.ReadFile(log)
-	if err != nil {
-		c.Fatal(err)
-	}
-	return strings.Split(strings.TrimSpace(string(data)), "\n")[1:]
 }
 
 // occupy takes every compiler slot of a worker, as another client's jobs would.

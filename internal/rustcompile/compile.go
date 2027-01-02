@@ -179,6 +179,9 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, state strin
 	if a.Link != nil {
 		env = append(env, "PATH=/usr/bin:/bin")
 	}
+	if len(t.assertions) != 0 {
+		env = append(env, "RUSTC_BOOTSTRAP=1")
+	}
 	envFile, err := compiler.Environment(work, env)
 	if err != nil {
 		return result, err
@@ -188,6 +191,7 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, state strin
 	// Force client's resolved sysroot so mounted rustc_driver location does not skew sysroot inference.
 	args = append(args, "--sysroot", t.Root)
 	args = append(args, p.Args...)
+	args = append(args, t.assertions...)
 	cmd := exec.CommandContext(ctx, "/usr/bin/bwrap", args...)
 	cmd.Env = []string{"LC_ALL=C"}
 	cmd.ExtraFiles = []*os.File{envFile}
