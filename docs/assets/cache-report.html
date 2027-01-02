@@ -947,6 +947,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
+   <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
   </div>
  </details>
  <details id="routing-pass">
