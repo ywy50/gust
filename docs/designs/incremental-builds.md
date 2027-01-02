@@ -14,7 +14,7 @@ After an edit, the language's own compiler redoes only the changed code on the c
 **Two different things save work after an edit:**
 
 - **Selective rebuild:** the build tool skips unchanged files, packages and crates. Each changed one compiles in full. Workers can do that.
-- **Incremental compilation:** the compiler skips unchanged code inside a file, crate or program, using state from its last run. Today that state exists on the client only, so **workers cannot do this yet**. [Step 8](#8-incremental-compilation-on-workers) adds it.
+- **Incremental compilation:** the compiler skips unchanged code inside a file, crate or program, using state from its last run. Workers can do this **for Zig only**, as an opt-in. In other languages the state exists on the client only. [Step 8](#8-incremental-compilation-on-workers) adds the rest.
 
 The [language contract](../contracts/languages.md#what-an-edit-recompiles) lists both for each language.
 
@@ -115,7 +115,7 @@ Add one automated check per supported language that compares Gust with the plain
 
 ### 8. Incremental compilation on workers
 
-**Required, not implemented yet.** A worker redoes only the changed code inside a file, crate or program, as the client's compiler does. The compiler state stays on the machine that created it, and the next edit goes to that machine.
+**Implemented for Zig with `GUST_ROUTE=remote`**, see the [separate design](zig-worker-state.md). Rust, the choice in `auto` and the cache-only route are open. A worker redoes only the changed code inside a file, crate or program, as the client's compiler does. The compiler state stays on the machine that created it, and the next edit goes to that machine.
 
 | Language | Where the state stays | What is known |
 | --- | --- | --- |
