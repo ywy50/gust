@@ -71,6 +71,8 @@ gust workers check
 | `retrying … locally` | Worker failed mid-build; result valid; check session health |
 | `continuing without …` | Worker failed to open; run `gust workers check` |
 
+A Zig step with C code or native libraries can be limited to the client. The `client_only` field of its [JSON trace event](../contracts/cli.md) gives the reason.
+
 Client hits and builds fitting local CPUs never contact workers. To test remote execution, use `GUST_ROUTE=remote` with an edited file or empty `GUST_CACHE_DIR`.
 
 ### A Rust worker CPU lacks an instruction

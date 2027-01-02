@@ -771,6 +771,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>What crosses the network?</summary>
    <div class="inside">
     <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
+    <p>C code for your own system needs the headers and libraries installed there. Gust compiles it on the client and never sends those files.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
     <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>
@@ -941,6 +942,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>When does Gust not look for a copy?</summary>
   <div class="inside">
    <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
+   <p>A step with C code can use your own cache and still never use a worker, because it needs the headers of your computer. The trace then gives the reason in <code>client_only</code>.</p>
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
   </div>
  </details>
@@ -1005,6 +1007,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
+   <p>C code that needs the headers of your computer always waits for a place there. The trace names the reason in <code>client_only</code>.</p>
    <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>

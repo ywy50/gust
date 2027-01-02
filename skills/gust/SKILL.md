@@ -89,6 +89,8 @@ For portable Zig, `remote` with `cached=true` and `discovered=true` confirms a v
 
 Check `remote` events to confirm distribution. Local CPUs run first. Cargo overflows only with more jobs than client slots, as in `gust cargo build -j 32`. Direct Rust events report `command: "rustc"`. Without sccache or workers, eligible Linux x86-64 Cargo libraries can still report `hit` after a `local Rust cache miss`. Use `GUST_ROUTE=remote` to force remote placement and `--trace` to inspect wrapper selection.
 
+For a Zig step with C code that never reaches a worker, read `client_only` on its `hit` or `local` event. It gives the reason.
+
 In Zig summaries, `workers_requested: 0` confirms no worker reservation. A positive count includes cancelled or failed opens. Automatic Zig builds can wait up to one second before opening an SSH gateway for a short queue.
 
 For Rust link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
