@@ -153,11 +153,12 @@ func TestRustDependencyReport(t *testing.T) {
 
 func TestTestPrograms(t *testing.T) {
 	base := slices.DeleteFunc(leafArgs(), func(a string) bool { return a == "--crate-type" || a == "lib" })
-	link := func(args ...string) []string {
+	emit := func(kinds string, args ...string) []string {
 		out := slices.Clone(base)
-		out[slices.Index(out, "--emit=dep-info,metadata,link")] = "--emit=dep-info,link"
+		out[slices.Index(out, "--emit=dep-info,metadata,link")] = "--emit=dep-info," + kinds
 		return append(out, args...)
 	}
+	link := func(args ...string) []string { return emit("link", args...) }
 	for _, tc := range []struct {
 		name    string
 		args    []string
@@ -167,7 +168,7 @@ func TestTestPrograms(t *testing.T) {
 	}{
 		{"test harness", link("--test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
 		{"own harness", link("--cfg", "test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
-		{"check", append(slices.Clone(base), "--test"), nil, false, ""},
+		{"check", emit("metadata", "--test"), []string{"leaf-abc.d", "libleaf-abc.rmeta"}, false, ""},
 		{"hardened", link("--test", "-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,max-page-size=4096"), nil, true, ""},
 		{"macro tests", link("--test", "-C", "prefer-dynamic"), nil, false, "dynamic Rust program linking"},
 		{"library named as a test", append(leafArgs(), "--test"), nil, false, "unsupported test crate type"},
