@@ -288,9 +288,9 @@ func TestCObjectRejectsStaleHit(t *testing.T) {
 	}
 }
 
-// Zig gives the objects in a static library its own random directory when
-// they contain Zig code, for example .zig-cache/tmp/0123abcd/libdemo_zcu.o.
-var zigRandom = regexp.MustCompile(`/tmp/[^/\x00\n]+/`)
+// Zig names some objects after a random file or directory of its own, for
+// example .zig-cache/tmp/0123abcd/demo_zcu.o in a static library.
+var zigRandom = regexp.MustCompile(`([/\\]tmp[/\\])[0-9a-zA-Z_-]{8,}`)
 
 // A miss compiles C code in a private cache. Its path must not reach any
 // output, and every output must be the one that Zig builds alone.
@@ -316,9 +316,9 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 		args []string
 	}
 	static := []form{
-		{"libdemo.a", []string{"build-lib", "one.c"}},
-		{"libdemo.a", []string{"build-lib", "one.c", "second.cpp"}},
-		{"libdemo.a", []string{"build-lib", "one.c", "mixed.zig"}},
+		{"demo.a", []string{"build-lib", "one.c"}},
+		{"demo.a", []string{"build-lib", "one.c", "second.cpp"}},
+		{"demo.a", []string{"build-lib", "one.c", "mixed.zig"}},
 	}
 	others := []form{
 		{"demo.o", []string{"build-obj", "one.c"}},
@@ -328,6 +328,11 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 	}
 	check := func(f form, target, cache string, flags ...string) {
 		t.Helper()
+		// Debug information for Windows stores the path of the object, and
+		// Gust does not publish Zig 0.16's libraries that mix Zig and C.
+		// Zig has to build those itself.
+		windowsDebug := strings.Contains(target, "windows") && slices.Contains(flags, "-fno-strip")
+		mayDelegate := windowsDebug || slices.Contains(f.args, "mixed.zig")
 		name := f.name
 		if strings.Contains(target, "windows") {
 			name = "demo.lib"
@@ -354,16 +359,24 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 		}
 		if !bytes.Equal(plain[0], plain[1]) {
 			for i := range plain {
-				plain[i] = zigRandom.ReplaceAll(plain[i], []byte("/tmp/R/"))
+				plain[i] = zigRandom.ReplaceAll(plain[i], []byte("${1}R"))
 			}
-			if !bytes.Equal(plain[0], plain[1]) {
+			if !bytes.Equal(plain[0], plain[1]) && !windowsDebug {
 				t.Fatalf("%s: plain Zig varies in more than its random directory", label)
 			}
 			t.Logf("%s: plain Zig names a random directory", label)
 		}
 		for hits := range int64(2) {
 			b := &build{ctx: t.Context(), opts: options{local: true}}
-			if code, err := b.start(zig, args); code != 0 || err != nil {
+			code, err := b.start(zig, args)
+			if err != nil && mayDelegate {
+				if _, statErr := os.Stat(name); !errors.Is(statErr, os.ErrNotExist) {
+					t.Errorf("%s: published an output before refusing it: %v", label, err)
+				}
+				t.Logf("%s stays with Zig: %v", label, err)
+				return
+			}
+			if code != 0 || err != nil {
 				t.Fatal(label, code, err)
 			}
 			if b.hits.Load() != hits || b.local.Load() != 1-hits {
@@ -375,7 +388,7 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 					t.Errorf("%s: output contains %s", label, private)
 				}
 			}
-			if !bytes.Equal(got, plain[0]) && !bytes.Equal(zigRandom.ReplaceAll(got, []byte("/tmp/R/")), plain[0]) {
+			if !bytes.Equal(got, plain[0]) && !bytes.Equal(zigRandom.ReplaceAll(got, []byte("${1}R")), plain[0]) && !windowsDebug {
 				t.Errorf("%s: output differs from plain Zig", label)
 			}
 		}

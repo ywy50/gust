@@ -43,7 +43,7 @@ func (p Plan) publicNames(dir string) error {
 		}
 		changed := false
 		for _, name := range names {
-			if !bytes.Contains(data, []byte(name+"/")) {
+			if !bytes.HasPrefix(data, []byte(archiveMagic)) || !bytes.Contains(data, []byte(name+"/")) {
 				continue
 			}
 			if data, err = renameMembers(data, name+"/", public+"/"); err != nil {
@@ -68,6 +68,8 @@ func (p Plan) publicNames(dir string) error {
 	return nil
 }
 
+const archiveMagic = "!<arch>\n"
+
 var errArchive = errors.New("unsupported static library format")
 
 // renameMembers replaces the start of member names in the archives that Zig
@@ -75,8 +77,8 @@ var errArchive = errors.New("unsupported static library format")
 // members, so its new size moves every offset in the symbol indexes. Mach-O
 // archives hold bare file names and never get here.
 func renameMembers(data []byte, from, to string) ([]byte, error) {
-	const magic, header = "!<arch>\n", 60
-	rest, ok := bytes.CutPrefix(data, []byte(magic))
+	const header = 60
+	rest, ok := bytes.CutPrefix(data, []byte(archiveMagic))
 	if !ok {
 		return nil, errArchive
 	}
@@ -148,7 +150,7 @@ func renameMembers(data []byte, from, to string) ([]byte, error) {
 		members[i].body = index
 	}
 	out := make([]byte, 0, len(data)+max(shift, 0))
-	out = append(out, magic...)
+	out = append(out, archiveMagic...)
 	for i, m := range members {
 		if i > table && strings.HasPrefix(m.name, "/") {
 			name, ok := moved[m.name]
