@@ -47,9 +47,9 @@ Accept `--watch`, `--webui`, `--fuzz` and the build server when `-fincremental` 
 
 `-fincremental --watch` stays with Zig. Serving its first build from the cache would leave Zig without state, so the first edit would need a full compile. Add that only if measurements favor it.
 
-### 4. Zig 0.18
+### 4. Get ready for Zig 0.18, which is not released yet
 
-Follow the [new version guide](../cookbook/zig-version.md) and the [known changes](../research/incremental-builds.md#zig-018). Test development builds early, without caching them.
+Prepare for the [changes already in Zig's development code](../research/incremental-builds.md#zig-018). Test development builds early, without caching them. Once 0.18 is out, follow the [new version guide](../cookbook/zig-version.md).
 
 ### 5. Fast Zig edits without watch mode
 
@@ -102,7 +102,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 1. Long Zig commands.
 2. Trace every skipped Zig build.
 3. Zig watch builds.
-4. Zig 0.18.
+4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
 6. Rust incremental builds.
 7. Incremental builds in every language.
