@@ -45,6 +45,7 @@ var (
 var groups = map[string]string{
 	"workers":    "Manage trusted Sortie workers",
 	"cache":      "Inspect and limit the local cache or one enrolled worker cache",
+	"compilers":  "Show or stop the Zig compilers kept for the next edit",
 	"completion": "Print a shell completion script",
 }
 
@@ -117,6 +118,8 @@ var commands = []command{
 	{name: "cache prune", about: "Remove the least recently used results above a size", effects: idempotent, options: []option{
 		{Name: "--max-size", Type: "size", Required: true, Description: "Bytes, or a number followed by K, M, G or T"}, cacheWorker, dryRun, jsonOption}, result: cacheReport{}, errors: []string{"config", "network", "internal"}},
 	{name: "cache clear", about: "Remove every cached result", effects: idempotent, options: []option{dryRun, jsonOption}, result: cacheReport{}, errors: []string{"internal"}},
+	{name: "compilers list", about: "Show the Zig compilers kept for the next edit", effects: readOnly, options: []option{jsonOption}, result: compilersReport{}, errors: []string{"internal"}},
+	{name: "compilers stop", about: "Stop every kept Zig compiler", effects: idempotent, options: []option{jsonOption}, result: stoppedReport{}, errors: []string{"internal"}},
 	{name: "doctor", about: "Check this installation", effects: readOnly, options: []option{jsonOption}, result: diagnosis{}},
 	updateCommand("update", "Check for or install a release"),
 	updateCommand("upgrade", "Alias for update"),
@@ -134,7 +137,7 @@ var commands = []command{
 }
 
 // defaults lets a group run without naming its most common command.
-var defaults = map[string]string{"workers": "list", "cache": "stats"}
+var defaults = map[string]string{"workers": "list", "cache": "stats", "compilers": "list"}
 
 func (c command) first() string { name, _, _ := strings.Cut(c.name, " "); return name }
 

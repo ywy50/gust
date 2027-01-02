@@ -20,6 +20,9 @@ const (
 	inputsTag  = 6
 )
 
+// ErrCompile means that the sources do not compile.
+var ErrCompile = errors.New("Zig reported errors")
+
 type Report struct {
 	Digest     string
 	Inputs     []string
@@ -78,7 +81,7 @@ func parse(data []byte, version string, translation bool) (Report, error) {
 			}
 		case errorsTag:
 			if !bytes.Equal(body, make([]byte, 8)) {
-				return fail("Zig reported errors")
+				return Report{}, ErrCompile
 			}
 			if !seenVersion || r.Digest == "" || pos+n != len(data) {
 				return fail("incomplete Zig compilation")
