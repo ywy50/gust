@@ -139,6 +139,38 @@ func TestSkipMixedTokens(t *testing.T) {
 	}
 }
 
+func TestSkipPlainMatchesTable(t *testing.T) {
+	tokens := []byte("/\\\"'@")
+	// Two different tokens in one 32-byte window: the first match wins.
+	for size := 32; size <= 96; size++ {
+		for first := range 32 {
+			for second := first + 1; second < 32; second++ {
+				for _, a := range tokens {
+					for _, b := range tokens {
+						data := append(bytes.Repeat([]byte{'x'}, size), "@@@@"...)[:size]
+						data[first], data[second] = a, b
+						if got, want := skipPlain(data), skipTable(data); got != want {
+							t.Fatalf("size %d, %q at %d and %q at %d, got %d want %d", size, a, first, b, second, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+	r := rand.New(rand.NewPCG(2, 27))
+	for i := range 10_000 {
+		n := r.IntN(200)
+		data := make([]byte, n)
+		for j := range data {
+			data[j] = byte(r.IntN(256))
+		}
+		padded := append(data, "@@@@"...)
+		if got, want := skipPlain(padded[:n]), skipTable(padded[:n]); got != want {
+			t.Fatalf("case %d %q, got %d want %d", i, padded[:n], got, want)
+		}
+	}
+}
+
 func TestScannerMatchesReference(t *testing.T) {
 	pieces := []string{
 		`@import("a.zig")`, `@import("std")`, `@embedFile("b.txt")`, `@import ( "c.zig" , )`, "@embedFile(// note\n\"d\")",
