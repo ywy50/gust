@@ -7,6 +7,28 @@ date: 2026-12-31
 
 # Cargo builds in a row
 
+## Anneal release build
+
+On 2027-01-02, [Anneal `67c96c4`](https://github.com/google/anneal/tree/67c96c46aa870c93d8bb0d4df4c82c163db879af) built `cargo-anneal` and `anneal-audit` with Rust 1.101.0 on Linux x86-64. Gust `ec5dd1e` produced binaries byte-identical to plain Cargo on both a cold build and a rebuild with an empty Cargo target directory and a retained Gust cache. The second trace recorded 121 Rust cache hits and 38 local actions. Gust kept procedural macro consumers and final links local. Both executables' help output and `cargo anneal skill list` matched. Workers were disabled.
+
+The release-profile library suites passed 529 of 531 tests through Gust and 530 of 531 through plain Cargo. The prune lease test failed in both full runs. The concurrent-version prune test failed only in the Gust full run. All 27 setup tests passed when rerun separately through each entry point.
+
+From the pinned Anneal checkout, run the [upstream release build](https://github.com/google/anneal/blob/67c96c46aa870c93d8bb0d4df4c82c163db879af/.github/workflows/anneal-perf.yml) headlessly in the background with separate target directories, then compare the executables. Use a client without sccache to exercise Gust's own local Rust cache.
+
+```sh
+check=$(mktemp -d)
+CARGO_TARGET_DIR="$check/plain" cargo build --locked --release -j4 -p cargo-anneal -p anneal-audit
+export CARGO_TARGET_DIR="$check/wrapped" GUST_CACHE_DIR="$check/cache" GUST_WORKERS=off
+gust --trace=json cargo build --locked --offline --release -j4 -p cargo-anneal -p anneal-audit 2> "$check/cold.trace"
+mv "$CARGO_TARGET_DIR" "$check/cold"
+gust --trace=json cargo build --locked --offline --release -j4 -p cargo-anneal -p anneal-audit 2> "$check/warm.trace"
+for tool in cargo-anneal anneal-audit; do
+    cmp "$check/plain/release/$tool" "$check/cold/release/$tool"
+    cmp "$check/plain/release/$tool" "$check/wrapped/release/$tool"
+done
+jq -Res 'split("\n") | any(.[] | fromjson?; .command == "rustc" and .event == "hit")' "$check/warm.trace"
+```
+
 ## Private macro inputs
 
 On 2027-01-01 a Rust procedural macro using an inherited value [changed program output](../research/rust.md#unreported-procedural-macro-inputs) under forced distribution. The worker compiled its default value of 1 instead of the client's 2. A clean replay also returned 1. The worker had no access to the private value.

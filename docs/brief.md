@@ -109,6 +109,7 @@ Build with the newest stable Go 1.27 release; track release notes and patches in
 
 ## Machines and helpers
 
+- Qualify remote execution of Anneal's tests and Lean checks on a dedicated `gust-` session. Keep that evaluation separate from Gust's existing compiler placement. [Anneal verification](roadmaps/plan.md#6-cargo-and-rust)
 - Prefix every Sortie VM with `gust-`. Four test sessions are allocated; use freely, never touch other prefixes.
 - At most **two subagents** (earlier larger allowances expired).
 - Send only the Gust repository identity to the VM provider when launching sessions.
