@@ -138,6 +138,8 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 #### Sustained compilation
 
+Describe the generated JSON parsers in the results themselves. Derive the program count, records, named values, source bytes and lines from the actual generator and seeds. Compare compiler work separately and preserve the original measurements.
+
 [Guides and Experiments](../cookbook/documentation.md#keep-github-pages-current) have distinct headings and a responsive divider. The [navigation check](../../scripts/cache-freshness.test.mjs) verifies that each page appears once, guides come first and each link targets its own tab.
 
 [Pages maintenance](../cookbook/documentation.md#keep-github-pages-current) now checks [affected views](../../scripts/cache-freshness.mjs) and compares the routing example with [real scheduler decisions](../../internal/fleet/pages_test.go) on every PR and publication. Keep historical results tied to their revisions.
