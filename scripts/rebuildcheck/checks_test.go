@@ -1,4 +1,4 @@
-package incrementalcheck
+package rebuildcheck
 
 const ninja = `rule cc
   command = $cc -O2 -c $in -o $out

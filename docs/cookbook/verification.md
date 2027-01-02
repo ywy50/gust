@@ -191,6 +191,8 @@ Compare clean release builds of 16 libraries, a procedural macro and a program w
 
 The controlled workspace grants permission for its pure macro consumer. The offline candidate also withdraws permission after a cache hit and compares two [private input values](../reports/rust-rebuilds.md#private-macro-inputs) against plain Cargo. Both consumer builds must stay local.
 
+The command also compares [development builds](../../scripts/rustcheck/incremental_test.go) of a library, a program, tests, a build script and a procedural macro. It checks every output in the target directory except Cargo's own records, Cargo's messages, edits with and without local state, errors, a lost worker and each setting that turns incremental compilation on or off. It masks the [random characters](../research/incremental-builds.md#rust) in which two plain builds differ. At the end it interrupts a worker and looks for leftover incremental state in every store.
+
 ```sh
 make rustcheck
 ```
@@ -225,15 +227,15 @@ make rustcheck RUSTCHECK_FLAGS="-rust-lto -rust-size=16"
 
 The [test](../../scripts/rustcheck/lto_test.go) compares archive, metadata, dependency file and executable bytes, runs both binaries against independent expected values, and rejects cache hits, missing worker actions and local retries. The [sampler](../../scripts/rustcheck/link_memory_test.go) follows children of the launched command every 50 ms. It sums proportional set size (PSS) for linking rustc processes and their descendants. `peak_pss_kib` is the largest observed sum. `concurrent` is the largest observed number of simultaneous ThinLTO compilers. Every link must yield an observation. Timing and memory values never gate correctness.
 
-## Incremental builds in every language
+## Selective rebuilds in every language
 
-After an edit, `gust` must let your build tool recompile exactly what it would recompile on its own. This check proves it per language. It runs on every pull request.
+After an edit, your build tool compiles only the files or packages that need it. With `gust` it must compile exactly the same ones. This check proves it per language. It runs on every pull request. It does not test [incremental compilation](../contracts/languages.md#what-an-edit-recompiles), where a compiler redoes only part of a file or package.
 
 ```sh
-make incrementalcheck
+make rebuildcheck
 ```
 
-Each language has a small project with several source files. The [check](../../scripts/incrementalcheck/incremental_test.go) builds it four times in a fresh copy: a first build, a second build without changes, one edit, and that edit undone. It does this with the plain tool, with `gust` and no workers, and with `gust` and one simulated worker where Gust can use workers.
+Each language has a small project with several source files. The [check](../../scripts/rebuildcheck/rebuild_test.go) builds it four times in a fresh copy: a first build, a second build without changes, one edit, and that edit undone. It does this with the plain tool, with `gust` and no workers, and with `gust` and one simulated worker where Gust can use workers.
 
 After each step it compares three things with the plain tool:
 
@@ -244,7 +246,7 @@ After each step it compares three things with the plain tool:
 A missing tool gives a `SKIP` line with `NOT VERIFIED` and the tool's name. To fail instead, as the hosted build does, run this.
 
 ```sh
-make incrementalcheck INCREMENTAL_REQUIRE=all
+make rebuildcheck REBUILD_REQUIRE=all
 ```
 
 ### What is verified
@@ -264,7 +266,7 @@ All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on th
 
 With plain Go and with `gust go`, undoing the edit compiles nothing, because Go's own cache still has the earlier packages.
 
-Rust and Zig are not part of this check. Zig has [its own tests](#generated-zig-projects). Rust has the [Cargo workspace check](#cargo-workspace), and its [incremental builds](../designs/incremental-builds.md#6-rust-incremental-builds) are separate open work.
+Rust and Zig are not part of this check. Zig has [its own tests](#generated-zig-projects). Rust has the [Cargo workspace check](#cargo-workspace).
 
 ## Review test coverage
 

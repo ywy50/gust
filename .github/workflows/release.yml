@@ -96,7 +96,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  incremental:
+  rebuilds:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -113,8 +113,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy bubblewrap ninja-build
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Compare incremental builds with the plain tools
-        run: make incrementalcheck INCREMENTAL_REQUIRE=all
+      - name: Compare selective rebuilds with the plain tools
+        run: make rebuildcheck REBUILD_REQUIRE=all
 
   smoke:
     if: github.ref_type == 'tag' || github.event_name == 'pull_request'
