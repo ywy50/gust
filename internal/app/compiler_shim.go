@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"gust/internal/cppcompile"
+	"gust/internal/fleet"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -39,6 +40,8 @@ type rustResponse struct {
 	Local bool
 	// Record asks for the messages of a successful local compilation.
 	Record bool
+	// Race starts the compiler, Stop ends it and Publish accepts its result.
+	Race, Stop, Publish bool
 }
 
 func compilerShim(args []string, socket string) int {
@@ -65,7 +68,11 @@ func compilerShim(args []string, socket string) int {
 		fmt.Fprintln(os.Stderr, "gust:", err)
 		return 126
 	}
-	reply, record, lease, err := requestRust(os.Getenv(socket), rustRequest{Dir: dir, Compiler: exe, Args: args[1:], Env: env, Terminal: cppcompile.CurrentTerminal()})
+	race := &raceChild{exe: exe, args: args, env: env}
+	reply, record, lease, err := requestRust(os.Getenv(socket), rustRequest{Dir: dir, Compiler: exe, Args: args[1:], Env: env, Terminal: cppcompile.CurrentTerminal()}, race)
+	if race.published {
+		return race.finish()
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gust: compiler coordinator:", err)
 		return 126
@@ -95,20 +102,8 @@ func recordRust(lease *os.File, exe string, args, env []string) int {
 	var stdout, stderr bytes.Buffer
 	cmd := &exec.Cmd{Path: exe, Args: args, Env: env, Stdin: os.Stdin, SysProcAttr: dieWithParent(),
 		Stdout: io.MultiWriter(os.Stdout, &stdout), Stderr: io.MultiWriter(os.Stderr, &stderr)}
-	err := cmd.Run()
-	var failed *exec.ExitError
-	if errors.As(err, &failed) {
-		if status, ok := failed.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			// Cargo reports the signal that ended its compiler.
-			signal.Reset(status.Signal())
-			_ = syscall.Kill(os.Getpid(), status.Signal())
-			time.Sleep(time.Second)
-		}
-		return failed.ExitCode()
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 126
+	if err := cmd.Run(); err != nil {
+		return exitLike(err)
 	}
 	reply.Stdout, reply.Stderr = stdout.Bytes(), stderr.Bytes()
 	// Wait for store before exiting (Ninja deletes depfiles immediately after exit).
@@ -118,7 +113,32 @@ func recordRust(lease *os.File, exe string, args, env []string) int {
 	return 0
 }
 
-func requestRust(addr string, req rustRequest) (*compilerReply, bool, *os.File, error) {
+// exitLike ends this process the way its compiler ended.
+func exitLike(err error) int {
+	var failed *exec.ExitError
+	if !errors.As(err, &failed) {
+		fmt.Fprintln(os.Stderr, err)
+		return 126
+	}
+	if status, ok := failed.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		// Cargo reports the signal that ended its compiler.
+		endWith(status.Signal())
+	}
+	return failed.ExitCode()
+}
+
+func endWith(sig syscall.Signal) {
+	switch sig {
+	case syscall.SIGSEGV, syscall.SIGBUS, syscall.SIGFPE, syscall.SIGILL, syscall.SIGABRT, syscall.SIGTRAP:
+		// Go would report a crash of its own here.
+		_ = syscall.Exec("/bin/sh", []string{"sh", "-c", fmt.Sprintf("kill -%d $$", sig)}, os.Environ())
+	}
+	signal.Reset(sig)
+	_ = syscall.Kill(os.Getpid(), sig)
+	time.Sleep(time.Second)
+}
+
+func requestRust(addr string, req rustRequest, race *raceChild) (*compilerReply, bool, *os.File, error) {
 	conn, err := net.DialTimeout("unix", addr, 2*time.Second)
 	if err != nil {
 		return nil, false, nil, err
@@ -128,8 +148,8 @@ func requestRust(addr string, req rustRequest) (*compilerReply, bool, *os.File, 
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return nil, false, nil, err
 	}
-	var reply rustResponse
-	if err := json.NewDecoder(io.LimitReader(conn, store.MaxRecord)).Decode(&reply); err != nil {
+	reply, err := race.next(conn)
+	if err != nil || reply.Publish {
 		return nil, false, nil, err
 	}
 	if !reply.Local {
@@ -162,14 +182,24 @@ func handleCompiler(ctx context.Context, conn net.Conn, compile func(rustRequest
 	}
 	_ = conn.SetReadDeadline(time.Time{})
 	encoder := json.NewEncoder(conn)
-	local := func(context.Context) (store.Result, error) {
+	race := racer{conn: conn, encoder: encoder, terminal: req.Terminal != nil}
+	local := func(ctx context.Context) (store.Result, error) {
+		if fleet.Racing(ctx) {
+			_, err := race.run(ctx)
+			return store.Result{}, err
+		}
+		race.finished = false
 		if err := encoder.Encode(rustResponse{Local: true}); err != nil {
 			return store.Result{}, err
 		}
 		_, err := io.Copy(io.Discard, conn)
 		return store.Result{}, err
 	}
-	record := func(context.Context) (*compilerReply, error) {
+	record := func(ctx context.Context) (*compilerReply, error) {
+		if fleet.Racing(ctx) {
+			return race.run(ctx)
+		}
+		race.finished = false
 		if err := encoder.Encode(rustResponse{Local: true, Record: true}); err != nil {
 			return nil, err
 		}
@@ -183,5 +213,7 @@ func handleCompiler(ctx context.Context, conn net.Conn, compile func(rustRequest
 	reply := compile(req, local, record)
 	if reply != nil {
 		_ = encoder.Encode(rustResponse{Reply: reply})
+	} else if race.finished {
+		_ = encoder.Encode(rustResponse{Publish: true})
 	}
 }
