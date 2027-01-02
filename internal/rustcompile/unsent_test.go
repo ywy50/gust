@@ -84,7 +84,7 @@ func TestUnsentManifest(t *testing.T) {
 		keys[b.Key()] = true
 	}
 
-	// A record of what a macro read belongs to one exact action.
+	// A record of what a macro read outlives edits of the crate.
 	s, err := store.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -92,11 +92,26 @@ func TestUnsentManifest(t *testing.T) {
 	if err := good.RememberRead(s, "data"); err != nil {
 		t.Fatal(err)
 	}
-	if name, ok := good.KnownRead(s); !ok || name != "data" {
-		t.Errorf("lost the record: %q", name)
+	if name, same, ok := good.KnownRead(s); !ok || !same || name != "data" {
+		t.Errorf("lost the record: %q, same %t", name, same)
 	}
-	if _, ok := set(good.Unsent[1]).KnownRead(s); ok {
-		t.Error("found another action's record")
+	edited := good
+	edited.Files = slices.Clone(good.Files)
+	edited.Files[0].Hash = strings.Repeat("c", 64)
+	edited.Unsent = []Unsent{{good.Unsent[0].Path, 6}, good.Unsent[1]}
+	if name, same, ok := edited.KnownRead(s); !ok || same || name != "data" {
+		t.Errorf("an edit lost the record: %q, same %t", name, same)
+	}
+	tool, crate := good, good
+	tool.ToolID = strings.Repeat("d", 64)
+	crate.Args = slices.Clone(good.Args)
+	crate.Args[1] = "other"
+	for name, b := range map[string]Action{
+		"another set of large files": set(good.Unsent[1]), "another compiler": tool, "another crate": crate, "no large files": a,
+	} {
+		if _, _, ok := b.KnownRead(s); ok {
+			t.Errorf("%s: found the record", name)
+		}
 	}
 }
 

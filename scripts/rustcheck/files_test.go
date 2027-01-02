@@ -109,6 +109,8 @@ func TestCargoMacroFiles(t *testing.T) {
 	}
 	const mib = 1 << 20
 	const note = "a macro read assets/one.bin, so every package file was sent"
+	// Without a rejected compilation first.
+	const before = "a macro read assets/one.bin before, so every package file was sent"
 	for _, tc := range []struct {
 		name     string
 		value    string // what the library contains
@@ -132,12 +134,16 @@ func TestCargoMacroFiles(t *testing.T) {
 		{name: "9 GiB nobody reads", value: "mac::nothing!()", files: func() { empty(); sparse("big.bin", 9<<30) }, event: "remote", max: mib},
 		{name: "9 GiB a macro reads", value: "mac::read!(\"assets/big.bin\")", event: "local",
 			reason: "a macro read assets/big.bin: inputs of 9."},
+		{name: "9 GiB a macro no longer reads", value: "1 + mac::nothing!()", event: "remote", max: mib},
 		{name: "a name with a space", value: "mac::list!(\"assets\")", files: func() { empty(); data("a b.bin", 2*mib); data("small one", 3) }, event: "remote", max: mib},
 		{name: "a small file a macro reads", value: "mac::read!(\"assets/small\")", files: func() { data("small", 9) }, event: "remote", max: mib},
 		{name: "a file a macro reads", value: "mac::read!(\"assets/one.bin\")", files: func() { empty(); data("one.bin", 2*mib) }, event: "remote", reason: note, min: 2 * mib, max: 3 * mib},
 		{name: "a file a macro has read before", value: "mac::read!(\"assets/one.bin\")", event: "hit"},
-		{name: "an edit with equal size", value: "mac::read!(\"assets/one.bin\")", files: func() { data("one.bin", 2*mib) }, event: "remote", reason: note, min: 2 * mib, max: 3 * mib},
-		{name: "a file rustc reads", value: "mac::nothing!() + include_bytes!(\"../assets/one.bin\")[3] as u64", files: func() { data("one.bin", 2*mib) }, event: "remote", min: 2 * mib, max: 3 * mib},
+		{name: "an edit with equal size", value: "mac::read!(\"assets/one.bin\")", files: func() { data("one.bin", 2*mib) }, event: "remote", reason: before, min: 2 * mib, max: 3 * mib},
+		{name: "an edit with another size", value: "mac::read!(\"assets/one.bin\")", files: func() { data("one.bin", 2*mib+1) }, event: "remote", reason: before, min: 2 * mib, max: 3 * mib},
+		{name: "an edited source", value: "1 + mac::read!(\"assets/one.bin\") / 2", event: "remote", reason: before, max: mib},
+		{name: "another large file", value: "2 + mac::read!(\"assets/one.bin\") / 2", files: func() { data("two.bin", 2*mib) }, event: "remote", reason: note, min: 2 * mib, max: 3 * mib},
+		{name: "a file rustc reads", value: "mac::nothing!() + include_bytes!(\"../assets/one.bin\")[3] as u64", files: func() { empty(); data("one.bin", 2*mib) }, event: "remote", min: 2 * mib, max: 3 * mib},
 	} {
 		if tc.files != nil {
 			tc.files()

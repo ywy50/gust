@@ -88,7 +88,9 @@ Everything else stays literal, including other folders, the number and order of 
 | Checks that it exists, lists its folder or asks for its size | The true answer. The library is used and stored |
 | Opens it, even if the macro then ignores an error | The worker stops the compilation and discards its output |
 
-After the third case the client hashes all files, sends the job again with their contents and remembers this for the same inputs. The `remote` event names the file in `reason`.
+After the third case the client hashes all files and sends the job again with their contents. The `remote` event names the file in `reason`.
+
+**An edit does not repeat the rejection.** The client remembers the read per package folder, crate, compiler and set of large files. From then on it sends every file at once, which is always correct and costs only the transfer. Editing a source or a large file keeps the record. Adding or removing a large file forgets it, and the macro gets one new chance. So does `gust cache prune`, which deletes old records. If all files together exceed the limit, the client tries once more without them after each edit, because the macro might no longer need them.
 
 **How the worker notices.** It watches the folders of these files with Linux inotify from outside the sandbox. The kernel reports each opened file before the macro can read from it. Tested on 2027-01-03 with Bubblewrap: opens by path, through a symbolic link and relative to the current directory are reported. Existence checks, listings and sizes are not. Before each compile the worker opens one of the files itself and refuses the job if no report arrives.
 

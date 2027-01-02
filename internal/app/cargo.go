@@ -333,17 +333,17 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	key := a.Key()
 	var note string
 	// complete switches to the action with all contents after a macro read name.
-	complete := func(name string) error {
+	complete := func(name, when string) error {
 		if !b.acquire() {
 			return b.Err()
 		}
 		defer func() { <-b.scanSlots }()
-		note = "a macro read " + name + ", so every package file was sent"
 		full, err := a.WithContents()
 		if err != nil {
 			return fmt.Errorf("a macro read %s: %w", name, err)
 		}
 		a, key = full, full.Key()
+		note = "a macro read " + name + when + ", so every package file was sent"
 		return nil
 	}
 	restore := func(result store.Result) (rustcompile.Reply, error) {
@@ -381,12 +381,14 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	if reply := lookup(); reply != nil {
 		return reply
 	}
-	if name, ok := a.KnownRead(b.store); ok {
-		if err := complete(name); err != nil {
+	if name, same, ok := a.KnownRead(b.store); ok {
+		// After an edit the macro might do without a file that cannot be sent.
+		if err := complete(name, " before"); err != nil && same {
 			return local(err)
-		}
-		if reply := lookup(); reply != nil {
-			return reply
+		} else if err == nil {
+			if reply := lookup(); reply != nil {
+				return reply
+			}
 		}
 	}
 	if shared, ok := a.Shared(b.workspace()); ok {
@@ -433,7 +435,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		if err := a.RememberRead(b.store, macro.Name); err != nil {
 			b.report(event{Event: "cache", Reason: "could not record what a macro reads: " + err.Error()})
 		}
-		if err := complete(macro.Name); err != nil {
+		if err := complete(macro.Name, ""); err != nil {
 			return local(err)
 		}
 		if reply := lookup(); reply != nil {

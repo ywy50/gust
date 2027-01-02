@@ -630,7 +630,7 @@ The [workspace fixture](../reports/rust-rebuilds.md#private-macro-inputs) opts i
 | Opens one of them | The worker stops. Gust sends every package file once and compiles again. The `remote` event names the file in `reason` |
 | Opens one of them, and all inputs together exceed 8 GiB or 100,000 files | The crate compiles on your computer. The `reason` names the total, the limit and the largest folder |
 
-Gust remembers that a macro opened a file, so a later build with the same inputs does not try without it. Files that Git ignores and hidden files never reach the worker. The [design](../designs/rust-workers.md#package-files-that-macros-do-not-read) explains how the worker notices.
+Gust remembers that a macro opened a file. It then sends every file at once after each edit, until the package gains or loses a large file. The reason then says `a macro read FILE before`. Files that Git ignores and hidden files never reach the worker. The [design](../designs/rust-workers.md#package-files-that-macros-do-not-read) explains how the worker notices.
 
 ### Local Rust linker selection
 

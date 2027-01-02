@@ -2,6 +2,7 @@ package rustcompile
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -128,25 +129,45 @@ func (a Action) WithContents() (Action, error) {
 	return a, err
 }
 
-func (a Action) readKey() string { return store.Sum([]byte("gust-rust-read-v1\x00" + a.Key())) }
+// readKey stays the same when sources or file sizes change. Another set of
+// large files gives the macros a new chance to do without them.
+func (a Action) readKey() string {
+	p, _ := Parse(a.Args)
+	parts := []string{"gust-rust-read-v1", a.PackageDir, p.Name, p.kind, a.ToolID}
+	for _, f := range a.Unsent {
+		parts = append(parts, f.Path)
+	}
+	return store.Sum([]byte(strings.Join(parts, "\x00")))
+}
 
-// RememberRead records that this action cannot do without its unsent files.
-// Losing the record costs one more rejected compilation.
+type readRecord struct{ Name, Action string }
+
+// RememberRead records that the macros of this crate open unsent files. An
+// outdated record only sends more than necessary.
 func (a Action) RememberRead(s *store.Store, name string) error {
-	f, err := putText(s, "read", name)
+	data, err := json.Marshal(readRecord{name, a.Key()})
 	if err != nil {
 		return err
 	}
-	return s.Save(a.readKey(), store.Result{Reply: []byte(name), Files: []store.File{f}})
+	f, err := putText(s, "read", string(data))
+	if err != nil {
+		return err
+	}
+	return s.Save(a.readKey(), store.Result{Reply: data, Files: []store.File{f}})
 }
 
-// KnownRead names the file from RememberRead.
-func (a Action) KnownRead(s *store.Store) (string, bool) {
+// KnownRead names the file from RememberRead. Same means that nothing has
+// changed since, so the macro would open it again.
+func (a Action) KnownRead(s *store.Store) (name string, same, ok bool) {
 	if len(a.Unsent) == 0 {
-		return "", false
+		return "", false, false
 	}
-	r, ok := s.Lookup(a.readKey())
-	return string(r.Reply), ok
+	var r readRecord
+	result, ok := s.Lookup(a.readKey())
+	if !ok || json.Unmarshal(result.Reply, &r) != nil {
+		return "", false, false
+	}
+	return r.Name, r.Action == a.Key(), true
 }
 
 // showUnsent creates empty files of the right size and watches for a macro

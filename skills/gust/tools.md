@@ -79,7 +79,7 @@ Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler
 
 In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rustc redoes only the changed code inside it. `explicit incremental setting` means the user or project turned incremental compilation on. Both are expected, so leave them alone. Use the default route for edits. With `GUST_ROUTE=remote` a crate without state compiles in full on a worker after every edit.
 
-`procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker. `a macro read FILE, so every package file was sent` on a `remote` event is normal. `inputs of … exceed the limit` names the folder that keeps a crate local.
+`procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker. `a macro read FILE` in the `reason` of a `remote` event is normal. `inputs of … exceed the limit` names the folder that keeps a crate local.
 
 For link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
 
