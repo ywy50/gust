@@ -112,11 +112,11 @@ func TestCacheCommand(t *testing.T) {
 	if r := run(0, "prune", "--max-size", "1G"); r.Actions != 1 || *r.Removed != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := run(0, "clear", "--dry-run"); r.Actions != 1 || r.Blobs != 1 || r.Removed == nil || *r.Removed == 0 || !r.DryRun {
-		t.Fatalf("dry-run clear: %+v", r)
+	if r := run(0, "clear", "--dry-run"); !r.DryRun || r.Removed == nil || *r.Removed == 0 || r.Actions != 1 || r.Blobs != 1 {
+		t.Fatalf("dry-run clear changed a populated cache: %+v", r)
 	}
-	if r := run(0, "clear"); r.Removed == nil || *r.Removed == 0 || r.Actions != 0 || r.Blobs != 0 {
-		t.Fatalf("clear left %+v", r)
+	if r := run(0, "clear"); r.DryRun || r.Removed == nil || *r.Removed == 0 || r.Actions != 0 || r.Blobs != 0 {
+		t.Fatalf("clear left results: %+v", r)
 	}
 	if err := s.Put(f, strings.NewReader("output")); err != nil {
 		t.Fatal(err)
@@ -130,7 +130,9 @@ func TestCacheCommand(t *testing.T) {
 	if r := run(1, "verify"); *r.Damaged != 2 || r.Actions != 0 {
 		t.Fatalf("%+v", r)
 	}
-	run(0, "verify")
+	if r := run(0, "verify"); r.Damaged == nil || *r.Damaged != 0 {
+		t.Fatalf("damage remains: %+v", r)
+	}
 	run(0, "clear")
 	if r := run(0, "stats"); r.Actions != 0 || r.Blobs != 0 || r.Bytes != 0 {
 		t.Fatalf("cache not empty after clear: %+v", r)

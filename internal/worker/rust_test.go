@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -142,7 +143,23 @@ func TestRustCompilerAndSysrootOneUpload(t *testing.T) {
 	if err := pair(t, s, h).PrepareRust(client, h.ToolID, b, []store.File{first}); err == nil {
 		t.Fatal("continued without private scratch space")
 	}
-	if err := os.Remove(filepath.Join(s.Dir, "rust-tools", h.ToolID, exe.Path)); err != nil {
+	staged := filepath.Join(s.Dir, "rust-tools", h.ToolID, exe.Path)
+	original, err := os.ReadFile(staged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := bytes.Clone(original)
+	changed[0] ^= 0xff
+	if err := os.WriteFile(staged, changed, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := pair(t, s, h).PrepareRust(client, h.ToolID, b, []store.File{first}); err == nil || !strings.Contains(err.Error(), "staged Rust toolchain changed") {
+		t.Fatal("continued with a same-size compiler replacement", err)
+	}
+	if err := os.WriteFile(staged, original, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(staged); err != nil {
 		t.Fatal(err)
 	}
 	if err := pair(t, s, h).PrepareRust(client, h.ToolID, b, []store.File{first}); err == nil || !strings.Contains(err.Error(), "installed Rust toolchain file changed") {

@@ -209,6 +209,14 @@ func TestCObjectLocalBoundaries(t *testing.T) {
 			t.Fatalf("unexpected worker %v: %+v", args, p)
 		}
 	}
+	for _, args := range [][]string{
+		append(slices.Clone(base), "--name"), append(slices.Clone(base), "-target"),
+		append(slices.Clone(base), "-mcpu"), append(slices.Clone(base), "-I"),
+	} {
+		if _, err := shared.Plan(tool, "simple", dir, args, false); err == nil {
+			t.Fatalf("accepted truncated flags %v", args)
+		}
+	}
 	for _, source := range []string{
 		"#include \"alias.h\"",
 		"#include \"missing.h\"", "#include \"link.h\"", "#include \".git/input.h\"", "#include \"sub/../unit.h\"", "#include <stdio.h>", "#include OPTION",
@@ -252,6 +260,18 @@ func TestCInputChangesAndLimits(t *testing.T) {
 	}
 	p.Dir = dir
 	put(t, dir, "unit.c", "int value;")
+	for _, args := range [][]string{
+		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "--name"},
+		{"build-obj", "unit.c", "-fstrip", "-Osmall", "-target"},
+		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "-mcpu"},
+		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "-I"},
+	} {
+		truncated := Plan{Action: Action{Args: args}, Dir: dir, Foreign: &Foreign{whole: true, Inputs: []string{filepath.Join(dir, "unit.c")}}}
+		truncated.tryCObject("zig", src)
+		if !truncated.Local() || truncated.CLibrary != "" {
+			t.Fatalf("accepted truncated flags %v: %+v", args, truncated)
+		}
+	}
 	src.files["bad"] = store.File{Path: ".."}
 	p.tryCObject("zig", src)
 	if !p.Local() {

@@ -77,8 +77,9 @@ func TestHareProtocol(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "harec"), []byte(text), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := pair(t, server, h).PrepareNative(server, h.ToolID, tool.Bundle, nil); err == nil {
-			t.Fatal("corrupt tools accepted")
+		err := pair(t, server, h).PrepareNative(server, h.ToolID, tool.Bundle, nil)
+		if err == nil || text == "z" && !strings.Contains(err.Error(), "staged Hare toolchain changed") {
+			t.Fatal("corrupt tools accepted", err)
 		}
 	}
 	if err := NewConn(bytes.NewReader(nil), io.Discard).serveHare(t.Context(), server, h); err == nil {

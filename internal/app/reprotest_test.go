@@ -13,26 +13,27 @@ import (
 
 func TestReprotestEligible(t *testing.T) {
 	for _, tc := range []struct {
-		args []string
-		want bool
+		args   []string
+		want   bool
+		reason string
 	}{
-		{[]string{"make -j4", "build/*"}, true},
-		{[]string{"--vary=-build_path", "zig build", "zig-out/bin/*"}, true},
-		{[]string{"make", "a.o", "--", "null"}, true},
-		{[]string{"make", "a.o", "--", "null", "-d"}, true},
-		{[]string{"make", "a.o", "--"}, true},
-		{[]string{"--auto-build", "."}, true},
-		{[]string{"--help"}, false},
-		{[]string{"-h"}, false},
-		{[]string{"--version"}, false},
-		{[]string{"make", "a.o", "--", "chroot", "/srv/sid"}, false},
-		{[]string{"make", "a.o", "--", "qemu", "vm.img"}, false},
-		{[]string{"make", "a.o", "--", "ssh", "builder"}, false},
-		{[]string{"--", "lxc", "debian"}, false},
+		{[]string{"make -j4", "build/*"}, true, ""},
+		{[]string{"--vary=-build_path", "zig build", "zig-out/bin/*"}, true, ""},
+		{[]string{"make", "a.o", "--", "null"}, true, ""},
+		{[]string{"make", "a.o", "--", "null", "-d"}, true, ""},
+		{[]string{"make", "a.o", "--"}, true, ""},
+		{[]string{"--auto-build", "."}, true, ""},
+		{[]string{"--help"}, false, "help or version"},
+		{[]string{"-h"}, false, "help or version"},
+		{[]string{"--version"}, false, "help or version"},
+		{[]string{"make", "a.o", "--", "chroot", "/srv/sid"}, false, "virtual server chroot"},
+		{[]string{"make", "a.o", "--", "qemu", "vm.img"}, false, "virtual server qemu"},
+		{[]string{"make", "a.o", "--", "ssh", "builder"}, false, "virtual server ssh"},
+		{[]string{"--", "lxc", "debian"}, false, "virtual server lxc"},
 	} {
-		got, _ := reprotestEligible(tc.args)
-		if got != tc.want {
-			t.Errorf("reprotestEligible(%q) = %v, want %v", tc.args, got, tc.want)
+		got, reason := reprotestEligible(tc.args)
+		if got != tc.want || reason != tc.reason {
+			t.Errorf("reprotestEligible(%q) = (%v, %q), want (%v, %q)", tc.args, got, reason, tc.want, tc.reason)
 		}
 	}
 }
