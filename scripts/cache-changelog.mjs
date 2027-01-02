@@ -36,7 +36,7 @@ export function changelogTab(read){
       '<details><summary>See every change</summary><div class="inside">'+shown.map(([name,title])=>
         '<h4>'+title+'</h4><ul>'+r.changes[name].map(text=>'<li>'+md(text)+'</li>').join('')+'</ul>').join('')+'</div></details></li>';
   };
-  return '<section><p class="answer"><b>The newest version is '+version+', from '+latest.date+'.</b> If you have Gust already, run <code>gust update</code> to get it.</p></section>'+
+  return '<section><p class="answer"><b>The newest version is '+version+', from '+latest.date+'.</b> If you have Gust already, run <code>gust update</code> to get it. Otherwise, <a href="https://github.com/ywy50/gust#quick-start">install it</a>.</p></section>'+
     // The unreleased entry is empty right after a release.
     '<section><ol class="releases">'+releases.filter(r=>Object.values(r.changes).flat().length).map(entry).join('')+'</ol></section>';
 }

@@ -54,7 +54,7 @@ Non-error exit 1 (damaged cache, unhealthy doctor, failed worker) prints normal 
 - `gust cache prune` and `clear` accept `--dry-run` (reports removable bytes without mutating).
 - For a [missing local cache](../research/cli-standards.md#offline-status-at-0a1055b), report the same zero counts, verification result or cleanup amount and preview flag as for an empty cache. Do not create the directory. [Worker status](sessions.md#offline-worker-status) uses the current provider and gateway.
 - `gust version --json` reports version, revision, platform, Go version, release/dirty flags, embedded Zig shim, and SIMD.
-- Keep [SKILL.md](../../skills/gust/SKILL.md) under 400 words (test-enforced), linking details and `gust schema`.
+- Keep [SKILL.md](../../skills/gust/SKILL.md) within 700 words ([test-enforced](../docs_test.go)), linking `gust schema`. Notes for single tools live in [tools.md](../../skills/gust/tools.md), which an agent reads only when needed. The event table and worker safety rules stay in the main file, which makes the earlier 400-word goal too tight.
 
 ## Settings
 
@@ -75,8 +75,8 @@ No new env vars; adds `--dry-run` (cache prune/clear) and `--json` (`version`).
 2. Add `gust schema` with bidirectional tests.
 3. Add error kinds and JSON errors per command.
 4. Add suggestions, `--dry-run`, and `version --json`.
-5. Trim skill and add word-count check.
-6. Run the public CLI Spec checker and record results.
+5. Trim skill and add word-count check. **Done**
+6. Run the public CLI Spec checker and [record results](../research/cli-standards.md#cli-spec-03-check). **Done**
 7. Add reproducibility check and component list to releases.
 
 ## Checks

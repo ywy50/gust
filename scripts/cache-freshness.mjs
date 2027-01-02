@@ -12,7 +12,7 @@ const template='docs/assets/cache-report.html';
 // Return every view affected by a source change, including deletions.
 export function affected(file){
   if(/(_test\.go$|\/testdata\/)/.test(file)) return [];
-  if(/^(examples\/zig-objects\/|docs\/(guides\/zig|architecture\/build)\.md$|scripts\/build\.sh$)/.test(file)) return ['architecture'];
+  if(/^(examples\/zig-objects\/|docs\/(guides\/zig|architecture\/(build|trust)|cookbook\/reproducible-builds)\.md$|scripts\/build\.sh$)/.test(file)) return ['architecture'];
   if(/^(internal\/fleet\/(schedule|gateway_queue)\.go|docs\/designs\/(worker-slots|large-fleets)\.md)$/.test(file)) return ['scheduling'];
   if(/^(internal\/fleet\/(pool|route)\.go|internal\/worker\/slots\.go|docs\/designs\/scheduling\.md)$/.test(file)) return ['routing','scheduling'];
   if(/^docs\/designs\/(result-index|worker-cache|providers|sessions)\.md$/.test(file)) return ['routing'];
@@ -22,7 +22,7 @@ export function affected(file){
   if(/^internal\/(fleet\/config|app\/app)\.go$/.test(file)) return views;
   if(/^internal\/(app\/shim|worker\/(result|server|cache|wire|toolchain))\.go$/.test(file)
      ||/^(cmd\/gust|internal\/store)\//.test(file)) return ['architecture','routing'];
-  if(/^internal\/(fleet|worker|relay|resultindex)\//.test(file)
+  if(/^internal\/(fleet|worker|relay|resultindex|rustcompile)\//.test(file)
      ||/^internal\/app\/(trace|workers|cache|commands|schema|execution_client)\.go$/.test(file)) return ['routing'];
   return [];
 }
