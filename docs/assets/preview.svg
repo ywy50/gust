@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" font-family="ui-sans-serif, system-ui, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Gust shares a build between your computer and others</title>
+  <defs><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="150" y2="0"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.25"/><stop offset="1" stop-color="#5eead4"/></linearGradient></defs>
+  <rect width="1200" height="630" fill="#092637"/>
+  <g transform="translate(70 62) scale(1.15)">
+    <g fill="none" stroke="url(#w)" stroke-width="9" stroke-linecap="round"><path d="M10 41 H98 a17 17 0 1 0 -17 -17"/><path d="M28 63 H134 a19 19 0 1 1 -19 19"/><path d="M10 85 H74 a10 10 0 1 1 -10 10"/></g>
+    <text x="172" y="76" font-size="66" font-weight="800" letter-spacing="-1.5" fill="#f1f5f9">gust</text>
+  </g>
+  <g fill="#f1f5f9" font-size="62" font-weight="700" letter-spacing="-1.2"><text x="76" y="300">Share your build</text><text x="76" y="376">with other computers</text></g>
+  <g fill="#a9c1cd" font-size="31"><text x="78" y="446">Zig, C, C++, Rust, Go and more.</text><text x="78" y="490">Reuse what is already compiled.</text></g>
+  <g fill="none" stroke="#5eead4" stroke-width="4" stroke-dasharray="3 11" stroke-linecap="round"><path d="M955 226 V268 M955 352 V394"/></g>
+  <g font-size="29" font-weight="700" text-anchor="middle">
+    <rect x="812" y="136" width="286" height="88" rx="16" fill="#d6f5ec"/><text x="955" y="190" fill="#075947">Worker A</text>
+    <rect x="812" y="270" width="286" height="88" rx="16" fill="#e5efff"/><text x="955" y="324" fill="#183f72">Your computer</text>
+    <rect x="812" y="404" width="286" height="88" rx="16" fill="#d6f5ec"/><text x="955" y="458" fill="#075947">Worker B</text>
+  </g>
+</svg>

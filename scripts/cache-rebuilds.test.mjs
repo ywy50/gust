@@ -73,9 +73,9 @@ test('the rebuild view shows two distinct cache states and exports every supplie
   // The answer and both sets of bars are visible without choosing a version.
   assert.match(el('answer').innerHTML,/43 of the 43.+43 of 309 numbered programs.+173.41 s.+339 ms.+225.86 s/);
   assert.match(el('by-supplier').innerHTML,/Any worker.+43.+43.+0.+0.+Your computer.+266.+0.+253.+13/);
-  assert.match(el('bars').innerHTML,/Old version.+204.35 s.+356 ms.+New version.+173.41 s.+339 ms/);
-  assert.match(el('origin').textContent,/43 of 309.+43 of the 43.+43.37 s less/);
-  assert.match(el('hits').innerHTML,/starts empty.+43.+272.+13.65%.+kept its files.+315.+100%/);
+  assert.match(el('bars').innerHTML,/Without discovery.+204.35 s.+356 ms.+With discovery.+173.41 s.+339 ms/);
+  assert.match(el('origin').textContent,/43 of 309.+43 of the 43.+43.37 seconds less/);
+  assert.match(el('hits').innerHTML,/Empty local Gust cache.+43.+272.+13.65%.+Local Gust cache retained.+315.+100%/);
   assert.match(el('machines').innerHTML,/Worker 1.+Worker 4/);
   assert.equal(el('pair').hidden,false);
   assert.match(el('compare').innerHTML,/2 of 38.+43 of 43.+551,436 bytes.+603,816 bytes/);
@@ -91,8 +91,10 @@ test('the rebuild view shows two distinct cache states and exports every supplie
     if(how==='Directory hit') assert.equal(first,again);
   }
   el('version').onchange({target:{value:'baseline'}});
+  assert.match(el('answer').innerHTML,/Without discovery.+2 of the 38/);
+  assert.doesNotMatch(el('answer').innerHTML,/43 of the 43/);
   assert.match(el('permalink').href,/version=baseline/);
   assert.match(el('origin').textContent,/2 of 309.+2 of the 38/);
   assert.match(el('by-supplier').innerHTML,/Any worker.+38.+2/);
-  assert.match(el('hits').innerHTML,/starts empty.+2.+313.+0.63%/);
+  assert.match(el('hits').innerHTML,/Empty local Gust cache.+2.+313.+0.63%/);
 });
