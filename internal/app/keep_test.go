@@ -440,7 +440,7 @@ func TestKeptCompilersStayLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := func() bool { _, err := os.Stat(sortie + ".used"); return err == nil }
-	p.env = append(slices.Clone(plainEnv), "GUST_ZIG_KEEP=on", "GUST_WORKERS=gust-test", "GUST_ROUTE=remote", "GUST_SORTIE="+sortie, "GUST_KEEPALIVE=off", "GUST_WORKER_BIN="+gust)
+	p.env = append(slices.Clone(plainEnv), "GUST_ZIG_KEEP=on", "GUST_WORKERS=gust-test", "GUST_LOCAL_JOBS=1", "GUST_SORTIE="+sortie, "GUST_KEEPALIVE=off", "GUST_WORKER_BIN="+gust)
 	p.write("part.zig", strings.Replace(keepPart, "one", "three", 1))
 	if keepBuild(t, p, gust); !used() {
 		t.Fatal("the first build did not try the worker")

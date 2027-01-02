@@ -186,7 +186,7 @@ func TestWorkerStateSurvivesFailures(t *testing.T) {
 		t.Errorf("forgot the new worker: %+v", e)
 	}
 
-	// Another build uses the compiler for longer than the bound.
+	// Another build holds the compiler. This one has a session of its own.
 	if err := os.Remove(filepath.Join(p.root, first.Worker+".down")); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestWorkerStateSurvivesFailures(t *testing.T) {
 		return false
 	})
 	events, failure := keepBuild(t, p, gust)
-	if e := events["app"]; failure != "" || e.Event != "kept" || e.Worker != first.Worker {
+	if e := events["app"]; failure != "" || e.Event != "kept" || !strings.HasPrefix(e.Reason, "started") {
 		t.Errorf("waited for a busy worker: %+v %s", events, failure)
 	}
 	for _, pid := range busy {

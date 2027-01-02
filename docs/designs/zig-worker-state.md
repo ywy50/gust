@@ -68,6 +68,8 @@ The client remembers the worker of each step beside the note that the step was b
 3. If the worker lost the compiler but still answers, it compiles in full and keeps a new one.
 4. If no worker can do it, build the step as usual.
 
+Two builds at the same time have separate sessions and therefore separate worker processes. The second one starts its own compiler, even on the same machine, and does not wait for the first.
+
 The preference is one function in `internal/fleet`: reserve a stream on a named worker, or give up after a bound. It contains nothing about Zig, so Rust's state can use it too.
 
 ### Limits on each worker
