@@ -24,7 +24,7 @@ Mean plain Zig CPU time for the two inputs rose from 4,961.59 to 9,587.16 second
 | Elapsed seconds | [Before discovery](cache-discovery/observed-8-baseline.jsonl) | [With discovery](cache-discovery/observed-8-candidate.jsonl) |
 | --- | ---: | ---: |
 | Plain Zig | 475.231 | 504.911 |
-| Gust before worker support | Pending | 484.085 |
+| Gust before worker support | 450.149 | 484.085 |
 | Same version with workers off | Pending | 466.968 |
 | Same version with automatic placement | Pending | 448.666 |
 
