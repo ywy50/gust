@@ -30,6 +30,7 @@
 
 ### Changed
 
+- `make check` prints each skipped Go test, the skip count, and a skip line when Zig is missing for `zig fmt`. Pages freshness now treats worker wire, toolchain, slot and `scripts/build.sh` changes as view updates.
 - `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.
 - Zig can [find verified results on other workers](docs/guides/zig.md#will-the-next-build-go-back-to-worker-a) even with an empty client cache. Gust records successful transfers automatically, shares concurrent reads and checks the bytes again before use. JSON traces distinguish discovered copies from ordinary worker cache hits.
 - Opt-in native C and C++ links sharing a Gust cache run one at a time when Linux reports [under 4 GiB of available memory](docs/designs/linking.md#memory-pressure-on-c-and-c-links). Driver flags and linker selection stay unchanged. If the private scheduling marker makes the original command too large to start, Gust releases the slot and retries without the marker.

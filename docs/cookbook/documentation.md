@@ -108,7 +108,8 @@ scripts/headless.sh google-chrome-stable --headless=new --hide-scrollbars --wind
 | Zig example, build graph, shim, compiler inputs or outputs | How Gust works |
 | Result lookup, worker stores, gateway, fallback or trace | Caching |
 | Placement, local and worker slots, queueing or overtaking | Scheduling |
-| Worker results or cache storage | How Gust works and Caching |
+| Worker results, cache storage, worker wire protocol or toolchain check | How Gust works and Caching |
+| Worker compile slots | Caching and Scheduling |
 | Route settings or shared client policy | How Gust works, Caching and Scheduling |
 
 Run the same check as the [Pages workflow](../../.github/workflows/pages.yml) from the repository root with Go, Node.js and the target branch available. It compares work since the common ancestor with `origin/main`. Set `BASE` to another target revision when needed.

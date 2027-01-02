@@ -64,7 +64,7 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 | `make install-skill` | Link agent skill into `SKILLDIR` (default `~/.agents/skills`) |
 | `make test` | Run unit tests |
 | `make coverage` | Run the Go suite and handbook checks and [show untested changes](verification.md#review-test-coverage) |
-| `make check` | Check Go formatting (including `examples` and `gofmt -s`), Zig formatting when Zig is on `PATH`, modules, vet, race tests and documentation, including Pages examples when Node.js is available. Prefix with `GUST_TEST_ZIG=zig` to run the same Zig compiler tests as CI |
+| `make check` | Check Go formatting (including `examples` and `gofmt -s`), Zig formatting when Zig is on `PATH`, modules, vet, race tests and documentation, including Pages examples when Node.js is available. Prefix with `GUST_TEST_ZIG=zig` to run the same Zig compiler tests as CI. The target prints each skipped Go test, the skip count, and a skip line when Zig, uv or Node.js is missing |
 | `make pagescheck` | [Check the interactive pages](documentation.md#keep-github-pages-current) against Gust and changes from `BASE` (default `origin/main`). Requires Node.js and Go. |
 | `make smoke` | Build the Zig example end to end |
 | `make nativeclientscheck` | [Verify Bazel and Buck2](traditional.md#bazel-and-buck2) with isolated, offline C actions using installed tools. Add `NATIVECLIENTS_FLAGS=--pinned` to fetch verified binaries |

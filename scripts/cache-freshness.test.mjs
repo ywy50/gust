@@ -30,11 +30,12 @@ test('the two navigation landmarks cover every page exactly once, guides first',
 const changed=view=>original.replace('id="'+view+'-view"','id="'+view+'-view" data-updated');
 
 test('a new source file inherits the obligations of its package',()=>{
-  for(const path of ['fleet/future.go','resultindex/shard.go','relay/request.go','worker/slots.go','app/trace.go'])
+  for(const path of ['fleet/future.go','resultindex/shard.go','relay/request.go','app/trace.go'])
     assert.deepEqual(affected('internal/'+path),['routing']);
-  for(const path of ['examples/zig-objects/build.zig','internal/shim/shim.zig','internal/zig/plan.go'])
+  assert.deepEqual(affected('internal/worker/slots.go'),['routing','scheduling']);
+  for(const path of ['examples/zig-objects/build.zig','internal/shim/shim.zig','internal/zig/plan.go','scripts/build.sh'])
     assert.deepEqual(affected(path),['architecture']);
-  for(const path of ['internal/worker/server.go','internal/store/restore.go'])
+  for(const path of ['internal/worker/server.go','internal/worker/wire.go','internal/worker/toolchain.go','internal/store/restore.go'])
     assert.deepEqual(affected(path),['architecture','routing']);
   for(const path of ['internal/app/app.go','internal/fleet/config.go','docs/contracts/configuration.md'])
     assert.deepEqual(affected(path),views);
