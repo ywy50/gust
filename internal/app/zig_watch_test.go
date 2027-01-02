@@ -501,7 +501,7 @@ func TestZigWatchCSources(t *testing.T) {
 	p := newZigProject(t, scratchOn(t, false), map[string]string{
 		"build.zig": `const std = @import("std");
 pub fn build(b: *std.Build) void {
-    const mod = b.createModule(.{ .root_source_file = b.path("src/main.zig"), .target = b.graph.host, .link_libc = true });
+    const mod = b.createModule(.{ .root_source_file = b.path("src/main.zig"), .target = b.graph.host, .optimize = b.standardOptimizeOption(.{}), .link_libc = true });
     mod.addCSourceFile(.{ .file = b.path("src/c.c"), .flags = &.{} });
     b.installArtifact(b.addExecutable(.{ .name = "app", .root_module = mod }));
 }
@@ -510,7 +510,11 @@ pub fn build(b: *std.Build) void {
 		"src/c.c":      "#include \"c.h\"\nint answer(void) { return ANSWER; }\n",
 		"src/c.h":      "#define ANSWER 1\n",
 	})
-	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
+	args := []string{"--trace=json", "zig", "build", "--watch"}
+	if strings.HasPrefix(p.version, "0.16.") {
+		args = append(args, "-Doptimize=ReleaseFast") // Its own linker rejects newer C libraries.
+	}
+	w := p.start(gustBinary(t), args...)
 	w.prints("1")
 	w.ready()
 	for _, tc := range []struct{ file, text, prints string }{
