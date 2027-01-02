@@ -305,7 +305,8 @@ func Main(ctx context.Context, args []string, version, revision string) int {
 	if len(args) >= 1 && args[0] == "__patch" {
 		return patchBinary(args[1:])
 	}
-	if len(args) > 0 && strings.HasPrefix(args[0], "gust-") && os.Getenv("GUST_DISTCC") == "sortie" {
+	// distcc runs Gust as "gust HOST distccd --inetd". A host can have the name of a command.
+	if len(args) > 2 && args[1] == "distccd" && args[2] == "--inetd" && os.Getenv("GUST_DISTCC") == "sortie" {
 		return serveDistcc(ctx, args)
 	}
 	if len(args) > 0 && args[0] == "__shell-exec" {

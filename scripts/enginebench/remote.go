@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"gust/internal/fleet"
+	"gust/scripts/internal/zigcheck"
 )
 
 // Transfer only self-contained, stripped benchmark programs. All fixtures are
@@ -64,7 +64,7 @@ func (c config) bundle() ([]byte, error) {
 }
 
 func (c config) remote(ctx context.Context, add func(sample) error) error {
-	cfg, err := fleet.Load("", "")
+	cfg, err := zigcheck.Enrolled()
 	if err != nil {
 		return err
 	}

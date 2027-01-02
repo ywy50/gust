@@ -10,7 +10,7 @@ import (
 
 func TestJVMCommands(t *testing.T) {
 	f := newShellFixture(t)
-	f.env = append(f.env, "GUST_WORKERS=invalid", "GUST_ROUTE=remote", "JAVA_HOME=selected JDK",
+	f.env = append(f.env, "GUST_WORKERS=-invalid", "GUST_ROUTE=remote", "JAVA_HOME=selected JDK",
 		"GUST_INTERNAL_TRAD_C=parent", "GUST_INTERNAL_CPP_SOCKET=old", "CCACHE_PREFIX=/tmp/gust-cpp-compiler")
 	for _, name := range []string{"gradle", "./gradlew", "mvn", "./mvnw", "sbt", "./sbt"} {
 		dir := f.bin

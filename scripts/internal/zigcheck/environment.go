@@ -13,11 +13,33 @@ import (
 	"gust/internal/fleet"
 )
 
+// Enrolled returns the saved workers for a live check of Gust itself.
+func Enrolled() (fleet.Config, error) {
+	c, err := fleet.Load("", "")
+	if err != nil {
+		return c, err
+	}
+	return c, ours(c)
+}
+
+// Gust accepts any session its user lists. This project tests only on its own.
+func ours(c fleet.Config) error {
+	if c.Provider != "" && c.Provider != "sortie" {
+		return nil
+	}
+	for _, name := range c.Workers {
+		if !strings.HasPrefix(name, "gust-") {
+			return fmt.Errorf("the checks of this project use only gust- sessions, not %q", name)
+		}
+	}
+	return nil
+}
+
 func Configuration(live bool, names string) (fleet.Config, error) {
 	c := fleet.Config{Workers: []string{"gust-1", "gust-2", "gust-3", "gust-4"}, Sortie: "sortie"}
 	if live {
 		var err error
-		c, err = fleet.Load("", "")
+		c, err = Enrolled()
 		if err != nil {
 			return c, err
 		}
@@ -38,6 +60,9 @@ func Configuration(live bool, names string) (fleet.Config, error) {
 	}
 	if len(c.Workers) > 4 {
 		return c, errors.New("select up to four enrolled workers with --workers")
+	}
+	if err := ours(c); err != nil {
+		return c, err
 	}
 	return c, c.Validate()
 }

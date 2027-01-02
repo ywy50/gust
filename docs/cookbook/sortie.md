@@ -26,7 +26,7 @@ flowchart LR
     class Check,Build verified;
 ```
 
-First reserve capacity with the fleet owner. For an allocated Grok slot, start a fresh session from a clean, pushed Gust repository the provider can access. Sortie sends that repository identity to the provider. Sortie 0.51.0 includes the `gust` profile, which prepares a Linux worker with Bubblewrap. Launch one session at a time and use the `gust-` prefix. Use a no-turn keepalive service while the workers are in use.
+First reserve capacity with the fleet owner. For an allocated Grok slot, start a fresh session from a clean, pushed Gust repository the provider can access. Sortie sends that repository identity to the provider. Sortie 0.51.0 includes the `gust` profile, which prepares a Linux worker with Bubblewrap. Launch one session at a time. Gust accepts [any valid session name](../contracts/configuration.md#worker-names). Sessions for work on Gust itself use the `gust-` prefix. Use a no-turn keepalive service while the workers are in use.
 
 ```sh
 sortie run --backend=grok --rendezvous=tailcat --no-hold --keep -d --name gust-1 gust

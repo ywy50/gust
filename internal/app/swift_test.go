@@ -20,7 +20,7 @@ printf 'original diagnostic\n' >&2
 exit 23`)
 			f.env = append(f.env, "CC=/tools/clang 1", "CXX=/tools/clang++", "SWIFT_EXEC=/tools/swiftc",
 				"SWIFT_EXEC_MANIFEST=/tools/manifest", "DEVELOPER_DIR=/Xcode beta", "SDKROOT=custom",
-				"CCACHE_PREFIX=selected", "GUST_WORKERS=invalid", "GUST_ROUTE=remote")
+				"CCACHE_PREFIX=selected", "GUST_WORKERS=-invalid", "GUST_ROUTE=remote")
 			args := []string{tool, "build", "--scratch-path", "out folder", "-Xcc", "-DLEVEL=2", "--", "", "--local"}
 			want := f.root + "\nstdin payload\n/tools/clang 1\n/tools/clang++\n/tools/swiftc\n/tools/manifest\n/Xcode beta\ncustom\nselected\n" +
 				"<build>\n<--scratch-path>\n<out folder>\n<-Xcc>\n<-DLEVEL=2>\n<-->\n<>\n<--local>\n"
