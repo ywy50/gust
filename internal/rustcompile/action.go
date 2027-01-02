@@ -104,11 +104,15 @@ func Parse(args []string) (Invocation, error) {
 		return p, errors.New("compiler probe without Cargo artifact messages")
 	}
 	var jsonErrors bool
-	var preferDynamic bool
+	var preferDynamic, linkArgs bool
 	seen := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		key, value, inline := strings.Cut(arg, "=")
+		// RUSTFLAGS can also use the joined form.
+		if rest, ok := strings.CutPrefix(arg, "-Clink-arg"); ok {
+			key, value, inline = "-C", "link-arg"+rest, true
+		}
 		switch key {
 		case "-":
 			return p, errors.New("compiler query")
@@ -214,6 +218,9 @@ func Parse(args []string) (Invocation, error) {
 				preferDynamic = true
 			case "linker":
 				p.linker = value
+			case "link-arg", "link-args":
+				linkArgs = true // Cargo passes these to every crate, and they can repeat.
+				continue
 			default:
 				return p, errors.New("unsupported code generation option")
 			}
@@ -229,6 +236,10 @@ func Parse(args []string) (Invocation, error) {
 	}
 	if !slices.Contains([]string{"lib", "rlib", "bin", "proc-macro"}, p.kind) {
 		return p, errors.New("linking or unsupported crate type")
+	}
+	// Without a link, rustc ignores the linker's arguments.
+	if linkArgs && p.isNativeLink() {
+		return p, errors.New("linker arguments need the client")
 	}
 	if p.linker != "" && !p.isNativeLink() {
 		return p, errors.New("unsupported code generation option")

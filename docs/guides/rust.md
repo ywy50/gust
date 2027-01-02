@@ -69,5 +69,6 @@ With Rust 1.100.1 and two offline worker processes, the libraries compiled on di
 
 - Cargo can skip fresh crates entirely. A `hit` or `cached: true` means Gust reused an earlier result. Editing just the binary leaves unchanged libraries alone.
 - A single crate remains one compiler job even with many code generation units. For tiny libraries, transferring the compiler and dependencies can take longer than compiling locally.
+- Linker options in `RUSTFLAGS`, such as `-C link-arg=-Wl,-z,relro,-z,now`, do not keep library crates on your machine, because rustc uses them only when it links. Programs and procedural macros built with them are linked locally.
 - Cargo runs build scripts locally. Supported native GNU links can run on workers. [Explicit local linker selection](../cookbook/traditional.md#local-rust-linker-selection) keeps the final link on your machine.
 - For missing worker events, check [Cargo wrapper settings](../cookbook/traditional.md#cargo-and-rustc), `CARGO_INCREMENTAL=1` and [worker diagnostics](../cookbook/troubleshooting.md). Keep packages whose macros read private files or environment variables local with [`GUST_RUST_LOCAL_PACKAGES`](../contracts/configuration.md#environment-variables).

@@ -151,3 +151,36 @@ func TestRustDependencyReport(t *testing.T) {
 		}
 	}
 }
+
+// Cargo passes RUSTFLAGS to every crate. Linker arguments matter only where
+// rustc links.
+func TestLinkerArguments(t *testing.T) {
+	flags := []string{"-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,noexecstack", "-Clink-arg=-pie", "-C", "link-args=-a -b", "-Clink-args=-c"}
+	args := func(kind, emit string) []string {
+		args := append(leafArgs(), flags...)
+		args[slices.Index(args, "lib")] = kind
+		args[slices.Index(args, "--emit=dep-info,metadata,link")] = "--emit=" + emit
+		return args
+	}
+	for _, tc := range []struct {
+		kind, emit, want string
+	}{
+		{"lib", "dep-info,metadata,link", ""},
+		{"rlib", "dep-info,link", ""},
+		{"lib", "dep-info,metadata", ""},
+		{"bin", "dep-info,metadata", ""}, // cargo check
+		{"bin", "dep-info,link", "linker arguments need the client"},
+		{"proc-macro", "dep-info,link", "linker arguments need the client"},
+	} {
+		p, err := Parse(args(tc.kind, tc.emit))
+		if got := ""; err != nil && err.Error() != tc.want || err == nil && tc.want != got {
+			t.Errorf("%s with %s: %v, want %q", tc.kind, tc.emit, err, tc.want)
+		}
+		if err == nil && !slices.Contains(p.Args, "link-arg=-Wl,-z,relro,-z,now") {
+			t.Errorf("%s: the action lost the option", tc.kind)
+		}
+	}
+	if _, err := Parse(append(leafArgs(), "-Clinker=/tmp/cc")); err == nil {
+		t.Error("accepted another joined option")
+	}
+}
