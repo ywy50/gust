@@ -66,7 +66,7 @@ Everything else stays literal, including other folders, the number and order of 
 2. For the working directory and each source inside the folder, the last matching remap is for this folder or one inside it. Without such a remap, all of them must be outside the folder.
 3. Every remapped folder is an absolute path that Gust can compare. The checkout's path contains only letters, digits and `/ . _ + @ , ~ -`, so it looks the same in every file that names it.
 
-**Storing.** Gust replaces the folder by the marker in the `.d` file and the artifact messages. It stores nothing under the shared key if the folder appears in a library, in a warning or anywhere else. This search is a second guard. It cannot see a hash or a length, which is why the conditions above come first.
+**Storing.** Gust replaces the folder by the marker in the `.d` file and the artifact messages. It stores nothing under the shared key if the folder appears in a library, in a warning or anywhere else. This search is a second guard. It cannot see a hash or a length, which is why the conditions above come first. A short folder such as `/src` also occurs inside other paths, so its libraries are often not shared. A trace then shows a `cache` event with the reason.
 
 **Using.** The second checkout scans its dependencies, as for any lookup. Gust fills its own folder into the `.d` file and the messages, compares the dependencies and variables in the `.d` file with the scan, and rechecks all inputs before it writes the files.
 

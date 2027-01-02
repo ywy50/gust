@@ -76,6 +76,12 @@ func TestCargoFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// gust cargo takes Cargo from PATH, and both builds need the same one.
+	for i, v := range env {
+		if path, ok := strings.CutPrefix(v, "PATH="); ok {
+			env[i] = "PATH=" + filepath.Dir(rustc) + ":" + path
+		}
+	}
 	checkout := func(name string) *incrementalCheck {
 		dir := filepath.Join(root, name)
 		target := filepath.Join(dir, "project", "target")
