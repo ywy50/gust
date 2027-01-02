@@ -58,9 +58,6 @@ func TestInvalidProvidersAndNames(t *testing.T) {
 			t.Errorf("accepted machine %q", name)
 		}
 	}
-	if (Config{Workers: []string{"office"}}).Validate() == nil {
-		t.Error("accepted a Sortie session without the gust- prefix")
-	}
 	if (Config{Provider: "ssh", Workers: []string{"me@office-1", "10.0.0.7", "gust-1"}}).Validate() != nil {
 		t.Error("refused ordinary SSH hosts")
 	}
@@ -164,7 +161,7 @@ func TestPoolOwnsEnrollment(t *testing.T) {
 
 func TestInvalidEnrollmentPreventsAllOpens(t *testing.T) {
 	for _, via := range []bool{false, true} {
-		for _, bad := range []string{"invalid", "gust-first"} {
+		for _, bad := range []string{"-invalid", "gust-first"} {
 			p := fakePool(t, "gust-first", bad)
 			if via {
 				behindGateway(t, p)

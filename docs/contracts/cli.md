@@ -99,7 +99,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
-| `wrapper` | [Gust turned incremental compilation off](#rust-incremental-builds) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
+| `wrapper` | [Gust turned incremental compilation off](#rust-incremental-compilation) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
@@ -158,13 +158,13 @@ On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../des
 
 Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
 
-### Rust incremental builds
+### Rust incremental compilation
 
-In [incremental Cargo builds](../cookbook/traditional.md#incremental-builds), the `reason` of a `local` event names why a crate stayed on the client.
+When [Cargo compiles crates incrementally](../cookbook/traditional.md#incremental-compilation), the `reason` of a `local` event names why a crate stayed on the client.
 
 | `reason` or field | Meaning |
 | --- | --- |
-| `local incremental state` | The client compiled this crate before and rustc rebuilds only what changed |
+| `local incremental state` | The client compiled this crate before, so rustc redoes only the changed code inside it |
 | `explicit incremental setting` | You or the project turned incremental compilation on |
 | `unsupported incremental directory` | Your own compiler flags chose a directory outside Cargo's target directory |
 | `incremental compilation, macro or link needs local rustc` | No workers are enrolled |

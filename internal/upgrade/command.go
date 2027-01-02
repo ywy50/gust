@@ -176,13 +176,16 @@ func (r Result) message() string {
 	case "current":
 		return fmt.Sprintf("Gust %s is already installed.", r.Target)
 	case "development":
-		return fmt.Sprintf("Development build %s (%s). To install %s, run gust update --version %s.", installed, r.Revision, r.Target, r.Target)
+		return fmt.Sprintf("This is a development build (%s). To replace it with %s, run:\n%s", r.Revision, r.Target, r.pinned())
 	case "ahead":
-		return fmt.Sprintf("Installed Gust %s is newer than %s.", installed, r.Target)
+		return fmt.Sprintf("Nothing to update. Gust %s is newer than %s.", installed, r.Target)
 	default:
 		return fmt.Sprintf("Gust %s is available. You have %s.", r.Target, installed)
 	}
 }
+
+// pinned is the command that replaces any build, so it stays on a line of its own.
+func (r Result) pinned() string { return "gust update --version " + r.Target }
 
 func (r *Result) update(ctx context.Context, o options, modified bool, locate func() (target, error)) error {
 	rel, err := resolve(ctx, o)
@@ -204,7 +207,7 @@ func (r *Result) update(ctx context.Context, o options, modified bool, locate fu
 		return nil
 	}
 	if r.Status == "development" && o.tag == "" {
-		return report.New("usage", "To replace it, run gust update --version "+r.Target, "keeping the development build")
+		return report.New("usage", r.pinned(), "Not updated: this is a development build (%s). To replace it with %s, run:", r.Revision, r.Target)
 	}
 	dst, err := locate()
 	if err != nil {
