@@ -1,0 +1,8 @@
+{"Trial":1,"Programs":8192,"Records":1,"Fields":2,"MinBytes":449,"MaxBytes":557,"LinesPerFile":9,"ProgramBytes":3701782,"SourceFiles":8213,"SourceBytes":3706524,"SourceLines":73826}
+{"Trial":2,"Programs":16,"Records":1,"Fields":66,"MinBytes":5138,"MaxBytes":5237,"LinesPerFile":75,"ProgramBytes":82396,"SourceFiles":37,"SourceBytes":87136,"SourceLines":1298}
+{"Trial":3,"Programs":16,"Records":1,"Fields":258,"MinBytes":19739,"MaxBytes":19979,"LinesPerFile":267,"ProgramBytes":318211,"SourceFiles":37,"SourceBytes":322951,"SourceLines":4370}
+{"Trial":4,"Programs":32,"Records":1,"Fields":258,"MinBytes":19749,"MaxBytes":20016,"LinesPerFile":267,"ProgramBytes":638364,"SourceFiles":53,"SourceBytes":643104,"SourceLines":8642}
+{"Trial":5,"Programs":64,"Records":1,"Fields":258,"MinBytes":19758,"MaxBytes":20130,"LinesPerFile":267,"ProgramBytes":1280869,"SourceFiles":85,"SourceBytes":1285609,"SourceLines":17186}
+{"Trial":6,"Programs":16,"Records":4,"Fields":258,"MinBytes":84505,"MaxBytes":85738,"LinesPerFile":1060,"ProgramBytes":1364731,"SourceFiles":37,"SourceBytes":1369471,"SourceLines":17058}
+{"Trial":7,"Programs":309,"Records":1,"Fields":258,"MinBytes":19775,"MaxBytes":20270,"LinesPerFile":267,"ProgramBytes":6238425,"SourceFiles":330,"SourceBytes":6243166,"SourceLines":82601}
+{"Trial":8,"Programs":8192,"Records":1,"Fields":66,"MinBytes":5136,"MaxBytes":5330,"LinesPerFile":75,"ProgramBytes":43455247,"SourceFiles":8213,"SourceBytes":43459989,"SourceLines":614498}

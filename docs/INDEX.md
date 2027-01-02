@@ -120,6 +120,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | [Run several jobs per worker](designs/worker-slots.md) | Implemented |
 | [Compile where it finishes first](designs/scheduling.md) | Implemented |
 | [Sustained compilation](designs/sustained-compilation.md) | In progress |
+| [How to compare scheduling policies](designs/scheduling-experiments.md) | Planned |
 | [Prove Gust on real Zig projects](designs/project-coverage.md) | Implemented |
 | [Make the hot path do less](designs/hot-path.md) | In progress |
 | [Check which changes the tests exercised](designs/change-coverage.md) | Implemented |
@@ -177,6 +178,7 @@ Primary-source notes with dates and takeaways for Gust.
 ## Reports
 
 - [Do fewer, heavier programs use more workers?](reports/large-programs.md) · [16 programs with 258 fields](https://ywy50.github.io/gust/?tab=sustained&trial=3) · [16 programs with four records each](https://ywy50.github.io/gust/?tab=sustained&trial=6) · [309 versus 8,192 at similar CPU cost](https://ywy50.github.io/gust/?tab=sustained&trial=7#similar-work)
+- [What Zig compiled](reports/zig-workloads.md) · [Source bytes and lines per program and project](reports/zig-workloads.md#source-size) · [What each comparison tests](reports/zig-workloads.md#what-the-comparisons-test)
 - [Rebuilding the same code](reports/large-programs.md#rebuilding-the-309-programs) · [Which worker returned each program?](https://ywy50.github.io/gust/?tab=rebuilds&trial=7) · [Reproduce the comparison](reports/worker-cache-discovery.md#rebuild-the-same-inputs)
 
 - [What happened when four workers joined a timed 8,192-program build?](reports/live-load.md)

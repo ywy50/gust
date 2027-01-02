@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 
-export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
+export function openPage(html,tab,{search='?tab='+tab,reducedMotion=false,narrow=false}={}){
   const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(([,id])=>{
     let markup='';
     return [id,{
@@ -18,7 +18,7 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
   let serial=0;
   runInNewContext(html.split('<script>')[1].split('</script>')[0],{
     document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},
-    location:{search:'?tab='+tab,hash:''},URLSearchParams,
+    location:{search,hash:''},URLSearchParams,
     matchMedia:query=>({matches:query.includes('reduced-motion')?reducedMotion:narrow}),
     setTimeout(run,delay){timers.set(++serial,{run,delay});return serial},
     clearTimeout:id=>timers.delete(id)

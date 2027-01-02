@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Can a build reuse what other machines already compiled? We built the same Zig project with two versions of Gust, 100 times each, and compared them.">
-<title>Does Gust reuse work from other machines?</title>
+<meta name="description" content="Gust shares a build between your computer and others, and keeps finished files so nobody compiles them twice. See how it works and what we measured.">
+<title>How Gust works</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1d2b33;--muted:#566670;--line:#dde4e8;--soft:#f5f8f9;--link:#0b5c8a;--client:#3f74c4;--worker:#0a8a74;--miss:#d9dfe3;--bad:#a24412}
@@ -321,7 +321,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view):not([hidden])
 
 <header>
  <div class="top"><div class="wrap">
-  <a href="?tab=cache" aria-label="Gust, main page"><!--gust--></a>
+  <a href="?tab=architecture" aria-label="Gust, main page"><!--gust--></a>
   <div class="page-groups">
    <nav aria-labelledby="guides-label">
     <span id="guides-label">Guides</span>
@@ -340,8 +340,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view):not([hidden])
   <a class="repo" href="https://github.com/ywy50/gust">GitHub</a>
  </div></div>
  <div class="wrap title">
-  <h1 id="page-title">Does Gust reuse work from other machines?</h1>
-  <p id="subtitle">Gust speeds up builds by sharing compile work between computers. We tested whether a build can reuse what another computer has already compiled.</p>
+  <h1 id="page-title">How Gust works</h1>
+  <p id="subtitle">Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.</p>
  </div>
 </header>
 

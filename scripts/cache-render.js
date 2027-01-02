@@ -28,6 +28,7 @@ const link=arm=>'<a href="https://github.com/ywy50/gust/commit/'+data.revisions[
 byId('revisions').innerHTML=armNames.filter(arm=>data.revisions[arm]).map(link).join('');
 byId('pilot-revisions').innerHTML=byId('revisions').innerHTML;
 const pages={
+  cache:['Does Gust reuse work from other machines?','We tested whether a build can reuse what another computer has already compiled.'],
   rebuilds:['What happens when you build the same code again?','We built a project with four workers, then built the same code a second time.'],
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
@@ -35,19 +36,17 @@ const pages={
   routing:['Does someone already have this file?','Gust looks for a finished copy before it compiles anything. This page follows one file, add.o.'],
   scheduling:['Who compiles each file?','If nobody has a finished copy, someone has to compile the file. This page follows a whole build and shows who gets which file.']
 };
-const requestedPage=new URLSearchParams(location.search).get('tab');
-const page=Object.hasOwn(pages,requestedPage)?requestedPage:'cache';
-for(const key of ['cache',...Object.keys(pages)]){
+const query=new URLSearchParams(location.search), requestedPage=query.get('tab');
+// Links from before the guides existed name a result without a tab.
+const page=Object.hasOwn(pages,requestedPage)?requestedPage:query.has('route')||location.hash?'cache':'architecture';
+for(const key of Object.keys(pages)){
   byId(key+'-view').hidden=key!==page;
   byId(key+'-link').ariaCurrent=key===page?'page':null;
 }
-if(page!=='cache'){
-  const [title,description]=pages[page];
-  document.title=title+' · Gust';
-  byId('page-title').textContent=title;
-  byId('subtitle').textContent=description;
-  if(page==='caveats') byId('study-costs').innerHTML=studyCosts();
-}
+document.title=pages[page][0]+' · Gust';
+byId('page-title').textContent=pages[page][0];
+byId('subtitle').textContent=pages[page][1];
+if(page==='caveats') byId('study-costs').innerHTML=studyCosts();
 function traffic(s){
   return s.total('WireSent')+s.total('WireReceived');
 }
