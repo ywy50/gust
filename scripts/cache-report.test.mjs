@@ -197,7 +197,7 @@ test('offline report runs on all phases and routes without an external script',a
   const scenarios=['scarce','only-B'].map(name=>({dataset:{case:name},setAttribute(){}}));
   assert.deepEqual(options('test'),['natural','fleet','remote','control']);
   assert.deepEqual(options('build'),['first','warm','fresh','edit']);
-  assert.match(html,/<a class="repo" href="https:\/\/github.com\/ywy50\/gust">GitHub<\/a>/);
+  assert.match(html,/<a class="repo" href="https:\/\/github.com\/ywy50\/gust" aria-label="Gust on GitHub"/);
   assert.match(html,/We never emptied the workers' caches/);
   assert.ok(html.indexOf('id="answer"')<html.indexOf('<h2>What changed in Gust'),'the answer comes first');
   assert.doesNotMatch(html.replace(/<main id="languages-view"[\s\S]*?<\/main>/,''),/fresh[- ]client/i);
