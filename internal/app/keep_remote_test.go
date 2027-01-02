@@ -86,7 +86,9 @@ func outputs(t *testing.T, p *zigProject, worker string) (actions, large int) {
 func reusesState(updates *int) func(*testing.T, event) {
 	full, machine := 0, map[string]string{}
 	return func(t *testing.T, e event) {
-		if e.Worker == "" || machine[e.Name] != "" && e.Worker != machine[e.Name] {
+		// Only a new compiler may start on any worker.
+		anywhere := machine[e.Name] == "" || strings.HasPrefix(e.Reason, "started: no compiler was running")
+		if e.Worker == "" || !anywhere && e.Worker != machine[e.Name] {
 			t.Errorf("wrong machine, was %s: %+v", machine[e.Name], e)
 		}
 		machine[e.Name] = e.Worker
