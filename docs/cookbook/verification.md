@@ -269,6 +269,47 @@ make rustcheck RUSTCHECK_FLAGS="-rust-lto -rust-size=16"
 
 The [test](../../scripts/rustcheck/lto_test.go) compares archive, metadata, dependency file and executable bytes, runs both binaries against independent expected values, and rejects cache hits, missing worker actions and local retries. The [sampler](../../scripts/rustcheck/link_memory_test.go) follows children of the launched command every 50 ms. It sums proportional set size (PSS) for linking rustc processes and their descendants. `peak_pss_kib` is the largest observed sum. `concurrent` is the largest observed number of simultaneous ThinLTO compilers. Every link must yield an observation. Timing and memory values never gate correctness.
 
+## Selective rebuilds in every language
+
+After an edit, your build tool compiles only the files or packages that need it. With `gust` it must compile exactly the same ones. This check proves it per language. It runs on every pull request. It does not test [incremental compilation](../contracts/languages.md#what-an-edit-recompiles), where a compiler redoes only part of a file or package.
+
+```sh
+make rebuildcheck
+```
+
+Each language has a small project with several source files. The [check](../../scripts/rebuildcheck/rebuild_test.go) builds it four times in a fresh copy: a first build, a second build without changes, one edit, and that edit undone. It does this with the plain tool, with `gust` and no workers, and with `gust` and one simulated worker where Gust can use workers.
+
+After each step it compares three things with the plain tool:
+
+- **Compiled files or packages**, taken from the build tool's own messages. With a worker, Gust's trace must also name each of them as `remote`, or as `hit` after the edit is undone.
+- **Exit code.**
+- **Outputs and what the program prints.** Outputs are compared byte for byte.
+
+A missing tool gives a `SKIP` line with `NOT VERIFIED` and the tool's name. To fail instead, as the hosted build does, run this.
+
+```sh
+make rebuildcheck REBUILD_REQUIRE=all
+```
+
+### What is verified
+
+All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine.
+
+| Language and tool | Version | Recompiled after one edit | Without workers | With a worker |
+| --- | --- | --- | --- | --- |
+| C with Make | GNU Make 4.4.1 | The edited source file | Verified | Verified |
+| C with Ninja | Ninja 1.13.2 | The edited source file | Verified | Verified |
+| C with CMake | CMake 4.5.2 | The edited source file | Verified | Verified |
+| C++ with Make | GNU Make 4.4.1 | The edited source file | Verified | Verified |
+| C++ with Ninja | Ninja 1.13.2 | The edited source file | Verified | Verified |
+| C++ with CMake | CMake 4.5.2 | The edited source file | Verified | Verified |
+| Go | Go 1.27.5 | The edited package and the two that depend on it | Verified | Verified |
+| Swift, Java, Kotlin, Scala, C#, C3, Hare | None yet | Unknown | Not verified | Not verified |
+
+With plain Go and with `gust go`, undoing the edit compiles nothing, because Go's own cache still has the earlier packages.
+
+Rust and Zig are not part of this check. Zig has [its own tests](#generated-zig-projects). Rust has the [Cargo workspace check](#cargo-workspace).
+
 ## Review test coverage
 
 Run the Go suite and [handbook checks](../docs_test.go) with instrumentation. The [change report](../../scripts/changecheck/main.go) compares tracked files to the merge base with `origin/main`. Fetch the base first and stage new files so Git includes them. PR checks use the base commit from GitHub.

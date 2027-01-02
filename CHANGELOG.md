@@ -5,6 +5,7 @@
 ### Added
 
 - [Incremental compilation works on workers](docs/cookbook/traditional.md#incremental-compilation) for Rust with `GUST_ROUTE=remote`. An edited crate goes back to the worker that compiled it before, and that worker redoes only the changed code inside it. This applies to the crates that Cargo compiles incrementally, which are your own in `dev` and `test` builds. Traces show `state_reused` and the size of the kept state. `gust workers clear` deletes it.
+- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 ### Changed
 
