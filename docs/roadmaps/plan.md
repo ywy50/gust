@@ -142,7 +142,7 @@ Check the shared build key and the elapsed seconds for each condition directly i
 
 Report [what the denominators mean](../reports/worker-cache-discovery.md#which-results-could-have-been-reused) on the experiment pages. Check known worker suppliers by program and remaining recompiles separately. Measuring all usable copies at scheduling time requires independent evidence of availability. The old aggregate trials cannot supply it.
 
-Run the [independent copy check](../designs/sustained-compilation.md#measure-copies-independently-before-a-rebuild) on the 64 and 309 program projects after the uninterrupted trial 8 rebuild. Keep observed availability distinct from reachability at dispatch.
+The [independent check of all four stores](../reports/worker-copy-check.md) found reuse of 0 of 7 available programs without discovery and 3 of 4 with it at 64 programs. At 309 programs the counts were 1 of 86 and 51 of 65. See [individual outcomes and timings](https://ywy50.github.io/gust/?tab=rebuilds#verified-copies). The client recompiled 14 programs with verified copies in the latter run. Measure reachability at dispatch and the cost of fetching versus compiling in a separate controlled comparison.
 
 [Source sizes](../reports/zig-workloads.md) describe the generated JSON parsers in each build. The [generator check](../../scripts/projectcheck/inventory_test.go) measures both inputs again. Use the separate [scheduling experiment plan](../designs/scheduling-experiments.md) for policy comparisons. The pilot observations cannot establish an optimal policy.
 

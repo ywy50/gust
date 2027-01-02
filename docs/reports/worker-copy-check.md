@@ -46,11 +46,36 @@ On the [input with discovery](cache-discovery/inventory-5-candidate.jsonl), work
 
 ## The 309-program rebuild
 
-The [build with discovery](cache-discovery/inventory-7-candidate.jsonl) reused **51 of 65 available programs (78.46%)**. The client compiled the remaining 14. All 51 fetch attempts succeeded. We cannot tell from a successful fetch how many other results the scheduler could have fetched.
+**With discovery Gust reused 51 of 65 available programs (78.46%). Without discovery it reused 1 of 86 (1.16%).** The direction agrees with the prediction for both projects. In this pair, the automatic build without discovery finished 3.86 seconds sooner despite much less reuse. The workers-off controls also differed by 22.33 seconds. These observations cannot establish which version is typically faster.
+
+| Measurement | [Without discovery](cache-discovery/inventory-7-baseline.jsonl) | [With discovery](cache-discovery/inventory-7-candidate.jsonl) |
+| --- | ---: | ---: |
+| Original seed | 800001266 | 800001363 |
+| Verified copies on workers 1, 2, 3 and 4 | 27, 27, 19, 17 | 22, 22, 11, 10 |
+| Available programs reused | 1 of 86 | 51 of 65 |
+| Available programs recompiled on the client | 75 | 14 |
+| Available programs recompiled on a worker | 10 | 0 |
+| Numbered programs compiled on client / workers | 261 / 47 | 253 / 5 |
+| All jobs reused / compiled | 1 / 314 | 51 / 264 |
+| Plain Zig | 217.308 seconds | 210.919 seconds |
+| Gust with workers off | 216.748 seconds | 239.076 seconds |
+| Inspection outside the build clock | 7.853 seconds | 5.876 seconds |
+| Automatic, client Gust cache empty | 191.144 seconds | 195.008 seconds |
+| Automatic, client Gust cache retained | 329.09 ms | 1.956 seconds |
+| Client CPU during the empty-cache rebuild | 4,723.23 seconds | 4,322.91 seconds |
+| Sampled worker compiler CPU | 590.78 seconds | 80.12 seconds |
+| Accepted worker jobs | 657,837 bytes | 462,644 bytes |
+| Directory messages | 0 bytes | 58,343 bytes |
+
+Compared with each version’s own workers-off control, automatic scheduling took 11.81% less time without discovery and 18.43% less with it. Both retained-cache builds restored all 315 jobs on the client. Neither requested a worker. All four inspected rebuilds matched their references without retries or pass-throughs. No saved result came from an unverified holder. Worker traffic counts accepted actions and directory messages. Connection setup, the independent inspection and discarded work are excluded.
+
+### What a successful request leaves out
+
+With discovery, all 51 fetch attempts succeeded. The client also compiled 14 programs that had verified copies. Counting only fetch attempts would miss those local compilations.
 
 Of the 65 programs, 43 had originally come from workers and 22 from the client. The new build recovered 39 and 12 respectively. It had already gone through [one repeat](large-programs.md#rebuilding-the-309-programs) that recovered all 43 original worker programs. The 65 verified copies describe the later inspection only.
 
-On the [input without discovery](cache-discovery/inventory-7-baseline.jsonl) we verified 90 copies of 86 programs. The original build took 38 of those programs from workers and 48 from the client. Four programs had two copies each. For example, workers 2 and 4 both had `part35` even though the client had supplied it in both earlier builds. Each of these programs contributes one opportunity.
+Without discovery we verified 90 copies of 86 programs. The original build took 38 of those programs from workers and 48 from the client. Four programs had two copies each. For example, workers 2 and 4 both had `part35` even though the client had supplied it in both earlier builds. Each of these programs contributes one opportunity.
 
 | Program | Workers with a verified copy | First accepted result | Earlier rebuild |
 | --- | --- | --- | --- |

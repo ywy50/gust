@@ -50,6 +50,16 @@ test('the 64-program baseline has a supporting hit but none of the seven verifie
   assert.deepEqual([0,13,39].map(i=>b.reuse.outcomes[i]),['A','A','B']);
 });
 
+test('the 309-program pair counts four duplicates once each and separates fetches from verified opportunities',()=>{
+  const [a,b]=measuredPair(7);
+  assert.deepEqual([a.r.copies,a.r.available,a.r.priorClient,a.r.multiple],[90,86,48,4]);
+  assert.deepEqual([a.r.served,a.r.local,a.r.remote,a.reuse.misses],[1,75,10,314]);
+  assert.deepEqual(a.snapshot.Stores.map(s=>s[35]),['-','+','-','+']);
+  assert.deepEqual([b.r.available,b.r.served,b.r.priorClient,b.r.local],[65,51,22,14]);
+  assert.deepEqual([b.reuse.fetches,b.reuse.reused,b.reuse.same,b.reuse.client,b.reuse.misses],[51,51,39,12,264]);
+  for(const {r} of [a,b])assert.deepEqual([r.other,r.unseen,r.invalid],[0,0,0]);
+});
+
 test('only a verified supplier gets credit, with one opportunity per numbered program',()=>{
   const stores=['+++++--','+-----!','-------','-------'];
   const r=copyRecovery(stores,'112LL3L','BaL3CdL');
