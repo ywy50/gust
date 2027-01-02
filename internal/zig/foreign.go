@@ -362,7 +362,17 @@ func (p Plan) Recall(s *store.Store) (string, bool) {
 		if match {
 			if stale || i > 0 {
 				// Losing this only costs time.
-				_ = p.saveNotes(s, slices.Concat([]Notes{n}, all[:i], all[i+1:]))
+				notesMu.Lock()
+				current := p.notes(s)
+				kept := make([]Notes, 0, len(current)+1)
+				kept = append(kept, n)
+				for _, old := range current {
+					if old.Result != n.Result {
+						kept = append(kept, old)
+					}
+				}
+				_ = p.saveNotes(s, kept[:min(len(kept), maxNotes)])
+				notesMu.Unlock()
 			}
 			return n.Result, true
 		}
@@ -376,6 +386,8 @@ func (p Plan) Remember(s *store.Store, facts []Fact, result store.Result) error 
 	if err := s.Save(n.Result, result); err != nil {
 		return err
 	}
+	notesMu.Lock()
+	defer notesMu.Unlock()
 	all := slices.DeleteFunc(p.notes(s), func(old Notes) bool { return old.Result == n.Result })
 	all = append([]Notes{n}, all...)
 	return p.saveNotes(s, all[:min(len(all), maxNotes)])
@@ -392,6 +404,10 @@ func resultKey(request string, facts []Fact) string {
 
 // contents memoizes hashes per build (aliases like /lib -> /usr/lib share files).
 var contents sync.Map // store.Stamp -> string
+
+// notesMu serializes the notes list read-modify-write. Concurrent compiles
+// share one request key and would otherwise drop each other's Remember.
+var notesMu sync.Mutex
 
 // look returns path state, rehashing only when metadata changed.
 func look(path string, known *Fact) (Fact, error) {

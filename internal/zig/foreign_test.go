@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -309,5 +310,34 @@ func TestHeaderAliasNotes(t *testing.T) {
 	f, err := look(b, &Fact{Hash: store.Sum([]byte("#pragma once\n")), Stamp: store.StampOf(info)})
 	if err != nil || f.id != before[a].id {
 		t.Fatal("cached metadata lost file identity", err)
+	}
+}
+
+func TestConcurrentRememberKeepsBothNotes(t *testing.T) {
+	dir := scratch(t)
+	put(t, dir, "main.c", "")
+	p, err := foreignPlan(t, dir, "build-obj", "main.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := [][]Fact{
+		{{Path: filepath.Join(dir, "main.c"), Hash: store.Sum(nil)}},
+		{{Path: filepath.Join(dir, "other.c"), Hash: store.Sum([]byte("other"))}},
+	}
+	var wg sync.WaitGroup
+	for _, fact := range facts {
+		wg.Go(func() {
+			if err := p.Remember(s, fact, store.Result{Files: []store.File{{Path: "main.o", Hash: store.Sum(nil)}}}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if got := len(p.notes(s)); got != 2 {
+		t.Fatalf("kept %d notes after concurrent Remember, want 2", got)
 	}
 }

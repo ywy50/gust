@@ -340,10 +340,11 @@ func validNames(names []string) bool {
 }
 
 type keeper struct {
-	mu    sync.Mutex
-	links map[string]*kept
-	ln    net.Listener
-	quit  sync.Once
+	mu     sync.Mutex
+	links  map[string]*kept
+	ln     net.Listener
+	quit   sync.Once
+	closed bool
 }
 
 // Keep serves one private directory until its last stream expires.
@@ -379,9 +380,12 @@ func Keep(dir string) error {
 func (k *keeper) clear() []Link {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	k.closed = true
 	links := k.list("")
-	for key := range k.links {
-		k.drop(key)
+	for key, l := range k.links {
+		if !l.InUse {
+			k.drop(key)
+		}
 	}
 	return links
 }
@@ -452,7 +456,7 @@ func (k *keeper) serve(c *net.UnixConn) {
 		k.quit.Do(func() { k.ln.Close() })
 	case "park":
 		k.mu.Lock()
-		ok := k.links[r.Key] == nil && len(files) == 3 && store.ValidHash(r.Key) && validNames(r.Workers)
+		ok := !k.closed && k.links[r.Key] == nil && len(files) == 3 && store.ValidHash(r.Key) && validNames(r.Workers)
 		if ok {
 			l := &kept{Link: Link{Via: r.Via, Opened: time.Now()}, route: r.Route, workers: r.Workers, files: files}
 			k.links[r.Key] = l
@@ -488,7 +492,7 @@ func (k *keeper) lease(c *net.UnixConn, key string) {
 		closeAll(extra)
 	}
 	k.mu.Lock()
-	ok := err == nil && r.Op == "release" && k.links[key] == l && validNames(r.Workers)
+	ok := err == nil && r.Op == "release" && k.links[key] == l && validNames(r.Workers) && !k.closed
 	if ok {
 		l.workers = r.Workers
 		k.idle(key, l, r.Idle)
