@@ -383,9 +383,10 @@ func (c *incrementalCheck) placed(phase string, r cargoResult, place, reason str
 		}
 	}
 	slices.Sort(got)
-	slices.Sort(names)
-	if !slices.Equal(got, names) {
-		c.Fatalf("%s: compiled %v, want %v\n%s", phase, got, names, r.stderr)
+	got = slices.Compact(got) // Release builds compile a macro for two profiles.
+	want := slices.Sorted(slices.Values(names))
+	if !slices.Equal(got, want) {
+		c.Fatalf("%s: compiled %v, want %v\n%s", phase, got, want, r.stderr)
 	}
 }
 
@@ -419,17 +420,23 @@ func (c *incrementalCheck) interrupted() {
 	c.edit("base/src/lib.rs", "#![allow(long_running_const_eval)]\n"+incrementalBase+
 		"pub const FOREVER: u64 = { let mut i = 0u64; while i != 1 { i = i.wrapping_add(2); } i };\n")
 	c.clean()
+	// Gust kills its connection on SIGTERM. As with SSH, the worker itself keeps
+	// running and sees the end of its input.
+	connection := filepath.Join(c.root, "bin", "sortie-connection")
+	if err := os.WriteFile(connection, []byte("#!/bin/sh\ncat | sortie \"$@\"\n"), 0700); err != nil {
+		c.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(c.Context(), time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.gust, "cargo", "build", "--offline", "-p", "base")
-	cmd.Dir, cmd.Env = filepath.Join(c.root, "project"), c.env
+	cmd.Dir, cmd.Env = filepath.Join(c.root, "project"), append(slices.Clone(c.env), "GUST_SORTIE="+connection)
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	if err := cmd.Start(); err != nil {
 		c.Fatal(err)
 	}
 	jobs := filepath.Join(c.root, "homes", "*", ".cache", "gust", "worker", "tmp", "rust-job-*")
-	wait := func(pattern string, present bool) {
+	wait := func(what, pattern string, present bool) {
 		c.Helper()
 		for {
 			found, err := filepath.Glob(pattern)
@@ -442,19 +449,19 @@ func (c *incrementalCheck) interrupted() {
 			select {
 			case <-ctx.Done():
 				_ = cmd.Process.Kill()
-				c.Fatalf("waiting for a worker job with state %t: %v\n%s", present, found, &output)
+				c.Fatalf("%s: found %v\n%s", what, found, &output)
 			case <-time.After(10 * time.Millisecond):
 			}
 		}
 	}
-	wait(filepath.Join(jobs, "incremental", "base-*", "s-*-working"), true)
+	wait("no compiler started on the worker", filepath.Join(jobs, "incremental", "base-*", "s-*-working"), true)
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		c.Fatal(err)
 	}
 	if err := cmd.Wait(); err == nil {
 		c.Fatal("an interrupted build succeeded")
 	}
-	wait(jobs, false)
+	wait("the interrupted worker kept its job directory", jobs, false)
 }
 
 // noState looks for rustc's state files in every store and worker directory.
