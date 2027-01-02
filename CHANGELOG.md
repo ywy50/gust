@@ -5,6 +5,7 @@
 ### Fixed
 
 - Ctrl+C during `gust zig build` always exits with 130, as in plain Zig. Gust could kill Zig first and exit with 137.
+- Stopping Gust alone, for example with `kill`, during one of its Zig compiles could start that compile again in the background. Gust now starts nothing for a build that has ended.
 - A worker checks its Zig and library again after each compile. Updating them while a connection stayed open could store a result under the key of the previous version.
 - Gust no longer remembers the fingerprint of a Zig library edited in the last two seconds. Another quick edit could leave the same file times and reuse a result of the previous library.
 - `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
