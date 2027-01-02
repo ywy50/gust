@@ -441,6 +441,7 @@ func (c *check) mistakes() error {
 }
 
 var opened = regexp.MustCompile(`^(\d+) (?:openat|open)\([^"]*"([^"]+)".*?(?:= (\d+)|<unfinished)`)
+var cloned = regexp.MustCompile(`^(\d+) (?:<\.\.\. )?(?:clone3?|v?fork)\b.*= (\d+)$`)
 var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*= 0`)
 var usrLib = regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`)
 var linkerLib = regexp.MustCompile(`/(libisl|libmpc|libmpfr|libgmp|libzstd|libz)\.so`)
@@ -456,7 +457,7 @@ func (c *check) traced() error {
 		return err
 	}
 	log := filepath.Join(c.root, "trace")
-	cmd := c.command("strace", append([]string{"-f", "-qq", "-e", "trace=open,openat,execve", "-o", log, c.gust, "zig"}, c.args()...)...)
+	cmd := c.command("strace", append([]string{"-f", "-qq", "-e", "trace=open,openat,execve,clone,clone3,fork,vfork", "-o", log, c.gust, "zig"}, c.args()...)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("traced build: %w\n%s", err, out)
 	}
@@ -491,6 +492,12 @@ func (c *check) traced() error {
 		return err
 	}
 	compiler := map[string]bool{} // processes that run Zig
+	parent := map[string]string{} // a thread runs the program of its process
+	for line := range strings.Lines(string(trace)) {
+		if m := cloned.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			parent[m[2]] = m[1]
+		}
+	}
 	lib := filepath.Dir(zigExe) + "/"
 	seen, missing := 0, []string{}
 	for line := range strings.Lines(string(trace)) {
@@ -503,7 +510,11 @@ func (c *check) traced() error {
 		if m == nil || !filepath.IsAbs(m[2]) {
 			continue
 		}
-		if other, known := compiler[m[1]]; known && !other {
+		pid := m[1]
+		for _, known := compiler[pid]; !known && parent[pid] != ""; _, known = compiler[pid] {
+			pid = parent[pid]
+		}
+		if other, known := compiler[pid]; known && !other {
 			continue // Gust, the build script or the C compiler
 		}
 		real, err := filepath.EvalSymlinks(m[2])
