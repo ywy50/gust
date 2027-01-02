@@ -106,15 +106,19 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 - **Inputs.** 2,048 independent jobs with seeded, uneven compile times averaging one unit. 32 client slots and 1, 4, 16 or 64 workers with four compile slots and eight streams each. Worker compile time is 1, 1.5 or 3 times the client's. Transfer adds 0, 0.1 or 1 unit.
 - **Budgets.** The default, local slots plus eight per worker, and twice the second.
 - **Report.** Worker share of accepted jobs, idle worker compile slots while the build runs, work compiled twice as a share of all compile time, and the peak number of client compilers. Every combination appears in the published table.
-- **Repetition.** The clock and inputs are deterministic. Run each combination once and require an identical second run.
+- **Repetition.** The clock and inputs are deterministic. Run each combination once and require an identical second run. *Deviation: goroutines waking at the same simulated instant can take turns in either order, so the test reports repeated runs that differ and does not fail.*
 
 ### Stage 2, live
 
 **Amended 2027-01-03, before any live build.** Gust reaches the four workers directly from the client, without an SSH gateway. The [8,192-program builds](../reports/json-66.md#setup) used a gateway, so this stage tests the same explanations under a different connection. With a direct connection Gust searches the result directory before using a free client slot, and it opens workers without the [one-second gateway wait](scheduling.md#short-zig-queues-on-a-cold-gateway). Any build through a gateway is a separate exploratory condition and never joins these blocks.
 
+**Second amendment 2027-01-03, after stage 1 and before any live build.** In the simulation, 64 jobs still gave slower workers almost nothing because the client repeated their jobs, while 128 jobs did help. Each block therefore gains a fifth route, automatic with `-j128`. The primary contrast stays the default against `-j64`. The same amendment adds the references and observers below.
+
 - **Workload.** 1,024 programs with 66 JSON fields, `-Doptimize=small`, Zig 0.17.1, using the [generator](../../scripts/projectcheck/json_workload_test.go) of trial 8. Fewer programs than trial 8 keep each exclusive hold of the client under 15 minutes. Every build gets a new seed from 900,000,000 in steps of 97, a new checkout and an empty client store. Zig's global cache and worker stores persist.
 - **Pilot.** One automatic build with default settings. It must produce a complete trace with the new spans and outputs that match plain Zig. Worker compilations are counted for each enrolled worker. A build with none stays in the record.
-- **Blocks.** Three blocks of four routes: plain Zig, workers off, automatic with the default budget and automatic with `-j64`. The first block uses that order and each later block starts one route further along.
+- **Blocks.** Three blocks of four routes: plain Zig, workers off, automatic with the default budget and automatic with `-j64`. The first block uses that order, with `-j128` last, and each later block starts one route further along.
+- **References.** A plain Zig build with the same seed follows each Gust build, and every installed file must match it. These references are timed and published too. They are not the plain route of the block.
+- **Observers.** The [five observers](sustained-compilation.md#observer-evidence) sample compiler CPU on the client and on each worker during every build.
 - **Record.** Before checking outputs, save elapsed time, CPU time, peak memory, I/O and exit status. Save the load averages of the client and, where readable, of each worker before and after each build. Other projects may use the same hosts, so **elapsed times are exploratory** unless every recorded load stays low.
 - **Primary metric.** New worker compilations accepted by the build divided by 1,024 numbered programs, per build.
 - **Per job.** Queue length on arrival, time waiting for a slot, connection, sending, worker queue, compile, receive and restore spans, whether the job was raced and who won.
