@@ -98,3 +98,34 @@ test('the rebuild view shows two distinct cache states and exports every supplie
   assert.match(el('by-supplier').innerHTML,/Any worker.+38.+2/);
   assert.match(el('hits').innerHTML,/Empty local Gust cache.+2.+313.+0.63%/);
 });
+
+test('switching to the 8192-program study cannot show another version while verification is pending',()=>{
+  const html=build();
+  const data=JSON.parse(html.match(/const data=(.*);/)[1]);
+  const trial=data.loads.find(l=>l.profile.trial===8);
+  const candidate=trial.runs.find(r=>r.side==='candidate');
+  candidate.replay.length=1;
+  const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(m=>[m[1],{}]));
+  const el=name=>elements['rebuild-'+name];
+  runInNewContext(html.split('<script>')[1].split('</script>')[0].replace(
+    /const data=.*;/,()=>'const data='+JSON.stringify(data)+';'),{
+    document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},
+    location:{search:'?tab=rebuilds&trial=7',hash:''},URLSearchParams
+  },{timeout:6000});
+  assert.equal(el('project').hidden,false);
+  assert.match(el('answer').innerHTML,/43 of the 43/);
+  el('project').onchange({target:{value:'8'}});
+  assert.match(el('answer').innerHTML,/With discovery.+Waiting for this rebuild/);
+  assert.equal(el('details').hidden,true);
+  assert.equal(el('pair').hidden,true);
+  assert.match(el('name').textContent,/8,192 programs · 75 lines each/);
+  assert.match(el('permalink').href,/trial=8&version=candidate/);
+  el('version').onchange({target:{value:'baseline'}});
+  assert.equal(el('details').hidden,false);
+  assert.match(el('answer').innerHTML,/Without discovery.+1 of the 77.+2 of 8,192 numbered programs.+446.6 seconds/);
+  assert.match(el('by-supplier').innerHTML,/Any worker.+77.+1.+Your computer.+8,115.+1/);
+  assert.match(el('hits').innerHTML,/Empty local Gust cache.+2.+8,196.+Local Gust cache retained.+8,198/);
+  assert.match(el('evidence').innerHTML,/replay-8-baseline/);
+  el('project').onchange({target:{value:'7'}});
+  assert.match(el('answer').innerHTML,/Without discovery.+2 of the 38/);
+});

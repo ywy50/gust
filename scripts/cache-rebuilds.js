@@ -11,9 +11,9 @@ function rebuildPair(runs){
 if(page==='caveats'){
   byId('rebuild-cost').textContent=data.loads.flatMap(({profile,runs})=>{
     const [a,b]=rebuildPair(runs);
-    return a?['With '+fmt(profile.size)+' programs and empty client stores, accepted worker jobs and directory messages used '+
-      fmt(a.bytes)+' bytes before discovery and '+fmt(b.bytes)+' bytes with it.']:[];
-  }).join(' ')+' The network counts exclude connection setup and losing races.';
+    return a?['Rebuilding '+fmt(profile.size)+' programs with an empty local Gust cache used '+
+      fmt(a.bytes)+' bytes without discovery and '+fmt(b.bytes)+' bytes with it'+(a.bytes?' ('+fmt(b.bytes/a.bytes)+'×)':'')+'.']:[];
+  }).join(' ')+' These totals cover accepted worker jobs and directory messages. They exclude connection setup and losing races.';
 }
 
 if(page==='rebuilds'){
