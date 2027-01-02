@@ -34,7 +34,7 @@ Link the language page directly from your project's build instructions. Each gui
 
 ## Set up the examples
 
-These guides follow the source tree. Gust 0.10.1 predates the Go, C3, Hare, Clang worker and Fil-C features. To use the matching executable without replacing your installed version, start in a [Gust checkout](https://github.com/ywy50/gust) with Go 1.27.5, Git and Make. Zig 0.17.1 enables the native shim. The Go fallback works without Zig for the other languages.
+These guides follow the source tree, which can be ahead of the newest release. The Go, C3, Hare, Clang worker and Fil-C features need Gust 0.10.2 or later. To use the matching executable without replacing your installed version, start in a [Gust checkout](https://github.com/ywy50/gust) with Go 1.27.5, Git and Make. Zig 0.17.1 enables the native shim. The Go fallback works without Zig for the other languages.
 
 ```sh
 make build &&

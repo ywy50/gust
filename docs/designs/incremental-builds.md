@@ -27,8 +27,10 @@ The [research](../research/incremental-builds.md) records the sources and local 
 | `gust zig build` with a compiler command of 30 KiB or more | [Cached and distributed](#1-long-zig-commands) like shorter commands |
 | `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` | Passed to Zig as a whole, with [one `pass` event](../contracts/cli.md#zig-builds-without-the-cache) |
 | `gust zig build -fincremental`, or a step that sets `incremental = true` in `build.zig` | Zig compiles the step, with one `pass` event per step |
-| `gust cargo build`, crate sent to a worker | `-C incremental` is removed. This changes the output. Only `CARGO_INCREMENTAL=1` keeps the crate on the client, other explicit Cargo settings do not |
-| `gust cargo build` with sccache installed | `CARGO_INCREMENTAL=0` unless the user configured incremental compilation. Text traces show it, JSON traces do not |
+| `gust cargo build`, crate without compiler state | [Cached and distributed](#6-rust-incremental-compilation). A worker compiles the whole crate. It starts from an empty incremental directory, as a clean Cargo build does |
+| `gust cargo build`, crate with compiler state on the client or an explicit `incremental = true` | rustc compiles it incrementally on the client |
+| `gust cargo build` with sccache 0.20 or later installed | sccache caches the other crates. Workspace crates stay incremental |
+| `gust cargo build` with an older sccache installed | `CARGO_INCREMENTAL=0` unless the user configured incremental compilation, with one [`wrapper` event](../contracts/cli.md#rust-incremental-compilation) |
 | `gust make`, `gust go build` | The tool's own selective rebuild works, with and without workers |
 
 ## Design
@@ -83,11 +85,19 @@ Gust keeps the compiler running between ordinary `gust zig build` commands and s
 
 This step keeps incremental compilation working on the client and makes workers give the bytes of a clean Cargo build. It does not make a worker compile incrementally.
 
-1. On workers, replace the directory in `-C incremental` with a new empty one instead of removing the option.
-2. Honor every explicit setting: environment variables, profiles and `build.incremental`.
-3. Keep a crate with local state on the client.
-4. With sccache 0.20 or later, leave workspace crates incremental and cache the others. Report any override in JSON traces.
-5. Measure returning the worker's state to the client. Ship it only if the next edit gains more than the transfer costs.
+**Items 1 to 4 are implemented.** The [build check](../../scripts/rustcheck/incremental_test.go) compares a workspace with plain Cargo on a simulated worker.
+
+1. **On workers, rustc gets a new empty directory** at the path Cargo chose. It exists only inside that job's sandbox directory, which the worker deletes after success, errors and cancellation. State is never stored or sent back. The option is part of the action key, so results from before this change are not reused for incremental crates. Keys of nonincremental crates are unchanged.
+2. **An explicit `true` keeps the crate on the client.** Gust reads `CARGO_INCREMENTAL=1`, `CARGO_BUILD_INCREMENTAL`, `CARGO_PROFILE_<NAME>_INCREMENTAL`, `build.incremental` and `profile.<name>.incremental`. A setting for `release` does not affect `dev`, or the reverse. Cargo itself applies an explicit `false`. Those crates are nonincremental and can be cached and distributed. `--config` leaves the whole build to Cargo.
+3. **A crate with local state stays on the client**, without a dependency scan. A crate has state when both are true:
+   - Its dependency file exists in the target directory, so this job ran there before.
+   - `incremental/<crate name>-*` holds a finished session that this rustc version can read. Unfinished sessions, missing dependency graphs and other compiler versions do not count. Files that Gust cannot read or whose format it does not know do count. Gust stores a local result only when nothing counts as state.
+4. **With sccache 0.20 or later**, Gust sets `SCCACHE_ALLOW_INCREMENTAL=1`. Older versions still get `CARGO_INCREMENTAL=0`, so that they can cache workspace crates. JSON traces report this as a `wrapper` event.
+5. **Open:** measure returning the worker's state to the client. Ship it only if the next edit gains more than the transfer costs.
+
+**The first edit after a distributed or cached build compiles the edited crate in full**, because the client has no state for it. Plain Cargo would reuse its state, so Gust can be slower for that one edit. With automatic routing an idle client compiles the crate itself and keeps the state, and later edits are incremental. `GUST_ROUTE=remote` keeps sending such a crate to workers, so it never gains state until [step 8](#8-incremental-compilation-on-workers) keeps it there.
+
+**Names are shared.** Gust does not compute the hash in the state directory's name. A program and a library of the same name, or all build scripts, therefore count as one crate once they have been built.
 
 ### 7. Selective rebuilds in every language
 
@@ -138,6 +148,7 @@ None for steps 1 to 4, 6 and 7. Step 5 needs one opt-in setting, named when it i
 | Argument file missing, changed or unfamiliar | Zig runs the original command |
 | Source edited while it compiles | Discard the result and rebuild, as in ordinary builds |
 | Worker lost during a watch session | Compile on the client and continue watching |
+| Worker lost, or compile error, during an incremental Rust crate | Run the original rustc command on the client, which shows its own diagnostics and keeps its state |
 | Kept compiler crashes or reports an inconsistent error | Run an ordinary compile and show its diagnostics |
 | Ctrl+C | Every compiler and connection of the session ends |
 
@@ -150,7 +161,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 3. Zig watch builds.
 4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
-6. Rust incremental compilation.
+6. Rust incremental compilation. Done except for returning the worker's state.
 7. Selective rebuilds in every language.
 8. Incremental compilation on workers. First Rust with `remote`, then Zig with `remote`, then the scheduler's choice in `auto` and the cache-only route.
 
@@ -159,7 +170,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 - **Long commands:** a program with 400 modules is a `hit` on its second clean build, on Zig 0.17.1 and 0.16.0. Altered and foreign argument files reach Zig unchanged.
 - **Watch:** edit, undo, compile error, fix, edit during a compile, changed `build.zig`, Ctrl+C and worker loss. Undoing an edit is a `hit`. Run on a filesystem with changing timestamps and on tmpfs.
 - **Kept compiler:** every edit matches the behavior of a clean plain build, including edited C and generated files. A test proves that no output reaches the store or a worker.
-- **Rust:** a distributed dev build equals plain Cargo byte for byte. Every explicit setting is honored. After an edit, the edited crate compiles on the client and the dependencies do not compile.
+- **Rust:** a distributed dev build equals plain Cargo byte for byte, except for the [random characters](../research/incremental-builds.md#rust) in which two plain builds differ too. Every explicit setting is honored. After an edit, the edited crate compiles on the client and the dependencies do not compile.
 - **Workers with compiler state:** after a one-line edit, the trace and the compiler's own report show that the worker reused its state and did not compile the whole unit. Every edit, undone edit, error and fix behaves like a clean build. A lost, busy or cleared worker leads to a full compile elsewhere. Two clients and two projects never share state. No such output reaches a cache.
 
 ## Measurement

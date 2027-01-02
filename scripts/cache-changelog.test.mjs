@@ -27,10 +27,10 @@ test('the tab shows every release and every change, newest first',()=>{
 });
 
 test('nothing announces an empty next release',()=>{
-  assert.ok(changelogTab().includes('Coming in the next release'));
   const text=read('CHANGELOG.md'), released='## '+read('VERSION').trim()+' - ';
-  const empty=changelogTab(path=>path==='CHANGELOG.md'?'# Changelog\n\n## Unreleased\n\n'+text.slice(text.indexOf(released)):read(path));
-  assert.ok(!empty.includes('Coming in the next release'));
+  const tab=next=>changelogTab(path=>path==='CHANGELOG.md'?'# Changelog\n\n## Unreleased\n\n'+next+text.slice(text.indexOf(released)):read(path));
+  assert.ok(tab('### Fixed\n\n- A bug.\n\n').includes('Coming in the next release'));
+  assert.ok(!tab('').includes('Coming in the next release'));
 });
 
 test('a release without its changelog entry, or an unreadable entry, stops the build',()=>{

@@ -121,8 +121,10 @@ Build with the newest stable Go 1.27 release; track release notes and patches in
 
 - Qualify remote execution of Anneal's tests and Lean checks on a dedicated `gust-` session. Keep that evaluation separate from Gust's existing compiler placement. [Anneal verification](roadmaps/plan.md#6-cargo-and-rust)
 - Prefix every Sortie VM with `gust-`. Four test sessions are allocated; use freely, never touch other prefixes. On 2027-01-03 the owner also allowed as many additional `gust-` VMs as the account provides. Leave every VM that Gust work did not launch untouched and keep room for the owner's other fleets.
-- At most **two subagents** (earlier larger allowances expired). On 2027-01-03 the owner granted three Opus subagents at high effort for the [parallel 0.11.0 Zig batch](roadmaps/plan.md#next-steps) only.
-- Send only the Gust repository identity to the VM provider when launching sessions.
+- At most **two subagents** (earlier larger allowances expired). On 2027-01-03 the owner granted three Opus subagents at high effort for the [parallel 0.11.0 Zig batch](roadmaps/plan.md#next-steps) only, then one more for [Rust incremental builds](roadmaps/plan.md#native-incremental-builds) after the first of the three had finished.
+- Send only the Gust repository identity to the VM provider when launching sessions. Launch them from a checkout of `main`, because the provider shows that branch.
+- On 2027-01-03 the owner added five Opus subagents at medium effort for the [second parallel batch](roadmaps/plan.md#next-steps) only. All of them commit and push often and keep the affected docs and GitHub Pages current.
+- When preparing a release, compile Gust with Gust and compare the binaries byte for byte with a plain build.
 
 ## Reference projects
 
