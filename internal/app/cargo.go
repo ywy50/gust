@@ -44,6 +44,7 @@ type rustBuild struct {
 	parentEnv     map[string]string
 	cpuWarning    sync.Once
 	workspace     func() string
+	incremental   func(profileDir string) bool
 }
 
 type rustPool struct {
@@ -59,6 +60,11 @@ func runCargo(ctx context.Context, opts options, args []string) int {
 		os.Unsetenv(traditional.RustLinkDir)
 	}
 	o := traditional.Options{Trace: opts.trace, TraceJSON: opts.json, Local: opts.local, NoCache: opts.bypass}
+	if opts.json {
+		o.IncrementalDisabled = func(reason string) {
+			(&build{opts: opts}).report(event{Event: "wrapper", Command: "cargo", Name: "sccache", IncrementalDisabled: true, Reason: reason})
+		}
+	}
 	native := func() int { return traditional.Run(ctx, "cargo", args, o) }
 	cfg, err := fleet.LoadPool(opts.names, opts.via)
 	if err != nil {
@@ -130,6 +136,7 @@ func runCargo(ctx context.Context, opts options, args []string) int {
 	buildCtx, cancel := context.WithCancel(ctx)
 	b := rustBuild{Context: buildCtx, cfg: cfg, store: s, opts: opts, localSlots: fleet.NewLocalSlots(localJobs),
 		scanSlots: make(chan struct{}, scanJobs), parentEnv: rustcompile.Environment(os.Environ()),
+		incremental:   traditional.CargoIncremental(args),
 		workspace:     sync.OnceValue(func() string { return locateCargoWorkspace(buildCtx, args) }),
 		localPackages: strings.FieldsFunc(os.Getenv("GUST_RUST_LOCAL_PACKAGES"), func(c rune) bool { return c == ',' || c == ' ' })}
 	if o.CargoRustc != "" {
@@ -247,8 +254,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	start := time.Now()
 	env := rustcompile.Environment(req.Env)
 	pkg := env["CARGO_PKG_NAME"]
-	args, removed := rustcompile.ForRemote(req.Args)
-	p, err := rustcompile.Parse(args)
+	p, err := rustcompile.Parse(req.Args)
 	if err != nil {
 		if err.Error() != "compiler query" {
 			b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: err.Error()})
@@ -268,10 +274,10 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	if slices.Contains(b.localPackages, pkg) {
 		return local(fmt.Errorf("package selected by GUST_RUST_LOCAL_PACKAGES"))
 	}
-	if removed && b.parentEnv["CARGO_INCREMENTAL"] == "1" {
-		return local(fmt.Errorf("explicit CARGO_INCREMENTAL=1"))
+	if p.Incremental() && b.incremental(p.ProfileDir()) {
+		return local(fmt.Errorf("explicit incremental setting"))
 	}
-	if len(b.cfg.Workers) == 0 && (removed || !p.LocalCacheable()) {
+	if len(b.cfg.Workers) == 0 && (p.Incremental() || !p.LocalCacheable()) {
 		return local(errors.New("incremental compilation, macro or link needs local rustc"))
 	}
 	value, _ := b.tools.LoadOrStore(req.Compiler, sync.OnceValues(func() (*rustPool, error) {
@@ -288,6 +294,10 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	tools, err := value.(func() (*rustPool, error))()
 	if err != nil {
 		return local(err)
+	}
+	state := p.Incremental() && p.HasState(tools.tool)
+	if state && p.Built() {
+		return local(errors.New("local incremental state"))
 	}
 	waitStart := time.Now()
 	if !b.acquire() {
@@ -319,7 +329,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	if result, ok := b.store.Lookup(key); ok {
 		if reply, err := restore(result); err == nil {
 			b.report(event{Event: "hit", Key: key, Name: p.Name, Package: pkg, Cached: true, Duration: time.Since(start).Milliseconds(),
-				Scan: scan, ScanWait: scanWait, Probe: probe, IncrementalDisabled: removed})
+				Scan: scan, ScanWait: scanWait, Probe: probe})
 			return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 		} else {
 			b.report(event{Event: "cache", Key: key, Name: p.Name, Package: pkg, Reason: "could not restore Rust result: " + err.Error()})
@@ -329,8 +339,8 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	var recorded *compilerReply
 	done, err := tools.pool.DoRust(a, func(ctx context.Context) (store.Result, error) {
 		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
-		// An incremental compilation has other arguments than the action.
-		if removed || !a.Local() {
+		// Only a compilation that starts without state gives the action's output.
+		if state || !a.Local() {
 			return executeLocal(ctx)
 		}
 		var err error
@@ -365,6 +375,6 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	}
 	b.report(event{Event: "remote", Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
-		Probe: probe, IncrementalDisabled: removed, RemoteMetrics: nativeMetrics(out)})
+		Probe: probe, RemoteMetrics: nativeMetrics(out)})
 	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 }
