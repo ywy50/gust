@@ -17,6 +17,7 @@ func TestParse(t *testing.T) {
 		{"-Wp,-MMD,x/.a.d -nostdinc -Iinclude -include k.h -c -o x/a.o a.c", "/w/x/a.o", "/w/x/.a.d", "", "c"},
 		{"-MMD -c a.cc -ofoo.bar.o", "/w/foo.bar.o", "/w/foo.bar.d", "", "c++"},
 		{"-gsplit-dwarf -g -fPIC -fPIE -c a.c -o b.o", "/w/b.o", "", "/w/b.dwo", "c"},
+		{"-gsplit-dwarf=split -g -c a.c -o b.o", "/w/b.o", "", "/w/b.dwo", "c"},
 		{"-x c++ -c a.c -march=native", "/w/a.o", "", "", "c++"},
 		{"-c a.S -Wa,--noexecstack", "/w/a.o", "", "", "assembler-with-cpp"},
 		{"-c a.c -Wa,-march=armv8.5-a", "/w/a.o", "", "", "c"},

@@ -195,8 +195,9 @@ func (p *Plan) cFlag(flags []string) (int, error) {
 	ok := false
 	switch {
 	case strings.HasPrefix(flag, "-Wl,"), strings.HasPrefix(flag, "-Wp,"), strings.HasPrefix(flag, "-Wa,"):
-	case strings.HasPrefix(flag, "-std="), strings.HasPrefix(flag, "-W"), strings.HasPrefix(flag, "-O"),
-		strings.HasPrefix(flag, "-g"), strings.HasPrefix(flag, "-m"):
+	case strings.HasPrefix(flag, "-std="), strings.HasPrefix(flag, "-W"),
+		flag == "-O" || flag == "-O0" || flag == "-O1" || flag == "-O2" || flag == "-O3" || flag == "-Os" || flag == "-Og" || flag == "-Ofast" || flag == "-Oz",
+		strings.HasPrefix(flag, "-g") && !strings.HasPrefix(flag, "-gsplit-dwarf"), strings.HasPrefix(flag, "-m"):
 		ok = true
 	case strings.HasPrefix(flag, "-f"):
 		ok = true

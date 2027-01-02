@@ -54,6 +54,8 @@ func TestForeignArguments(t *testing.T) {
 		{"-cflags", "-Xclang", "-load", "--", "a.c"}, {"-cflags", "-fprofile-use=x", "--", "a.c"}, {"-cflags", "-DWHEN=__DATE__", "--", "a.c"},
 		{"-cflags", "-std=c11", "a.c"}, {"-cflags", "@flags", "--", "a.c"}, {"-cflags", "-fsanitize-ignorelist=x", "--", "a.c"},
 		{"-cflags", "-MD", "--", "a.c"}, {"-I"}, {"-L", "with space"}, {"-l"}, {"-T", "script.ld"}, {"@args"}, {"-framework", "Foo"}, {"-DWHEN=__TIME__", "a.c"},
+		{"-cflags", "-ObjC", "--", "a.c"}, {"-cflags", "-ObjC++", "--", "a.c"},
+		{"-cflags", "-gsplit-dwarf", "--", "a.c"}, {"-cflags", "-gsplit-dwarf=split", "--", "a.c"},
 	} {
 		if _, err := foreignPlan(t, dir, append(slices.Clone(base), flags...)...); err == nil {
 			t.Errorf("accepted %v", flags)

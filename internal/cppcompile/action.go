@@ -177,7 +177,7 @@ func Parse(dir string, args []string) (Invocation, error) {
 		case arg == "-L", arg == "-l", arg == "-Xlinker", arg == "-z", arg == "-u":
 			_, err = value()
 		case strings.HasPrefix(arg, "-L"), strings.HasPrefix(arg, "-l"), strings.HasPrefix(arg, "-Wl,"):
-		case arg == "-gsplit-dwarf":
+		case arg == "-gsplit-dwarf", arg == "-gsplit-dwarf=split":
 			split = true
 			keep(arg)
 		case strings.HasPrefix(arg, "-Wp,"):
