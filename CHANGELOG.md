@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Rust crates use the cache and workers when `RUSTFLAGS` contains options without a space, such as `-Cdebuginfo=2`, or repeats an option that Cargo already passes, such as `-C opt-level=1`. Gust had left every crate of such a build to your local compiler.
+
 ## 0.10.4 - 2027-01-03
 
 ### Fixed

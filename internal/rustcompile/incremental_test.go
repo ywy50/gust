@@ -15,13 +15,13 @@ func TestIncrementalDirectory(t *testing.T) {
 		"/target/incremental": true, "/target/deps/incremental": false, "/elsewhere/incremental": false,
 		"/target/other": false, "target/incremental": false, "": false, "/": false,
 	} {
-		for _, args := range [][]string{{"-C", "incremental=" + dir}, {"-C=incremental=" + dir}} {
+		for _, args := range [][]string{{"-C", "incremental=" + dir}, {"-C=incremental=" + dir}, {"-Cincremental=" + dir}} {
 			if p, err := Parse(append(leafArgs(), args...)); (err == nil && p.Incremental()) != want {
 				t.Errorf("%v: accepted %t, want %t: %v", args, err == nil, want, err)
 			}
 		}
 	}
-	twice := append(leafArgs(), "-C", "incremental=/target/incremental", "-C", "incremental=/target/incremental")
+	twice := append(leafArgs(), "-C", "incremental=/target/incremental", "-Cincremental=/target/incremental")
 	if _, err := Parse(twice); err == nil {
 		t.Error("a second incremental option from the user's flags was accepted")
 	}
