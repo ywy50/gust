@@ -2,7 +2,7 @@
 kind: design
 topic: keeping Zig's incremental compiler between builds
 audience: contributors
-status: planned
+status: in progress
 ---
 
 # Fast Zig edits without watch mode
@@ -126,7 +126,7 @@ Executables and tests for x86-64 Linux, in debug mode, on Zig 0.17, built on x86
 
 ## Checks
 
-One [end-to-end test](../../internal/app) edits a project and compares each build with a clean plain build: changed body, new function, changed type, new file, deleted file, error, fix, undo, changed `@embedFile` data and changed build options. It also checks that the kept compiler did the work, that the store and workers received nothing, that no process is left after the idle limit, Ctrl+C or a kill, and that a plain `zig build` runs while a compiler is kept.
+One [end-to-end test](../../internal/app/keep_test.go) edits a project and compares each build with a clean plain build: changed body, new function, changed type, new file, deleted file, error, fix, undo, changed `@embedFile` data and changed build options. It also checks that the kept compiler did the work, that the store and workers received nothing, that no process is left after the idle limit, Ctrl+C or a kill, and that a plain `zig build` runs while a compiler is kept.
 
 ## Measurement
 
