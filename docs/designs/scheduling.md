@@ -100,7 +100,7 @@ Default local slots = `max(1, min(CPUs, avail_GiB))`. Empirical 32-thread benchm
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Debug build | 5.37 s | 3.38 s | 2.36 s | 1.82 s | 1.68 s |
 
-With workers and no explicit `-j`, Gust passes [four jobs per local slot](job-budget.md#job-limit) to Zig's runner if that exceeds the CPU count. Local slots follow memory, and tests and other steps share this limit. Explicit `-j` always wins.
+With workers and no explicit `-j`, Gust passes local slots plus one job per worker to Zig's runner if that exceeds the CPU count. On Linux with Zig 0.17.1 it passes [four jobs per local slot](job-budget.md#job-limit) unless the build starts [more programs than the lower limit](job-budget.md#tests-and-other-programs-of-the-project). Explicit `-j` always wins.
 
 ### Overtaking slow workers
 

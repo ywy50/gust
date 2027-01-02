@@ -24,8 +24,24 @@ Use the spare capacity of every worker by default, from one worker to a whole fl
 - An explicit `-j` still wins. So do `--local` and `GUST_ROUTE=local`.
 - A positive `GUST_WORKER_SLOTS` keeps its rule: client slots plus that number for every worker.
 - CMake and Make keep their present limit. Nothing was measured for them.
+- A project that starts many programs of its own keeps its present limit, as the next section explains.
 
 *The factor of four is a proposal. [Stage 4](scheduling-experiments.md#stage-4-the-same-question-with-shorter-trips) has to confirm it on live workers.* In the simulation below it is as fast as or faster than a limit that grows with the number of workers.
+
+### Tests and other programs of the project
+
+Zig's job limit covers everything a build starts, also tests and code generators. Those never pass through Gust, so Gust cannot hold them back. **Enrolling a worker must not run more of them at once.**
+
+Gust therefore asks Zig for the build graph before it chooses the limit. It counts the steps that start a program and that the requested build can reach. **If there are no more of them than today's limit, the larger limit is safe**, because that many programs is all there is. If there are more, the limit stays where it is today.
+
+With 32 client slots and four workers, today's limit is 36. A build with one code generator and thousands of compilations gets 128 jobs. `zig build test` with 200 test programs keeps 36.
+
+- Zig 0.17.1 writes the graph to a file and prints its path with `--print-configuration-path`. Zig keeps that file and uses it for the build itself, so `build.zig` runs once. A build script that Zig never caches runs twice.
+- The question took about 10 ms with 4,096 programs.
+- Gust reads the file itself and knows only the format of Zig 0.17.1. For Zig 0.16, a later version, or a file it does not understand, today's limit stays.
+- Steps that only compile or handle files do not count. Any step type Gust does not know counts as a program.
+
+Other ways do not work. Zig's memory limit covers only steps that declare their memory use. Zig starts test programs directly, without the compiler path that Gust replaces. Holding back compiler results until earlier tests end would miss tests that need no compilation.
 
 ### Jobs that Gust hands back to Zig
 
@@ -43,7 +59,7 @@ No new setting. `-j` sets the limit, `GUST_LOCAL_JOBS` the client's slots and `G
 
 ## What the limit does not cover
 
-Zig also starts tests and other programs itself, without Gust. They share Zig's job limit, so 128 tests could run at once on a client with 32 slots. Pass `-j` for a build whose tests need a lower limit.
+A project with more test programs than today's limit gets no extra jobs in `zig build test`, so its workers stay less busy there. Compile the tests first with a step that does not run them, or pass `-j`.
 
 A client with few slots cannot fill a large fleet. With four slots the limit is 16 jobs for up to 12 workers and one job per worker beyond that.
 
@@ -82,6 +98,8 @@ A worker that fails still returns its job to the client at once. A client that l
 ## Checks
 
 - The limit for 1, 4, 22 and 300 workers, a small client, explicit `-j`, explicit worker slots and local routes.
+- 200 small tests record how many run at once. With an enrolled worker that must match plain Zig at today's limit. Three programs next to a compilation get the larger limit. [The test](../../internal/app/job_limit_test.go) uses the real Gust and Zig.
+- Gust's count of programs matches the graph that Zig prints as text. Damaged files change nothing.
 - Never more compilers than client slots, counting calls that Gust hands back.
 - A worker that never answers is overtaken after twice the average. A worker on time is not.
 - The [Scheduling page](https://ywy50.github.io/gust/?tab=scheduling) replays the same decisions as the scheduler.
@@ -91,7 +109,7 @@ A worker that fails still returns its job to the client at once. A client that l
 
 1. ~~Hold compiler calls that Gust hands back within the client's slots.~~ Done on Linux.
 2. ~~Repeat a worker's job only when it is overdue.~~ Done, simulated only.
-3. ~~Start four jobs per client slot.~~ Done, simulated only.
+3. ~~Start four jobs per client slot, unless the project starts many programs itself.~~ Done. The factor is simulated only.
 4. Confirm or change the factor of four with live builds.
 5. Publish the live result on the Pages experiment tabs, then merge.
 

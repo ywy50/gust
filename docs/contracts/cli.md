@@ -103,6 +103,8 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `wrapper` | [Gust turned incremental compilation off](#rust-incremental-compilation) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
+With a Zig worker pool on Linux, `summary.zig_jobs` is the [automatic job limit](../designs/job-budget.md#job-limit) of the build. An explicit `-j` leaves it out.
+
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
 
 Zig `hit`, `local` and `remote` events place each job on the build's clock. Use them to see whether jobs waited for a machine or machines waited for jobs.

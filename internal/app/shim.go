@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -163,6 +164,21 @@ func (b *build) holdSlot(c net.Conn, args []string) func() {
 	}
 }
 
+// widen gives Zig more jobs, so that workers have enough to do. Zig's limit
+// also covers tests and other programs it starts itself. It stays as it is
+// unless the build has too few of them to use the added jobs.
+func (b *build) widen(cmd *exec.Cmd) {
+	if b.moreJobs <= b.jobs {
+		return
+	}
+	programs, err := b.tool.Programs(b.ctx, cmd, os.Stderr)
+	if err != nil || uint64(programs) > b.jobs {
+		return
+	}
+	b.jobs = b.moreJobs
+	zig.WithJobs(cmd, "-j"+strconv.FormatUint(b.jobs, 10))
+}
+
 func (b *build) runGraph(cmd *exec.Cmd) (int, error) {
 	tmp, err := os.MkdirTemp("", "gust-")
 	if err != nil {
@@ -186,6 +202,7 @@ func (b *build) runGraph(cmd *exec.Cmd) (int, error) {
 		}
 	}()
 	cmd.Env = append(os.Environ(), socketEnv+"="+addr, realEnv+"="+b.tool.Exe)
+	b.widen(cmd)
 	code := run(cmd)
 	ln.Close()
 	<-done

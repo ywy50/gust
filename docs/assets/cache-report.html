@@ -1066,7 +1066,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>Why does Zig not ask for all files at once?</summary>
   <div class="inside">
    <p>With workers, Gust lets Zig ask for four files per place on your computer, so 16 in this example. Files beyond the free places wait in Gust, and the next free place takes one. When a file is finished, Zig asks for the next one. Until then, a file counts as not asked for. Your own <code>-j</code> replaces this limit.</p>
-   <p>Zig also starts your tests within this limit. If they need more room, pass a lower <code>-j</code>.</p>
+   <p>Zig also starts your tests and code generators within its limit. If your build has many of them, Gust keeps the lower limit of one extra file per worker. Your tests then never run more at once because you enrolled a worker.</p>
    <p>Real builds are less even. When every place is taken, Zig 0.17.1 compiles the next file on the same thread that asks for files. It asks for nothing new until that file is finished. <a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-share.md">See what that does to a large build</a>.</p>
    <p>That is why a longer line helps. It keeps every place busy while Zig is not asking.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
