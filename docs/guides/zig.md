@@ -95,11 +95,23 @@ jq -se -f placement.jq zig-out/trace.jsonl
 
 Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile. Compare finished programs byte for byte, not objects or static libraries. Those [can differ between two builds with plain Zig](../cookbook/reproducible-builds.md#known-upstream-compiler-limitations), for example with another number of threads.
 
+## Rebuild after every edit
+
+Zig can keep watching your sources and rebuild when you save a file. Gust then uses its cache and workers for each rebuild.
+
+```sh
+gust --trace zig build --watch
+```
+
+Change `add.zig` and save. Only `add` and `calc` compile again. Undo the change and save. Both are a `hit`. Press Ctrl+C to stop.
+
+The cache and workers also serve `--webui`, `--fuzz` and the build server that editors start with `--listen=-`. See [what each of them reports](../contracts/cli.md#zig-builds-that-wait-for-edits).
+
 ## Limits
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.
 
-Zig compiles everything itself with `--watch`, `--webui`, `--fuzz` or `-fincremental`. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
+With `-fincremental`, Zig compiles everything itself. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
 
 After an edit, a worker compiles the whole program, library or object that contains it. Only the Zig compiler on your own machine can redo just the changed code, with `-fincremental`. See [what an edit recompiles](../contracts/languages.md#what-an-edit-recompiles).
 

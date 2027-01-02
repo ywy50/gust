@@ -126,6 +126,10 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 		if err != nil {
 			return c.send(answer{Error: err.Error()})
 		}
+		// The key names the toolchain that opened this connection.
+		if err := sources.SameFiles(t, h.ToolID); err != nil {
+			return c.send(answer{Error: err.Error()})
+		}
 		if err := s.Save(key, result); err != nil {
 			return c.send(answer{Error: err.Error()})
 		}

@@ -25,7 +25,8 @@ The [research](../research/incremental-builds.md) records the sources and local 
 | Build | Today |
 | --- | --- |
 | `gust zig build` with a compiler command of 30 KiB or more | [Cached and distributed](#1-long-zig-commands) like shorter commands |
-| `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` | Passed to Zig as a whole, with [one `pass` event](../contracts/cli.md#zig-builds-without-the-cache) |
+| `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` | [Cached and distributed](../contracts/cli.md#zig-builds-that-wait-for-edits) |
+| `gust zig build -fincremental` with `--watch`, `--webui`, `--fuzz` or `--listen` | Passed to Zig as a whole, with [one `pass` event](../contracts/cli.md#zig-builds-without-the-cache) |
 | `gust zig build -fincremental`, or a step that sets `incremental = true` in `build.zig` | Zig compiles the step, with one `pass` event per step |
 | `gust cargo build`, crate without compiler state | [Cached and distributed](#6-rust-incremental-compilation). A worker compiles the whole crate. It starts from an empty incremental directory, as a clean Cargo build does |
 | `gust cargo build`, crate with compiler state on the client or an explicit `incremental = true` | rustc compiles it incrementally on the client |
@@ -63,7 +64,19 @@ A [test](../../internal/app/zig_pass_test.go) compares the events with the compi
 
 ### 3. Zig watch builds
 
-Accept `--watch`, `--webui`, `--fuzz` and the build server when `-fincremental` is absent. Zig starts an ordinary compiler for each rebuild, so the existing shim, cache and workers apply. Check what Gust keeps for a whole build, such as the library fingerprint, because a watch session can outlive a change to it.
+**Implemented.** Accept `--watch`, `--webui`, `--fuzz` and the build server when `-fincremental` is absent. Zig starts an ordinary compiler for each rebuild, so the existing shim, cache and workers apply. `--time-report` stays with Zig, because it forces full rebuilds and needs a report that only a fresh compile produces.
+
+A watch session can outlive a change to what Gust looks up once per build:
+
+| Kept for the build | After a change during the session |
+| --- | --- |
+| Zig, its library, the native target and the CPU | Each step waits for [a check](../../internal/zig/shared.go) that began after Zig asked for it. Steps that arrive during a check share the next one. Any difference sends the step to Zig. A local or worker result is checked again before Gust stores it |
+| Zig and its library on a worker | The [worker](../../internal/worker/server.go) checks them again after each compile. Any difference rejects the result, and the client compiles |
+| Fingerprint of the library | Remembered on disk only if every file is at least two seconds old. Two quick edits can leave the same file times |
+| Source hashes and imports | Reused only while size, times, inode and mode match and the file was at least two seconds old when read |
+| Zig's build runner | It keeps running, as in plain Zig. Zig 0.17 reruns an edited `build.zig`, and its compile is cached like any other |
+| Worker connections | A failed job compiles on the client. The [pool](../../internal/fleet/schedule.go) can keep avoiding that worker until the session ends |
+| Socket and temporary directories | One private directory until the session ends |
 
 `-fincremental --watch` stays with Zig. Serving its first build from the cache would leave Zig without state, so the first edit would need a full compile. Add that only if measurements favor it.
 
@@ -150,7 +163,6 @@ None for steps 1 to 4, 6 and 7. Step 5 needs one opt-in setting, named when it i
 | Argument file missing, changed or unfamiliar | Zig runs the original command |
 | Source edited while it compiles | Discard the result and rebuild, as in ordinary builds |
 | Worker lost during a watch session | Compile on the client and continue watching |
-| Worker lost, or compile error, during an incremental Rust crate | Run the original rustc command on the client, which shows its own diagnostics and keeps its state |
 | Kept compiler crashes or reports an inconsistent error | Run an ordinary compile and show its diagnostics |
 | Ctrl+C | Every compiler and connection of the session ends |
 
@@ -159,8 +171,8 @@ None for steps 1 to 4, 6 and 7. Step 5 needs one opt-in setting, named when it i
 The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 to 3 come first. Step 6 is independent and fixes an output difference, so it can merge at any time.
 
 1. Long Zig commands. Done.
-2. Trace every skipped Zig build.
-3. Zig watch builds.
+2. Trace every skipped Zig build. Done.
+3. Zig watch builds. Done.
 4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
 6. Rust incremental compilation. Done except for returning the worker's state.
@@ -170,7 +182,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 ## Checks
 
 - **Long commands:** a program with 400 modules is a `hit` on its second clean build, on Zig 0.17.1 and 0.16.0. Altered and foreign argument files reach Zig unchanged.
-- **Watch:** edit, undo, compile error, fix, edit during a compile, changed `build.zig`, Ctrl+C and worker loss. Undoing an edit is a `hit`. Run on a filesystem with changing timestamps and on tmpfs.
+- **Watch:** edit, undo, compile error, fix, edit during a compile, changed `build.zig`, Ctrl+C and worker loss. Undoing an edit is a `hit`. Run on a filesystem with changing timestamps and on tmpfs. [Automated](../cookbook/verification.md#zig-builds-that-wait-for-edits), together with an edited Zig library, C sources, the web interface, fuzzing and the build server.
 - **Kept compiler:** every edit matches the behavior of a clean plain build, including edited C and generated files. A test proves that no output reaches the store or a worker.
 - **Rust:** a distributed dev build equals plain Cargo byte for byte, except for the [random characters](../research/incremental-builds.md#rust) in which two plain builds differ too. Every explicit setting is honored. After an edit, the edited crate compiles on the client and the dependencies do not compile.
 - **Workers with compiler state:** after a one-line edit, the trace and the compiler's own report show that the worker reused its state and did not compile the whole unit. Every edit, undone edit, error and fix behaves like a clean build. A lost, busy or cleared worker leads to a full compile elsewhere. Two clients and two projects never share state. No such output reaches a cache.
@@ -188,4 +200,5 @@ Commit a protocol before the first run. Compare the plain tool with Gust for a f
 ## Open questions
 
 - When is a distributed first build worth a slower first edit? The Rust measurements in step 6 answer this first.
+- Should a watch session reconnect to a worker that comes back? Today it compiles on the client until you restart it.
 - How much memory do kept Zig compilers need on large projects? Step 5 measures it.

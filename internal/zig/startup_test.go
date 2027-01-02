@@ -160,6 +160,63 @@ func TestStartupIsRemembered(t *testing.T) {
 	expect("a replaced compiler", all)
 }
 
+func TestRecheckNoticesAnotherToolchain(t *testing.T) {
+	root, cache := scratch(t), scratch(t)
+	self, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(root, "zig")
+	if err := os.WriteFile(exe, self, 0700); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "lib/std/std.zig", "source")
+	put(t, root, "lib/libc/a.h", "header")
+	t.Setenv(fakeRoot, root)
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	t.Setenv("ZIG_GLOBAL_CACHE_DIR", filepath.Join(root, "global"))
+	tool, id, _, err := Preflight(t.Context(), exe, cache, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memos := filepath.Join(cache, "support/fingerprints")
+	if left, _ := os.ReadDir(memos); len(left) != 0 {
+		t.Error("remembered a library that another quick edit could change unnoticed")
+	}
+	s := &Sources{Cache: cache}
+	check := func(what string, want error) {
+		t.Helper()
+		if err := s.Recheck(t.Context(), exe, tool, id); err != want {
+			t.Errorf("%s: %v, want %v", what, err, want)
+		}
+	}
+	check("nothing changed", nil)
+	put(t, root, "lib/std/std.zig", "edited")
+	check("an edited library", errZigChanged)
+	put(t, root, "lib/std/std.zig", "source")
+	check("an undone edit", nil)
+	put(t, root, "lib/libc/a.h", "edited")
+	check("a C header that no program used", nil)
+	put(t, root, "lib/libc/a.h", "header")
+	if _, err := s.library(tool); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "lib/libc/a.h", "edited")
+	check("a C header", errZigChanged)
+	put(t, root, "lib/libc/a.h", "header")
+	check("an undone C header", nil)
+	other := tool
+	other.Target = "x86_64-linux-gnu"
+	if err := s.Recheck(t.Context(), exe, other, id); err != errZigChanged {
+		t.Errorf("another C library on this machine: %v", err)
+	}
+	time.Sleep(store.Settled + 100*time.Millisecond)
+	check("a settled library", nil)
+	if left, _ := os.ReadDir(memos); len(left) != 2 {
+		t.Errorf("%d fingerprints remembered, want 2", len(left))
+	}
+}
+
 func TestStartupRecordsAreChecked(t *testing.T) {
 	cache, root := scratch(t), scratch(t)
 	put(t, root, "lib/std/std.zig", "source")

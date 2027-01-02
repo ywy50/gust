@@ -87,7 +87,7 @@ Zig's [environment check](https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/st
 | `--maxrss` defaults to total RAM and counts only annotated steps | Maker source | Zig does not prevent client OOM |
 | Debug info embeds absolute module paths | Compiler source | Compare debug builds at identical paths |
 | 0.17 builds its runner once per Zig install (independent of `build.zig`) | [0.17 notes](https://ziglang.org/download/0.17.0/release-notes.html) | Safe to memoize runner per install |
-| `zig build --listen=-` (editor protocol) and `--watch` (incremental) | 0.17 notes | Pass through to Zig |
+| `zig build --listen=-` (editor protocol) and `--watch` | 0.17 notes | [Serve them](../designs/incremental-builds.md#3-zig-watch-builds), except with `-fincremental` |
 
 ## Finding exact worker results
 

@@ -133,15 +133,6 @@ For Bazel and Buck2, `pass` describes delegation of the whole invocation and `co
 
 Gust caches pure Zig sources, declared modules, generated Zig sources in-project, `zig-pkg` packages, literal imports, `@embedFile` and, on [Linux clients](../designs/zig-c-code.md), C/C++/asm sources, libc and system libraries. Embed paths can also [join plain quoted strings](../designs/zig-workers.md#concatenated-embed-paths) with `++`. Other computed paths, symlinked or out-of-project Zig files, `@cImport` and unsupported flags pass through to Zig. Unverifiable compiler replies rerun the original command so real diagnostics appear.
 
-### Zig builds without the cache
-
-| Command | Trace |
-| --- | --- |
-| `gust zig build` with `--watch`, `--webui`, `--fuzz`, `--listen`, `--time-report`, `--build-runner`, `--zig-lib-dir` or `ZIG_BUILD_RUNNER` | Zig runs the whole build. One `pass` event with `command` equal to `build` and the flag in `reason`. No summary |
-| `gust zig build-exe` or another direct compile with `--listen=-` | Zig runs the command. One `pass` event with the compiler command and a reason. No summary |
-| `gust zig build -fincremental` | One `pass` event per compile step with its `name`, except steps with `incremental = false` in `build.zig`. Gust requests no workers and no extra jobs |
-| `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others |
-
 From 30 KiB of arguments, Zig's build system passes them in a file. Gust [expands the file](../designs/incremental-builds.md#1-long-zig-commands) and treats the command like a shorter one. A file Zig did not write, or one that changed, goes to Zig as it is, with a `pass` event whose `reason` starts with `argument file`.
 
 Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
@@ -157,6 +148,30 @@ On misses with C, C++ or assembly sources, Gust gives Zig a fresh local compiler
 On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../designs/zig-c-code.md#translate-c-headers) locally. Look for `command` equal to `translate-c` in `local` and `hit` events. The input can be one project `.h` or `.c` file with ordinary include paths, simple macro names or decimal integer definitions, target, optimization, language standard and libc options. Other versions, computed macro values and unsupported flags stay with Zig. Direct `gust zig translate-c` and its stdout are unchanged.
 
 Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
+
+### Zig builds without the cache
+
+| Command | Trace |
+| --- | --- |
+| `gust zig build -fincremental` with `--watch`, `--webui`, `--fuzz` or `--listen` | Zig runs the whole build. One `pass` event with `command` equal to `build` and both flags in `reason`. No summary |
+| `gust zig build` with `--time-report`, `--build-runner`, `--zig-lib-dir` or `ZIG_BUILD_RUNNER` | Zig runs the whole build. One `pass` event with `command` equal to `build` and the flag in `reason`. No summary |
+| `gust zig build-exe` or another direct compile with `--listen=-` | Zig runs the command. One `pass` event with the compiler command and a reason. No summary |
+| `gust zig build -fincremental` | One `pass` event per compile step with its `name`, except steps with `incremental = false` in `build.zig`. Gust requests no workers and no extra jobs |
+| `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others. With `--watch` or `--webui`, Zig keeps that step's compiler running, so later rebuilds of the step have no event |
+
+### Zig builds that wait for edits
+
+`gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` uses the cache and workers for every rebuild. Each rebuilt step has its own event. The summary follows when the build ends.
+
+- **Undone edit:** a `hit`. Steps that an edit does not affect have no event.
+- **Edit during a compile:** Gust discards the result and Zig compiles the current sources. The step is a `pass` with `input changed during compilation`.
+- **Changed Zig or library:** every step is a `pass` with `Zig or its library changed since this build started`. Undo the change or restart the build to use the cache again.
+- **Lost worker:** a `retry`, then a `local` compile. Gust can keep avoiding that worker until you restart the build.
+- **Ctrl+C:** every compiler and connection ends, with exit code 130. A signal sent to Gust alone ends less, as with plain Zig. A compiler that Zig started can run until it finishes, and the Zig 0.16 build runner keeps watching.
+- **Changed `build.zig`:** Zig 0.17 reruns it. Zig 0.16 ignores the edit, with or without Gust.
+- **Edit missed right after a rebuild:** Zig starts to watch files only after it has installed the program, and again after each change to `build.zig`. It [misses an edit in between](../research/incremental-builds.md#limits-that-matter-to-a-cache), with or without Gust. Save the file again.
+- **`--fuzz`:** the ordinary test program is cached. Zig alone compiles the second one with fuzzing instructions, as a `pass` with `unsupported argument "-ffuzz"`.
+- **`--listen=-`:** the protocol for editors, in Zig 0.17 only. Gust leaves standard input and output to Zig. Traces go to stderr.
 
 ### Rust incremental compilation
 

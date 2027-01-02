@@ -33,7 +33,7 @@ func makerFixture(t *testing.T) Tool {
 
 func TestMakerSelection(t *testing.T) {
 	tool := makerFixture(t)
-	for _, flag := range []string{"--build-runner", "--zig-lib=lib", "--zig-lib-dir", "--help", "--watch"} {
+	for _, flag := range []string{"--build-runner", "--zig-lib=lib", "--zig-lib-dir", "--help", "--time-report"} {
 		if tool.canBootstrap([]string{flag}) {
 			t.Fatal(flag)
 		}

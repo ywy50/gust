@@ -20,6 +20,7 @@ type zigProject struct {
 	t                  testing.TB
 	root, zig, version string
 	env                []string
+	stdin              *os.File
 }
 
 func newZigProject(t testing.TB, root string, files map[string]string) *zigProject {
@@ -40,9 +41,10 @@ func newZigProject(t testing.TB, root string, files map[string]string) *zigProje
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &zigProject{t, root, z, strings.TrimSpace(string(version)), []string{
+	p := &zigProject{t: t, root: root, zig: z, version: strings.TrimSpace(string(version)), env: []string{
 		"HOME=" + root, "PATH=" + os.Getenv("PATH"), "ZIG_GLOBAL_CACHE_DIR=" + filepath.Join(global, "zig"),
 		"GUST_CACHE_DIR=" + filepath.Join(root, "gust"), "GUST_ZIG=" + z, "GUST_WORKERS=off", "NO_COLOR=1", "LC_ALL=C",
+		"GUST_ZIG_SHIM=" + os.Getenv("GUST_TEST_SHIM"),
 	}}
 	for name, data := range files {
 		p.write(name, data)
@@ -56,7 +58,11 @@ func (p *zigProject) write(name, data string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		p.t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+	// A running build must never read half a file.
+	if err := os.WriteFile(path+".new", []byte(data), 0600); err != nil {
+		p.t.Fatal(err)
+	}
+	if err := os.Rename(path+".new", path); err != nil {
 		p.t.Fatal(err)
 	}
 }
@@ -65,6 +71,9 @@ func (p *zigProject) command(tool string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(p.t.Context(), tool, args...)
 	cmd.Dir = filepath.Join(p.root, "project")
 	cmd.Env = p.env
+	if p.stdin != nil {
+		cmd.Stdin = p.stdin
+	}
 	return cmd
 }
 
@@ -128,7 +137,7 @@ func TestEveryZigCompileStepIsTraced(t *testing.T) {
 	}
 	gust := gustBinary(t)
 	// Zig itself names every compiler it starts.
-	compile := regexp.MustCompile(`(?m)^.*/zig (build-exe|build-lib|build-obj|test|test-obj) .*--name (\S+) .*--listen=-`)
+	compile := regexp.MustCompile(`(?m)^(?:info\(verbose\): )?\S+ (build-exe|build-lib|build-obj|test|test-obj) .*--name (\S+) .*--listen=-`)
 	const incremental = "incremental compilation stays with Zig"
 	for _, args := range [][]string{{"--verbose"}, {"--verbose", "-fincremental"}} {
 		for _, trace := range []string{"--trace=json", "--trace"} {
@@ -196,11 +205,11 @@ func TestWholeZigBuildPassIsTracedOnce(t *testing.T) {
 	}
 	gust := gustBinary(t)
 	for _, tc := range []struct{ args, reason string }{
-		{"build --watch", "--watch stays with Zig"},
-		{"build run --webui=[::1]:0", "--webui stays with Zig"},
-		{"build test --fuzz", "--fuzz stays with Zig"},
-		{"build --listen=-", "--listen stays with Zig"},
-		{"build --watch -fincremental", "--watch stays with Zig"},
+		{"build --watch -fincremental", "-fincremental with --watch stays with Zig"},
+		{"build run --webui=[::1]:0 -fincremental", "-fincremental with --webui stays with Zig"},
+		{"build test --fuzz -fincremental", "-fincremental with --fuzz stays with Zig"},
+		{"build --listen=- -fincremental", "-fincremental with --listen stays with Zig"},
+		{"build --time-report", "--time-report stays with Zig"},
 		{"build-exe a.zig --listen=-", "an interactive compiler stays with Zig"},
 		{"build --help", ""},
 		{"version", ""},

@@ -2,6 +2,7 @@ package zig
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,6 +57,77 @@ func BenchmarkBuildFingerprints(b *testing.B) {
 				}
 			})
 		}
+	}
+}
+
+// BenchmarkToolchainRecheck compares the checks that long sessions repeat with
+// one small compile. A worker calls SameFiles after each compile. The client
+// calls Recheck before each step and again after a compile.
+func BenchmarkToolchainRecheck(b *testing.B) {
+	name := os.Getenv("GUST_TEST_ZIG")
+	if name == "" {
+		b.Skip("set GUST_TEST_ZIG")
+	}
+	exe, err := exec.LookPath(name)
+	if err != nil {
+		b.Fatal(err)
+	}
+	cache := b.TempDir()
+	tool, id, _, err := Preflight(b.Context(), exe, cache, "", nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, whole := range []bool{false, true} {
+		s, label := &Sources{Cache: cache}, "zig-part"
+		if whole {
+			label = "whole-library"
+			if _, err := s.library(tool); err != nil {
+				b.Fatal(err)
+			}
+		}
+		snapshot, err := tool.snapshot(whole)
+		if err != nil {
+			b.Fatal(err)
+		}
+		files := 0
+		_ = snapshot.visit(func(string, fs.FileInfo) error { files++; return nil })
+		for check, call := range map[string]func() error{
+			"worker": func() error { return s.SameFiles(tool, id) },
+			"client": func() error { return s.Recheck(b.Context(), exe, tool, id) },
+		} {
+			b.Run(label+"/"+check, func(b *testing.B) {
+				for b.Loop() {
+					if err := call(); err != nil {
+						b.Fatal(err)
+					}
+				}
+				b.ReportMetric(float64(files), "files")
+			})
+		}
+	}
+	for name, args := range map[string][]string{
+		"c-object":   {"unit.c", "-lc", "-OReleaseSmall", "-fstrip"},
+		"zig-object": {"unit.zig", "-OReleaseSmall", "-fstrip"},
+	} {
+		b.Run("compile/"+name, func(b *testing.B) {
+			dir := b.TempDir()
+			for file, text := range map[string]string{
+				"unit.c":   "#include <stdio.h>\nint answer(int a) { printf(\"%d\\n\", a); return a + 42; }\n",
+				"unit.zig": "const std = @import(\"std\");\nexport fn answer(a: c_int) c_int {\n    std.debug.print(\"{d}\\n\", .{a});\n    return a + 42;\n}\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0600); err != nil {
+					b.Fatal(err)
+				}
+			}
+			for b.Loop() {
+				local := b.TempDir() // Gust also gives each C miss a fresh local cache.
+				cmd := exec.CommandContext(b.Context(), tool.Exe, append([]string{"build-obj", "-target", "x86_64-linux-musl", "--cache-dir", local, "-femit-bin=unit.o"}, args...)...)
+				cmd.Dir = dir
+				if out, err := cmd.CombinedOutput(); err != nil {
+					b.Fatalf("%v: %s", err, out)
+				}
+			}
+		})
 	}
 }
 

@@ -127,8 +127,7 @@ func (shared *Sources) PlanCObject(t Tool, a Action, dir string) (Plan, error) {
 	if err := shared.CheckCLibrary(t, a); err != nil {
 		return Plan{}, err
 	}
-	job := &Sources{Cache: shared.Cache}
-	job.full.Do(func() { job.id = a.CLibrary })
+	job := &Sources{Cache: shared.Cache, id: a.CLibrary}
 	return job.plan(t, a.ToolID, dir, append(slices.Clone(a.Args), "--listen=-"), true, a.SourceDateEpoch)
 }
 
