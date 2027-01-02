@@ -97,7 +97,7 @@ For opt-in local Rust links, `GUST_LINKER=auto` tries LLD first. Cargo freshness
 
 With self-contained Rust LLD, `GUST_LINKER=auto` or `GUST_LINKER=lld` reports `Rust sysroot` before `selected` when the native GCC probe succeeds. A failed probe or a Clang-backed driver keeps the original command.
 
-In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rebuilds only what changed. `explicit incremental setting` means the user or project turned incremental builds on. Both are expected, so leave them alone. With `GUST_ROUTE=remote`, workers keep the compiler state. After an edit, expect a `remote` event with `state_reused: true` from the worker that compiled the crate before. With `state_reused: false`, read `reason`.
+In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rustc redoes only the changed code inside it. `explicit incremental setting` means the user or project turned incremental compilation on. Both are expected, so leave them alone. With `GUST_ROUTE=remote`, workers keep the compiler state. After an edit, expect a `remote` event with `state_reused: true` from the worker that compiled the crate before. With `state_reused: false`, the worker compiled the whole crate. Read `reason`.
 
 For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
 
@@ -110,6 +110,8 @@ For `command` equal to `translate-c`, expect a local translation or a client hit
 Linux Zig executables linked to project shared libraries can show `local` followed by `hit`, even with workers enabled. Changing `-rpath` or the library's bytes invalidates the link. Use the [shared library checks](../../docs/cookbook/verification.md#shared-library-consumers) to verify this path.
 
 `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` stays with Zig. Expect one `pass` event with `command: "build"` and no summary. With `-fincremental`, or `incremental = true` on a step in `build.zig`, expect one `pass` event per step.
+
+Incremental compilation works on workers only for Rust with `GUST_ROUTE=remote`. In every other case, tell users that a worker compiles the whole file, crate or program that changed, and that only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.
 
 Zig 0.17.1 can spend most of a first build compiling Maker before the first `script` event. On Linux x86-64 Gust can compile the installed Maker with Zig's self-hosted backend when the global object cache starts empty. Keep this setup separate from project action counts.
 

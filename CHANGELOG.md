@@ -4,19 +4,19 @@
 
 ### Added
 
-- With `GUST_ROUTE=remote`, an edited Rust crate goes back to the worker that compiled it before, and that worker [recompiles only the changed code](docs/cookbook/traditional.md#incremental-builds). This applies to the crates that Cargo compiles incrementally, which are your own in `dev` and `test` builds. Traces show `state_reused` and the size of the kept state. `gust workers clear` deletes it.
+- [Incremental compilation works on workers](docs/cookbook/traditional.md#incremental-compilation) for Rust with `GUST_ROUTE=remote`. An edited crate goes back to the worker that compiled it before, and that worker redoes only the changed code inside it. This applies to the crates that Cargo compiles incrementally, which are your own in `dev` and `test` builds. Traces show `state_reused` and the size of the kept state. `gust workers clear` deletes it.
 
 ## 0.10.3 - 2027-01-03
 
 ### Fixed
 
-- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
+- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-compilation). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
 - Every setting that turns Cargo's incremental builds on now keeps the affected crates on your machine. Before, only `CARGO_INCREMENTAL=1` did. Crates your machine has already compiled incrementally stay there too, so an edit rebuilds only what changed.
 - Test programs compile and link on workers. Cargo builds them with `--test`, which Gust did not accept, so `cargo test` compiled all of them on your machine. This covers unit tests, integration tests, tests with `harness = false` and `cargo check --tests`. [Tests always run on your machine](docs/guides/rust.md#limits), and Gust never stores their outcome. They can use hardening options such as `-C link-arg=-Wl,-z,relro,-z,now`, as can other linked programs. Any other linker argument keeps the link on your machine. Lint levels written without a space, such as `-Dwarnings`, no longer keep a crate local.
 
 ### Changed
 
-- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-builds). Rust events no longer have an `incremental_disabled` field.
+- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-compilation). Rust events no longer have an `incremental_disabled` field.
 
 ## 0.10.2 - 2027-01-03
 

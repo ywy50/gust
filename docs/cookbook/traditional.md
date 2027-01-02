@@ -557,7 +557,7 @@ Workers link supported executables, build scripts, and proc macros using the cli
 
 Up to four on-demand Sortie connections per worker transfer files concurrently, sharing cache and [compile slots](../contracts/configuration.md#environment-variables). JSON `rustc` events log scan, queue, staging, compile, transfer, uncompressed (`sent_bytes`/`received_bytes`) and stream (`wire_sent_bytes`/`wire_received_bytes`) bytes, plus `connect_ms`, `tool_setup_ms`, `tool_sent_bytes` and `tool_wire_sent_bytes`. Setup includes the runtime and selected sysroot files. A warm runtime can still need new standard libraries. Illegal-instruction failures warn once and fall back locally ([troubleshooting](troubleshooting.md#a-rust-worker-cpu-lacks-an-instruction)).
 
-With automatic sccache 0.20 or later, workspace crates stay incremental and sccache caches the others. Gust sets `SCCACHE_ALLOW_INCREMENTAL=1` unless you set it. With an older sccache, Gust sets `CARGO_INCREMENTAL=0` unless you configured incremental builds, and [reports it](../contracts/cli.md#rust-incremental-builds). `CARGO_INCREMENTAL=1` disables automatic sccache because 0.19.0 fails version probes. Existing `RUSTC_WRAPPER` (even empty), `--config`, `-C`, config includes, unreadable configs, and config-level `CARGO_INCREMENTAL` overrides leave Cargo in control. Select `sccache` explicitly with `RUSTC_WRAPPER=sccache gust cargo build`.
+With automatic sccache 0.20 or later, workspace crates stay incremental and sccache caches the others. Gust sets `SCCACHE_ALLOW_INCREMENTAL=1` unless you set it. With an older sccache, Gust sets `CARGO_INCREMENTAL=0` unless you configured incremental compilation, and [reports it](../contracts/cli.md#rust-incremental-compilation). `CARGO_INCREMENTAL=1` disables automatic sccache because 0.19.0 fails version probes. Existing `RUSTC_WRAPPER` (even empty), `--config`, `-C`, config includes, unreadable configs, and config-level `CARGO_INCREMENTAL` overrides leave Cargo in control. Select `sccache` explicitly with `RUSTC_WRAPPER=sccache gust cargo build`.
 
 ```mermaid
 flowchart LR
@@ -578,9 +578,9 @@ flowchart LR
     class Worker worker;
 ```
 
-### Incremental builds
+### Incremental compilation
 
-Cargo compiles your workspace's crates incrementally in `dev` and `test` builds. A distributed build gives the same files as plain Cargo, and you need no setting.
+Cargo compiles your workspace's crates incrementally in `dev` and `test` builds: after an edit, rustc redoes only the changed code inside a crate. By default [this works on your machine only](../contracts/languages.md#what-an-edit-recompiles), and a worker compiles the whole crate. With `GUST_ROUTE=remote`, workers do it too. A distributed build gives the same files as plain Cargo, and you need no setting.
 
 | Crate | Where it compiles |
 | --- | --- |
@@ -597,7 +597,7 @@ Cargo compiles your workspace's crates incrementally in `dev` and `test` builds.
 - Gust stores such an output in no cache. Undoing the edit brings back the stored clean result.
 - Each worker keeps at most 8 GiB of state for 256 crates, and deletes state that was not used for 7 days. `gust workers clear` deletes yours at once.
 
-A setting for `release` leaves `dev` builds distributed, and the reverse. With `--config`, Gust leaves the whole build to Cargo. Look for `local incremental state` or `explicit incremental setting` [in the trace](../contracts/cli.md#rust-incremental-builds) to see why a crate stayed on the client. The [design](../designs/incremental-builds.md#6-rust-incremental-builds) has the exact rules.
+A setting for `release` leaves `dev` builds distributed, and the reverse. With `--config`, Gust leaves the whole build to Cargo. Look for `local incremental state` or `explicit incremental setting` [in the trace](../contracts/cli.md#rust-incremental-compilation) to see why a crate stayed on the client. The [design](../designs/incremental-builds.md#6-rust-incremental-compilation) has the exact rules.
 
 ### Procedural macro inputs
 

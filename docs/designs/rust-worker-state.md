@@ -13,7 +13,7 @@ After an edit, the worker that compiled a crate before redoes only the changed c
 
 ## Current behavior
 
-Workers [compile every crate in full](incremental-builds.md#6-rust-incremental-builds). They give rustc a new empty incremental directory and delete it with the job. With `GUST_ROUTE=remote` an edited crate therefore compiles in full after every edit.
+**With `GUST_ROUTE=remote`, workers compile incrementally as described here.** On every other route they [compile each crate in full](incremental-builds.md#6-rust-incremental-compilation). They give rustc a new empty incremental directory and delete it with the job.
 
 What rustc 1.101.0 does, **tested** on 2027-01-03 with a library of six modules:
 
@@ -61,7 +61,7 @@ With `GUST_ROUTE=remote`, for each crate that Cargo compiles incrementally:
 3. If it has no free place within one second, cannot be reached or dropped the state, compile in full, on another worker if needed. That worker keeps its state and is asked next time.
 4. If no worker can compile the crate, the client does, as today.
 
-A crate whose state is on the client [stays there](incremental-builds.md#6-rust-incremental-builds). So does one with an explicit `incremental = true`. The `auto` and `local` routes do not change yet.
+A crate whose state is on the client [stays there](incremental-builds.md#6-rust-incremental-compilation). So does one with an explicit `incremental = true`. The `auto` and `local` routes do not change yet.
 
 ### What may be stored
 
@@ -131,7 +131,7 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 | Check | What it shows |
 | --- | --- |
 | [rustc's own report](../../internal/rustcompile/state_rustc_test.go) | In the worker's sandbox, rustc loads the state, reuses the object of the unchanged module and recompiles the changed one. The test uses assertions built into rustc, which fail the compile otherwise. A wrong expectation does fail |
-| [The same edits with plain Cargo](../../scripts/rustcheck/state_test.go) | Edit, undone edit, error, fix, changed feature, explicit target, lost worker and busy worker. Every output equals plain Cargo's own incremental build, except for the random characters. After an undone edit only messages, exit status and the program's result are compared, because Gust restores the clean result |
+| [The same edits with plain Cargo](../../scripts/rustcheck/state_test.go) | Edit, undone edit, error, fix, changed feature, explicit target, lost worker and busy worker. Every output equals what plain Cargo's own incremental compilation gives, except for the random characters. After an undone edit only messages, exit status and the program's result are compared, because Gust restores the clean result |
 | [Who gets a state](../../internal/rustcompile/state_test.go) | Another client, project, target, feature set, option, dependency or compiler never does. Two jobs at once, a restarted worker, damaged records and every limit lead to a full compile or a deletion |
 | Nothing is stored | The same edited source compiles again after a clean, for this client and for another one |
 
