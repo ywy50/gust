@@ -85,6 +85,17 @@ All edits except the 300 and the `zig test` ones gave the same results on tmpfs.
 | An undone edit | The program behaved as before, but its bytes differed |
 | File locks while idle | One shared lock in the global cache, on the entry of Zig's runtime library `compiler_rt` |
 
+**That lock can block plain Zig.** It explains [issue 30127](https://codeberg.org/ziglang/zig/issues/30127) for this case. Tested with a private copy of Zig's library and a private global cache:
+
+| Plain `zig build-exe` while the kept compiler was idle | Result |
+| --- | --- |
+| Library unchanged | Finished |
+| 141 library files with a new time and the same contents | Finished |
+| One comment added to `lib/compiler_rt.zig` | **Blocked** until stopped after 45 seconds |
+| The same edit, after the lock was released from outside | Finished |
+
+The lock was released by duplicating the compiler's file descriptor with [`pidfd_getfd`](https://man7.org/linux/man-pages/man2/pidfd_getfd.2.html) and unlocking the duplicate. Three later updates gave correct programs, and the compiler did not take the lock again.
+
 ### A tool that already keeps the compiler running
 
 [rules_zig](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/worker/README.md) keeps a Zig 0.17 compiler between Bazel requests. This gives incremental rebuilds without `--watch`. It starts a new compiler when arguments or the set of input paths change, replaces changed inputs atomically, copies outputs away because Zig modifies its own in place, and [excludes them from the remote cache](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/common/zig_build.bzl#L311).
@@ -165,6 +176,6 @@ With no enrolled workers, `gust make` recompiled only a touched file, and a seco
 ## Not verified
 
 - Whether a real dev build distributed by Gust differs from plain Cargo, and whether crates that depend on a distributed crate rebuild unnecessarily.
-- Memory used by kept Zig compilers on large projects.
+- Memory used by kept Zig compilers on large projects. The 300-edit test used a two-file program.
 - Kotlin's first compile after a cache restore, its Maven default, F# and MSVC module files.
 - The author's [article on Zig's incremental compilation](https://mlugg.co.uk/posts/incremental-compilation-internals/) refused automated access and is not quoted.

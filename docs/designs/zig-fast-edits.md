@@ -65,7 +65,7 @@ sequenceDiagram
 | Memory of all compilers, measured after each update | 4 GiB | Stop unused ones, longest first, then this one. Its result is still valid |
 | Idle time | 10 minutes, or the value of the setting | Stop the compiler |
 
-The keeper exits as soon as it has no compiler.
+The keeper exits one second after its last compiler stops.
 
 ## How it stops
 
@@ -83,7 +83,9 @@ Kept compilers have no window, terminal or network port.
 
 One compiler serves one build at a time. If another build is using it, the second build compiles as usual and traces `unkept`. It never waits. Builds of different steps or projects use different compilers.
 
-A plain `zig build` is never blocked. The kept compiler writes only to its private directory, not to the project's `.zig-cache`. After every update the keeper reads the compiler's file locks from `/proc` and stops it if it holds one.
+A plain `zig build` is never blocked. The kept compiler writes only to its private directory, not to the project's `.zig-cache`.
+
+An idle compiler also holds a shared lock on Zig's runtime library in the global cache, which [blocked plain Zig](../research/incremental-builds.md#driving-the-compiler-directly) after an edit to Zig's own library. The library is linked once, so the compiler no longer needs the lock. After every update the keeper releases all file locks of the compiler. If Linux refuses, for example under a strict `ptrace` policy, the keeper stops the compiler. A separate global cache would avoid the lock too, but each new compiler would first have to build the runtime library again.
 
 ## When the compiler restarts
 
