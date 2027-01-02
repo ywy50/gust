@@ -442,7 +442,7 @@ func (c *check) mistakes() error {
 
 var opened = regexp.MustCompile(`^(\d+) (?:openat|open)\([^"]*"([^"]+)".*?(?:= (\d+)|<unfinished)`)
 var cloned = regexp.MustCompile(`^(\d+) (?:<\.\.\. )?(?:clone3?|v?fork)\b.*= (\d+)$`)
-var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*= 0`)
+var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*(?:= 0|<unfinished)`)
 var usrLib = regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`)
 var linkerLib = regexp.MustCompile(`/(libisl|libmpc|libmpfr|libgmp|libzstd|libz)\.so`)
 var hiddenLog = regexp.MustCompile(`(?m)^(gust: .*|.*(--listen=-|failed command|--seed|build command failed).*|.*[0-9]+(ms|us|s|M|G|K)\b.*)$`)
