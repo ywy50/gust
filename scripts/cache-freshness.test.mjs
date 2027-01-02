@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {affected,missing,views} from './cache-freshness.mjs';
+import {affected,generated,missing,views} from './cache-freshness.mjs';
 import {readFileSync} from 'node:fs';
 
 const original=readFileSync('docs/assets/cache-report.html','utf8');
@@ -17,7 +17,7 @@ test('the two navigation landmarks cover every page exactly once, guides first',
       return id;
     });
   });
-  assert.deepEqual(guides,views);
+  assert.deepEqual(guides,[...views,...generated]);
   assert.equal(experiments[0],'cache');
   assert.equal(experiments.at(-1),'caveats');
   const tabs=[...guides,...experiments];

@@ -15,10 +15,11 @@ export function openPage(html,tab,{search='?tab='+tab,reducedMotion=false,narrow
     }];
   }));
   const timers=new Map();
-  let serial=0;
+  let serial=0,address=search;
   runInNewContext(html.split('<script>')[1].split('</script>')[0],{
     document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},
     location:{search,hash:''},URLSearchParams,
+    history:{replaceState(_,__,url){address=url}},
     matchMedia:query=>({matches:query.includes('reduced-motion')?reducedMotion:narrow}),
     setTimeout(run,delay){timers.set(++serial,{run,delay});return serial},
     clearTimeout:id=>timers.delete(id)
@@ -28,7 +29,7 @@ export function openPage(html,tab,{search='?tab='+tab,reducedMotion=false,narrow
   }
   assert.equal(elements[tab+'-link'].ariaCurrent,'page');
   return {
-    elements,timers,
+    elements,timers,address:()=>address,
     choose(group,value){
       assert.ok(html.includes('name="'+group+'" id="'+group+'-'+value+'" value="'+value+'"'),group+' '+value);
       elements[group].onchange({target:{value}});
