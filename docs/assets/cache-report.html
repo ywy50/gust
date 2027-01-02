@@ -771,7 +771,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>What crosses the network?</summary>
    <div class="inside">
     <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target, input hashes and any small source files the worker may lack. The worker compiles and answers with the compiler reply, output hashes and small outputs.</p>
-    <p>That is one trip there and back, which matters when the worker is far away. Larger files cost one more trip each way, because the other side asks for them first. A small file can arrive twice. The trace counts those extra bytes.</p>
+    <p>That is one trip there and back, which matters when the worker is far away. Large sources add another round trip and so do large outputs, because the other side asks for them first. A small file can arrive twice. The trace counts those extra bytes.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
     <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>
@@ -1019,7 +1019,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-worker">
   <summary>Which worker gets the file?</summary>
   <div class="inside">
-   <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
+   <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. Small source files it may lack travel with the job, so it can start without asking for them. Gust connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
   </div>
