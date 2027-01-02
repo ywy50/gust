@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
 export const views=['architecture','routing','scheduling'];
-// Built from docs/guides, so these tabs cannot fall behind.
-export const generated=['languages'];
+// Built from docs/guides, docs/roadmaps and CHANGELOG.md, so these tabs cannot
+// fall behind.
+export const generated=['languages','roadmap','targets','changelog'];
 const template='docs/assets/cache-report.html';
 
 // Return every view affected by a source change, including deletions.
