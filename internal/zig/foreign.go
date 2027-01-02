@@ -474,7 +474,7 @@ type observer struct {
 	facts        map[string]Fact
 	scanned      map[string]bool
 	names        map[string]map[string]bool // header name -> directories of files that use it
-	macros       map[string]string          // empty for conflicting or computed definitions
+	macros       map[string][]string        // see define
 	uses         []headerUse
 	replacements map[string][]string
 	conditions   []string
@@ -512,7 +512,7 @@ func (p Plan) Observe(t Tool, r Report, log []byte, start time.Time, before map[
 		return nil, errors.New("Zig took this result from its own cache")
 	}
 	o := observer{p: p, t: t, start: start, before: before, facts: map[string]Fact{}, scanned: map[string]bool{},
-		names: map[string]map[string]bool{}, macros: map[string]string{}, libs: map[string]bool{}, search: p.Foreign.Search, libDirs: p.Foreign.LibDir}
+		names: map[string]map[string]bool{}, macros: map[string][]string{}, libs: map[string]bool{}, search: p.Foreign.Search, libDirs: p.Foreign.LibDir}
 	for _, def := range p.Foreign.defines {
 		name, body, _ := strings.Cut(def, "=")
 		o.define(name, body)
@@ -579,11 +579,9 @@ func (p Plan) Observe(t Tool, r Report, log []byte, start time.Time, before map[
 	}
 	// Definitions can occur after their uses in the compiler's file list.
 	for _, use := range o.uses {
-		header := o.macros[use.macro]
-		if header == "" {
-			return nil, fmt.Errorf("unresolved or computed include macro %s", use.macro)
+		if err := o.expand(use, map[string]bool{}); err != nil {
+			return nil, err
 		}
-		o.name(header, use.dir)
 	}
 	if o.pastedCondition() {
 		return nil, errors.New("token pasting in a preprocessor condition")
