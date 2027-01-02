@@ -10,7 +10,8 @@ import (
 	"testing"
 )
 
-// gnuArchive writes the layout that Zig produces for two objects.
+// gnuArchive writes the layout that Zig produces for two objects. The index
+// "//" stands for the two indexes of a Windows archive.
 func gnuArchive(index string, prefix string) []byte {
 	entry := func(name string, body []byte) []byte {
 		out := fmt.Appendf(nil, "%-16s%-12d%-6d%-6d%-8s%-10d`\n", name, 0, 0, 0, "644", len(body))
@@ -20,9 +21,13 @@ func gnuArchive(index string, prefix string) []byte {
 		}
 		return out
 	}
-	names := []byte(prefix + "one.o/\n")
+	end, windows := "/\n", index == "//"
+	if windows {
+		end, index = "\x00", "/"
+	}
+	names := []byte(prefix + "one.o" + end)
 	second := len(names)
-	names = append(names, prefix+"second.o/\n"...)
+	names = append(names, prefix+"second.o"+end...)
 	if len(names)%2 != 0 {
 		names = append(names, '\n')
 	}
@@ -38,22 +43,30 @@ func gnuArchive(index string, prefix string) []byte {
 	if index != "" {
 		at += 60 + len(symbols)
 	}
+	if windows {
+		at += 60 + len(symbols)
+	}
+	little := bytes.Clone(symbols)
 	for i, v := range []int{2, at + len(table), at + len(table) + len(one)} {
 		if width == 8 {
 			binary.BigEndian.PutUint64(symbols[8*i:], uint64(v))
 		} else {
 			binary.BigEndian.PutUint32(symbols[4*i:], uint32(v))
+			binary.LittleEndian.PutUint32(little[4*i:], uint32(v))
 		}
 	}
 	out := []byte("!<arch>\n")
 	if index != "" {
 		out = append(out, entry(index, symbols)...)
 	}
+	if windows {
+		out = append(out, entry(index, little)...)
+	}
 	return append(append(append(out, table...), one...), two...)
 }
 
 func TestRenameMembers(t *testing.T) {
-	for _, index := range []string{"", "/", "/SYM64/"} {
+	for _, index := range []string{"", "/", "/SYM64/", "//"} {
 		for _, from := range []string{"/gust/tmp/c-object-123/o/", "x/", "gust/tmp/c-object-12/o/"} {
 			got, err := renameMembers(gnuArchive(index, from), from, ".zig-cache/o/")
 			if want := gnuArchive(index, ".zig-cache/o/"); err != nil || !bytes.Equal(got, want) {
@@ -81,8 +94,16 @@ func TestRenameMembers(t *testing.T) {
 			t.Errorf("accepted %s", name)
 		}
 	}
-	if shiftOffsets([]byte{1}, 4, 0) || shiftOffsets([]byte{0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff}, 4, 1) {
-		t.Error("accepted a damaged symbol index")
+	for _, index := range [][]byte{{1}, {0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff}, {0, 0, 0, 9, 0, 0, 0, 0}} {
+		if shiftOffsets(index, binary.BigEndian, 1) || shiftOffsets64(index[:len(index)/8*8], 1) {
+			t.Error("accepted a damaged symbol index")
+		}
+	}
+	for old, name := range map[string]string{"/SYM64/ ": "/SYM64/", "/       ": "/"} {
+		data := strings.Replace(string(gnuArchive(name, "x/")), old, "/other/ ", 1)
+		if _, err := renameMembers([]byte(data), "x/", "y/"); err == nil {
+			t.Error("accepted an unknown index")
+		}
 	}
 }
 

@@ -6,7 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -286,12 +288,18 @@ func TestCObjectRejectsStaleHit(t *testing.T) {
 	}
 }
 
-// A static library names its objects after the compiler cache. The private
-// cache that Gust uses on a miss must not show up there.
-func TestStaticCLibrary(t *testing.T) {
+// Zig gives the objects in a static library its own random directory when
+// they contain Zig code, for example .zig-cache/tmp/0123abcd/libdemo_zcu.o.
+var zigRandom = regexp.MustCompile(`/tmp/[^/\x00\n]+/`)
+
+// A miss compiles C code in a private cache. Its path must not reach any
+// output, and every output must be the one that Zig builds alone.
+func TestPrivateCacheStaysPrivate(t *testing.T) {
 	zig := setupCObject(t)
 	for name, data := range map[string]string{
-		"one.c": "#include \"one.h\"\nint one(void) {return ONE;}\n", "one.h": "#define ONE 1\n", "second.c": "int two(void) {return 2;}\n",
+		"one.c": "#include \"one.h\"\nint one(void) {return ONE;}\n", "one.h": "#define ONE 1\n", "main.c": "int one(void);\nint main(void) {return one() - 1;}\n",
+		"second.cpp": "#include \"one.h\"\nextern \"C\" int second(void) {return ONE + 1;}\n",
+		"mixed.zig":  "extern fn one() c_int;\nexport fn three() c_int { return one() + 2; }\n",
 	} {
 		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
 			t.Fatal(err)
@@ -302,36 +310,88 @@ func TestStaticCLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, cache := range []string{".zig-cache", filepath.Join(here, "deep/er/cache"), filepath.Join(t.TempDir(), "outside")} {
-		for _, target := range []string{"native", "aarch64-linux-musl"} {
-			args := []string{"build-lib", "one.c", "second.c", "-target", target, "-OReleaseSmall", "-fstrip", "-lc", "--name", "both", "--cache-dir", cache, "-femit-bin=libboth.a"}
-			library := func() []byte {
-				t.Helper()
-				out, err := os.ReadFile("libboth.a")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := errors.Join(os.Remove("libboth.a"), os.RemoveAll(cache)); err != nil {
-					t.Fatal(err)
-				}
-				return out
+	store := os.Getenv("GUST_CACHE_DIR")
+	type form struct {
+		name string
+		args []string
+	}
+	static := []form{
+		{"libdemo.a", []string{"build-lib", "one.c"}},
+		{"libdemo.a", []string{"build-lib", "one.c", "second.cpp"}},
+		{"libdemo.a", []string{"build-lib", "one.c", "mixed.zig"}},
+	}
+	others := []form{
+		{"demo.o", []string{"build-obj", "one.c"}},
+		{"demo.o", []string{"build-obj", "second.cpp"}},
+		{"libdemo.so", []string{"build-lib", "-dynamic", "one.c", "second.cpp"}},
+		{"demo", []string{"build-exe", "one.c", "main.c"}},
+	}
+	check := func(f form, target, cache string, flags ...string) {
+		t.Helper()
+		name := f.name
+		if strings.Contains(target, "windows") {
+			name = "demo.lib"
+		}
+		args := slices.Concat(f.args, flags, []string{"-target", target, "-OReleaseSmall", "-lc", "--name", "demo", "--cache-dir", cache, "-femit-bin=" + name})
+		label := strings.Join(args, " ")
+		output := func() []byte {
+			t.Helper()
+			out, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(label, err)
 			}
+			if err := errors.Join(os.Remove(name), os.RemoveAll(cache)); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		var plain [2][]byte
+		for i := range plain {
 			if out, err := exec.CommandContext(t.Context(), zig, args...).CombinedOutput(); err != nil {
-				t.Fatal(err, string(out))
+				t.Fatal(label, err, string(out))
 			}
-			want := library()
-			for hits := range int64(2) {
-				b := &build{ctx: t.Context(), opts: options{local: true, trace: true}}
-				if code, err := b.start(zig, args); code != 0 || err != nil {
-					t.Fatal(code, err)
+			plain[i] = output()
+		}
+		if !bytes.Equal(plain[0], plain[1]) {
+			for i := range plain {
+				plain[i] = zigRandom.ReplaceAll(plain[i], []byte("/tmp/R/"))
+			}
+			if !bytes.Equal(plain[0], plain[1]) {
+				t.Fatalf("%s: plain Zig varies in more than its random directory", label)
+			}
+			t.Logf("%s: plain Zig names a random directory", label)
+		}
+		for hits := range int64(2) {
+			b := &build{ctx: t.Context(), opts: options{local: true}}
+			if code, err := b.start(zig, args); code != 0 || err != nil {
+				t.Fatal(label, code, err)
+			}
+			if b.hits.Load() != hits || b.local.Load() != 1-hits {
+				t.Errorf("%s: wanted %d hits, got %d", label, hits, b.hits.Load())
+			}
+			got := output()
+			for _, private := range []string{store, "c-object-"} {
+				if bytes.Contains(got, []byte(private)) {
+					t.Errorf("%s: output contains %s", label, private)
 				}
-				if b.hits.Load() != hits || b.local.Load() != 1-hits {
-					t.Fatalf("%s %s: wanted %d hits, got %d", cache, target, hits, b.hits.Load())
-				}
-				if got := library(); !bytes.Equal(got, want) {
-					t.Fatalf("%s %s: library differs from plain Zig\n%.300q\n%.300q", cache, target, got, want)
-				}
+			}
+			if !bytes.Equal(got, plain[0]) && !bytes.Equal(zigRandom.ReplaceAll(got, []byte("/tmp/R/")), plain[0]) {
+				t.Errorf("%s: output differs from plain Zig", label)
 			}
 		}
+	}
+	for _, target := range []string{"native", "aarch64-linux-musl", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu"} {
+		for _, f := range static {
+			check(f, target, ".zig-cache", "-fstrip")
+			check(f, target, ".zig-cache", "-fno-strip")
+		}
+	}
+	// The names contain the cache directory, so another one is another library.
+	for _, cache := range []string{filepath.Join(here, "deep/er/cache"), filepath.Join(t.TempDir(), "outside")} {
+		check(static[0], "native", cache)
+	}
+	for _, f := range others {
+		check(f, "native", ".zig-cache", "-fstrip")
+		check(f, "native", ".zig-cache", "-fno-strip")
 	}
 }

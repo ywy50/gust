@@ -5,8 +5,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -68,9 +70,10 @@ func (p Plan) publicNames(dir string) error {
 
 var errArchive = errors.New("unsupported static library format")
 
-// renameMembers replaces the start of member names in a GNU archive, the
-// kind that Zig writes for ELF targets. Long names are in a table ahead of
-// the members, so its new size moves every offset in the symbol index.
+// renameMembers replaces the start of member names in the archives that Zig
+// writes for ELF and Windows targets. Long names are in a table ahead of the
+// members, so its new size moves every offset in the symbol indexes. Mach-O
+// archives hold bare file names and never get here.
 func renameMembers(data []byte, from, to string) ([]byte, error) {
 	const magic, header = "!<arch>\n", 60
 	rest, ok := bytes.CutPrefix(data, []byte(magic))
@@ -94,31 +97,31 @@ func renameMembers(data []byte, from, to string) ([]byte, error) {
 		members = append(members, member{strings.TrimRight(string(rest[:16]), " "), bytes.Clone(rest[:header]), rest[header:end]})
 		rest = rest[end:]
 	}
-	table := 0
-	if len(members) > 0 && (members[0].name == "/" || members[0].name == "/SYM64/") {
-		table = 1
-	}
-	if table >= len(members) || members[table].name != "//" {
+	table := slices.IndexFunc(members, func(m member) bool { return m.name == "//" })
+	if table < 0 || table > 2 {
 		return nil, errArchive
+	}
+	end := byte('\n')
+	if table == 2 {
+		end = 0 // Windows archives have a second index and C strings
 	}
 	var names []byte
 	moved := map[string]string{}
 	old := members[table].body
 	for at := 0; at < len(old); {
-		n := bytes.IndexByte(old[at:], '\n')
+		if at == len(old)-1 && old[at] == '\n' {
+			break // padding
+		}
+		n := bytes.IndexByte(old[at:], end)
 		if n < 0 {
 			return nil, errArchive
-		}
-		if n == 0 { // padding
-			at++
-			continue
 		}
 		name := string(old[at : at+n])
 		if tail, ok := strings.CutPrefix(name, from); ok {
 			name = to + tail
 		}
 		moved[fmt.Sprintf("/%d", at)] = fmt.Sprintf("/%d", len(names))
-		names = append(append(names, name...), '\n')
+		names = append(append(names, name...), end)
 		at += n + 1
 	}
 	if len(names)%2 != 0 {
@@ -127,16 +130,22 @@ func renameMembers(data []byte, from, to string) ([]byte, error) {
 	shift := len(names) - len(old)
 	members[table].body = names
 	copy(members[table].head[48:58], fmt.Sprintf("%-10d", len(names)))
-	if table == 1 {
-		width := 4
-		if members[0].name == "/SYM64/" {
-			width = 8
+	for i := range table {
+		index := bytes.Clone(members[i].body)
+		switch {
+		case i == 1 && members[i].name == "/":
+			ok = shiftOffsets(index, binary.LittleEndian, shift)
+		case i == 0 && members[i].name == "/":
+			ok = shiftOffsets(index, binary.BigEndian, shift)
+		case table == 1 && members[i].name == "/SYM64/":
+			ok = shiftOffsets64(index, shift)
+		default:
+			ok = false
 		}
-		index := bytes.Clone(members[0].body)
-		if !shiftOffsets(index, width, shift) {
+		if !ok {
 			return nil, errArchive
 		}
-		members[0].body = index
+		members[i].body = index
 	}
 	out := make([]byte, 0, len(data)+max(shift, 0))
 	out = append(out, magic...)
@@ -153,33 +162,32 @@ func renameMembers(data []byte, from, to string) ([]byte, error) {
 	return out, nil
 }
 
-// shiftOffsets moves the member offsets of a symbol index, which starts
-// with their number. The symbol names follow.
-func shiftOffsets(index []byte, width, shift int) bool {
-	get := func(b []byte) uint64 {
-		if width == 8 {
-			return binary.BigEndian.Uint64(b)
-		}
-		return uint64(binary.BigEndian.Uint32(b))
-	}
-	if len(index) < width {
+// shiftOffsets moves the member offsets of a symbol index. Every index
+// starts with their number. Symbols follow.
+func shiftOffsets(index []byte, order binary.ByteOrder, shift int) bool {
+	if len(index) < 4 || uint64(order.Uint32(index)) > uint64(len(index)/4-1) {
 		return false
 	}
-	count := get(index)
-	index = index[width:]
-	if count > uint64(len(index)/width) {
-		return false
-	}
-	for range count {
-		moved := get(index) + uint64(shift)
-		if width == 8 {
-			binary.BigEndian.PutUint64(index, moved)
-		} else if moved > 1<<32-1 {
+	for i := range order.Uint32(index) {
+		at := index[4*(i+1):]
+		moved := int64(order.Uint32(at)) + int64(shift)
+		if moved < 0 || moved > math.MaxUint32 {
 			return false
-		} else {
-			binary.BigEndian.PutUint32(index, uint32(moved))
 		}
-		index = index[width:]
+		order.PutUint32(at, uint32(moved))
+	}
+	return true
+}
+
+// shiftOffsets64 does the same for archives beyond 4 GiB.
+func shiftOffsets64(index []byte, shift int) bool {
+	order := binary.BigEndian
+	if len(index) < 8 || order.Uint64(index) > uint64(len(index)/8-1) {
+		return false
+	}
+	for i := range order.Uint64(index) {
+		at := index[8*(i+1):]
+		order.PutUint64(at, order.Uint64(at)+uint64(shift))
 	}
 	return true
 }
