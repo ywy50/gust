@@ -444,7 +444,7 @@ export function build() {
     .replace('<!--gust-->',()=>read('docs/assets/logo-dark.svg'))
     .replace('/*study*/',()=>read('scripts/cache-study.js'))
     .replace('/*routing*/',()=>read('scripts/cache-routing.js'))
-    .replace('/*render*/',()=>['render','sustained','architecture','rebuilds'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))
+    .replace('/*render*/',()=>['render','sustained','architecture','scheduling','rebuilds'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))
     .replace('/*observations*/',()=>JSON.stringify(data));
 }
 

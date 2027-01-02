@@ -41,7 +41,7 @@ gust --trace zig build
 
 ## When it helps
 
-See [worker cache hits and misses](https://ywy50.github.io/gust/) across first builds, unchanged rebuilds, fresh checkouts and edits. The [measurement plan](docs/reports/worker-cache-discovery.md) explains which builds count.
+See [worker cache hits and misses](https://ywy50.github.io/gust/?tab=cache) across first builds, unchanged rebuilds, fresh checkouts and edits. The [measurement plan](docs/reports/worker-cache-discovery.md) explains which builds count.
 
 Zig's project cache lives in the project folder. A new worktree, clean checkout or fresh CI job can recompile unchanged code while other machines sit idle.
 

@@ -72,8 +72,8 @@ function zigPath({mode,client,connection,capacity,copy,worker}){
 // Each situation lists what differs from the first one.
 const ordinary={client:'miss',connection:'direct',capacity:'busy',copy:'listed',worker:'ready'};
 const situations={
-  shared:{},own:{client:'hit'},busy:{copy:'empty'},free:{copy:'empty',capacity:'free'},
-  race:{copy:'empty',capacity:'late'},gone:{copy:'stale'},offline:{worker:'offline'},damaged:{worker:'reject'}
+  shared:{},own:{client:'hit'},nobody:{copy:'empty'},unlisted:{copy:'unlisted'},gone:{copy:'stale'},
+  offline:{worker:'offline'},damaged:{worker:'reject'}
 };
 
 // What travels between the computers during one step.

@@ -29,6 +29,10 @@ test('the build diagram agrees with the calculator sources and the two-worker ch
   assert.ok(guide.includes(el('command').textContent));
   assert.match(guide,/a \+ b \+ 1.+printed .49./);
   assert.match(html,/href="\?tab=architecture">How Gust works/);
+  // The logo and the plain address open this page.
+  assert.match(html,/<a href="\?tab=architecture" aria-label="Gust, main page"><svg/);
+  assert.match(html,/<title>How Gust works<\/title>/);
+  for(const search of ['','?tab=unknown']) openPage(html,'architecture',{search});
   assert.match(html,/@media\(prefers-reduced-motion:no-preference\)/);
   assert.doesNotMatch(view,/<details[^>]+ open/);
 });

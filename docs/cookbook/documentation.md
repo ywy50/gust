@@ -83,7 +83,7 @@ Expect two numbered SVGs per theme. Check that each has a title and description.
 
 Explain the workload before its figures. State what one program does and which operation the clock measures. Define every unit where it first appears. Distinguish the number of independent jobs, source bytes and lines per file, the total measured source and the measured CPU cost. Give the compiler's optimization goal separately. Avoid size classes such as “large” or “extra large” without a published numerical definition. Keep headings and labels meaningful even when readers open a direct link.
 
-Put each tab in one labelled group. **Guides** comes first and explains current behavior, starting with the build overview and then cache and scheduling decisions. **Experiments** contains the results, individual studies and their limitations. Separate the groups with a vertical rule on wide screens and a horizontal rule when stacked. Preserve reading order for the keyboard and screen readers. Keep existing report links working.
+Put each tab in one labelled group. **Guides** comes first and explains current behavior, starting with the build overview, then caching and then scheduling. **Experiments** contains the results, individual studies and their limitations. Separate the groups with a vertical rule on wide screens and a horizontal rule when stacked. Preserve reading order for the keyboard and screen readers. **How Gust works** is the main page. The logo and the address without a tab open it. Links from before the guides existed, with a route or section but no tab, still open Results. Keep existing report links working.
 
 Update the explanation in the PR that changes the behavior. Put the answer at the top, let readers change the example and put the edge cases below it. A new flag needs a visible choice when it changes the illustrated decision. Name flags that do the same thing in the text. Show how the command, path, output and trace change together.
 
@@ -92,8 +92,10 @@ Keep every tab, including the experiments, to one plain answer, one table that c
 | When changing | Check these views |
 | --- | --- |
 | Zig example, build graph, shim, compiler inputs or outputs | How Gust works |
-| Scheduling, result lookup, gateway, capacity, fallback or trace | Routing |
-| Shared client policy, route settings, worker results or cache storage | Both views |
+| Result lookup, worker stores, gateway, fallback or trace | Caching |
+| Placement, local and worker slots, queueing or overtaking | Scheduling |
+| Worker results or cache storage | How Gust works and Caching |
+| Route settings or shared client policy | How Gust works, Caching and Scheduling |
 
 Run the same check as the [Pages workflow](../../.github/workflows/pages.yml) from the repository root with Go, Node.js and the target branch available. It compares work since the common ancestor with `origin/main`. Set `BASE` to another target revision when needed.
 
