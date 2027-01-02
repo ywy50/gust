@@ -67,7 +67,12 @@ C packages name optional headers through a macro, such as `#include MBEDTLS_USER
 - **Angle brackets.** The preprocessor expands words between the brackets. Accept the name only if none of its words is a macro in any scanned file or one that Clang predefines, such as `linux`.
 - **Anything else**, such as a function-like macro or a stringized argument, stays uncached.
 
-Add an unused definition, a macro without definition, an aliased angle-bracket name, its edit and its shadow to [ccodecheck](../../scripts/ccodecheck/main.go). Keep translation literal-only.
+The [survey](../reports/zig-survey.md) showed that this alone restores nothing in mbedTLS and zstd. They stop at two further rules.
+
+- **Renamed header probes.** Accept `#define HAS __has_include` and `#define HAS(x) __has_include(x)`. After the scan, treat `HAS("x.h")` in any condition as a literal probe. Any other use of the name, for example inside another macro, stays uncached.
+- **Pasted names in conditions.** `ID_##id` creates a token that contains `ID_`, so it can never become `__has_include`. Refuse a paste only if its fixed part also occurs in a probe name, or if both sides are arguments. Follow every macro whose name contains the fixed part.
+
+[ccodecheck](../../scripts/ccodecheck/main.go) covers a macro without definition, an unused definition, an aliased angle-bracket name with its edit and shadow, a renamed probe and a pasted name. Keep translation literal-only.
 
 ### Header paths and aliases
 
