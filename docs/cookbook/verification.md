@@ -13,6 +13,36 @@ GUST_TEST_ZIG=zig make check
 make smoke
 ```
 
+## Follow the README as a new user
+
+Build a local release, then run the commands of the [README](../../README.md) and the [agent skill](../../skills/gust/SKILL.md) as the pages print them:
+
+```sh
+make walkthrough
+```
+
+[The walkthrough](../../scripts/walkthrough/main.go) reads the code blocks and inline `gust` commands from the pages. Each page starts with an empty home and a PATH of `/usr/bin`, `/bin`, Zig and stand-ins for `sortie`, `ssh` and `docker`. The real `curl` and installer reach a [local release double](../../scripts/walkthrough/double.go) through a proxy setting. Any other host is refused. The simulated workers run the real worker program.
+
+It checks the installed version, program output after the first build, four hits after the second, a fresh compile on every simulated worker of each provider, `doctor`, the update check and uninstall. It also runs the [CLI Spec check](../research/cli-standards.md#cli-spec-03-check). At the end it compares the installed Gust, settings and skill in the real home with their state before the run, and looks for its own results in the real cache.
+
+Every `gust` command on the pages has to match `gust schema`, including those that do not run. List the commands that do not run, with reasons:
+
+```sh
+go run ./scripts/walkthrough --list
+```
+
+To change a command, edit the page. Add an expectation to [pages.go](../../scripts/walkthrough/pages.go) when the result needs more than exit status 0.
+
+Pull requests and release builds run the walkthrough on the packaged files. After publishing, a job with read access repeats it with the public installer, GitHub and the new release:
+
+```sh
+scripts/headless.sh go run ./scripts/walkthrough --published v0.10.1
+```
+
+Not covered: macOS, Linux ARM64, real workers, and the replacement of an older version by `gust update`.
+
+## Main checks
+
 `make smoke` verifies clean rebuilds, 3/4 hits after editing one embedded file, local test execution, AArch64 cross-objects, local runs, and compiler errors. Also test Zig 0.16 (`zig16`) if installed:
 
 ```sh

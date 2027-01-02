@@ -19,11 +19,12 @@
 
 ## Quick start
 
-Install the latest release with checksum verification.
+Install the latest release with checksum verification, then print its version.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ywy50/gust/main/scripts/release-install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
+gust version
 ```
 
 Prefix your normal Zig build.
@@ -242,6 +243,33 @@ make install-skill
 ```
 
 `gust schema` outputs the full CLI schema as JSON.
+
+## Update or uninstall
+
+Check for a newer release without installing it. Run `gust update` to install it.
+
+```sh
+gust update --check
+```
+
+On Linux, uninstalling removes only `~/.local/bin/gust`. Your settings and cache stay. Close worker sessions first, then check the path that the preview prints.
+
+```sh
+gust workers disconnect
+gust uninstall --dry-run
+```
+
+Remove that program.
+
+```sh
+gust uninstall --yes
+```
+
+On macOS, delete the installed file yourself.
+
+```sh
+rm ~/.local/bin/gust
+```
 
 ## Learn more
 
