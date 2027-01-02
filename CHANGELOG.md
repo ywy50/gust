@@ -4,6 +4,7 @@
 
 ### Added
 
+- JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.
 - `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 ### Changed
@@ -17,10 +18,6 @@
 - The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
 - The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
 - The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
-
-### Added
-
-- JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.
 
 ## 0.10.4 - 2027-01-03
 
