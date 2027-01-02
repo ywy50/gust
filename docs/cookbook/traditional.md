@@ -622,6 +622,16 @@ Use `GUST_RUST_HERMETIC_PACKAGES` only when every macro loaded by the named **co
 
 The [workspace fixture](../reports/rust-rebuilds.md#private-macro-inputs) opts in its pure consumer and checks that withdrawing permission prevents reuse. `GUST_RUST_LOCAL_PACKAGES` always wins. The opt-in grants no additional access to the client environment.
 
+**Large files beside the source cost nothing unless a macro opens them.** A worker gets the files that rustc reports and package files up to 1 MiB in total, smallest first. For each larger file it gets the name and the size. A macro can list these files, check that they exist and ask for their size.
+
+| A macro in the package | What happens |
+| --- | --- |
+| Opens none of the larger files | They are neither hashed nor sent |
+| Opens one of them | The worker stops. Gust sends every package file once and compiles again. The `remote` event names the file in `reason` |
+| Opens one of them, and all inputs together exceed 8 GiB or 100,000 files | The crate compiles on your computer. The `reason` names the total, the limit and the largest folder |
+
+Gust remembers that a macro opened a file. It then sends every file at once after each edit, until the package gains or loses a large file. The reason then says `a macro read FILE before`. Files that Git ignores and hidden files never reach the worker. The [design](../designs/rust-workers.md#package-files-that-macros-do-not-read) explains how the worker notices.
+
 ### Local Rust linker selection
 
 On Linux x86-64 with native GNU Rust, request a verified local linker for an ordinary Cargo program or direct rustc binary build.

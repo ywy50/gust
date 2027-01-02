@@ -69,6 +69,7 @@ gust workers check
 | `set GUST_WORKER_BIN` | Non-Linux-x86-64 client or non-`-trimpath` build; use a release binary |
 | Slow first remote build | Session open takes seconds; later builds [reuse sessions](sortie.md#keep-sessions-open) |
 | SSH error | Test manual `ssh` to gateway (Gust uses batch mode, no password prompts) |
+| `inputs of … exceed the limit of 8.0 GiB or 100000 files` | The Rust crate needs too much data for a worker and compiles locally. The message names the largest folder. After `a macro read …`, [that file](traditional.md#procedural-macro-inputs) made all package files necessary |
 | `retrying … locally` | Worker failed mid-build; result valid; check session health |
 | `continuing without …` | Worker failed to open; run `gust workers check` |
 

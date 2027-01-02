@@ -352,6 +352,7 @@ type Action struct {
 	PackageDir                         string
 	WorkspaceDir                       string `json:",omitempty"`
 	PackageFiles                       []string
+	Unsent                             []Unsent `json:",omitempty"`
 	WorkspaceManifest                  string
 	Link                               *NativeLink
 	Toolchain                          *Bundle       `json:"-"`
@@ -362,7 +363,7 @@ type Action struct {
 // have keys without the option and never match an incremental request.
 func (a Action) Key() string {
 	b, _ := json.Marshal(a)
-	if len(a.PackageFiles) != 0 {
+	if len(a.PackageFiles) != 0 || len(a.Unsent) != 0 {
 		// Macro consumers must not replay entries from before explicit opt-in.
 		return store.Sum(append([]byte("gust-rust-macro-v7\x00"), b...))
 	}
@@ -425,6 +426,9 @@ func (a Action) Validate() (Invocation, error) {
 	if a.WorkspaceManifest != "" && (!sandboxPath(a.WorkspaceManifest) || filepath.Base(a.WorkspaceManifest) != "Cargo.toml" ||
 		!below(a.PackageDir, filepath.Dir(a.WorkspaceManifest))) {
 		return p, errors.New("invalid Rust workspace manifest")
+	}
+	if !a.validUnsent(p) {
+		return p, errors.New("invalid unsent Rust package file")
 	}
 	externs := make(map[string]bool, len(p.externs))
 	for _, path := range p.externs {

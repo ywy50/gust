@@ -93,7 +93,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | --- | --- |
 | `hit` | Restored from client cache |
 | `local` | Compiled on client |
-| `remote` | Completed by `worker` (`cached: true` = worker cache hit) |
+| `remote` | Completed by `worker` (`cached: true` = worker cache hit). For Rust, `reason` names [a large package file that a macro opened](../cookbook/traditional.md#procedural-macro-inputs), which made Gust send all of them |
 | `retry` | Worker failed; retrying locally |
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |

@@ -140,20 +140,28 @@ func Plan(ctx context.Context, t Tool, dir string, p Invocation, env []string, p
 		if err != nil {
 			return a, err
 		}
-		files = append(files, a.PackageFiles...)
 	}
 	archives, err := p.nativeArchives(a.PackageDir, a.GeneratedDir)
 	if err != nil {
 		return a, err
 	}
 	files = append(files, archives...)
+	a.PackageFiles, a.Unsent, err = withhold(a.PackageFiles, files, a.PackageDir, p.OutDir)
+	if err != nil {
+		return a, err
+	}
+	files = append(files, a.PackageFiles...)
 	slices.Sort(files)
+	files = slices.Compact(files)
+	if err := checkInputs(a.PackageDir, files, native, t.standard); err != nil {
+		return a, err
+	}
 	root, err := os.OpenRoot("/")
 	if err != nil {
 		return a, err
 	}
 	defer root.Close()
-	for _, path := range slices.Compact(files) {
+	for _, path := range files {
 		if f, ok := native[path]; ok {
 			a.Files = append(a.Files, f)
 			continue
@@ -297,8 +305,11 @@ func readDependencies(path, dir string) (dependencies, error) {
 	}
 	defer in.Close()
 	data, err := io.ReadAll(io.LimitReader(in, store.MaxRecord+1))
-	if err != nil || len(data) > store.MaxRecord {
+	if err != nil {
 		return d, errors.New("invalid Rust dependency file")
+	}
+	if len(data) > store.MaxRecord {
+		return d, fmt.Errorf("Rust dependency file exceeds the limit of %d MiB", store.MaxRecord>>20)
 	}
 	var phony []string
 	var haveRules bool
@@ -400,6 +411,9 @@ func (a Action) VerifyInputs(t Tool) error {
 		}); !found {
 			return errors.New("Rust native archive search changed")
 		}
+	}
+	if err := a.verifyUnsent(); err != nil {
+		return err
 	}
 	if a.Link != nil {
 		for _, alias := range a.Link.Aliases {

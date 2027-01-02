@@ -227,6 +227,8 @@ The command also compares [development builds](../../scripts/rustcheck/increment
 
 Then it builds the same code in [two folders with one cache](../../scripts/rustcheck/folders_test.go). Each build must equal plain Cargo in its own folder, including dependency files and messages. The 13 cases cover remap spellings, order, nesting, target names, debug information, a registry package and a worker. They name the crates that must be hits and those that [must compile again](traditional.md#the-same-code-in-another-folder). Set `GUST_TEST_RUSTC` to check another toolchain.
 
+The last part builds a package with [up to 10 GiB of sparse files](../../scripts/rustcheck/files_test.go) beside a macro. It checks the bytes sent to a simulated worker, and that a macro which reads, lists or looks for such a file gives the same library as plain Cargo.
+
 ```sh
 make rustcheck
 ```

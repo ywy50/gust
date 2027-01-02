@@ -74,6 +74,39 @@ Everything else stays literal, including other folders, the number and order of 
 
 **Existing entries** stay valid in their folder. They are not copied to the shared key, so the first build in a second checkout after an update compiles once.
 
+### Package files that macros do not read
+
+**A worker gets the contents of large package files only if a macro opens them.** Nobody has to configure anything beyond the existing permission in `GUST_RUST_HERMETIC_PACKAGES`.
+
+**Problem.** A macro can read any file of its package without telling rustc. For a permitted package Gust therefore hashes and sends every file. With 64 MiB of unused data beside the source, all of it is sent. Above 8 GiB the crate stays on the client, with the reason `invalid Rust action` or `unsupported file`.
+
+**What the worker sees.** Files that rustc reports, dependencies and small package files are sent as before. Gust adds package files in order of size until their total reaches 1 MiB. For each larger file the action has only the path and the size. The worker creates an empty file of that size.
+
+| What a macro does with such a file | Result on the worker |
+| --- | --- |
+| Nothing | The library is used and stored |
+| Checks that it exists, lists its folder or asks for its size | The true answer. The library is used and stored |
+| Opens it, even if the macro then ignores an error | The worker stops the compilation and discards its output |
+
+After the third case the client hashes all files and sends the job again with their contents. The `remote` event names the file in `reason`.
+
+**An edit does not repeat the rejection.** The client remembers the read per package folder, crate, compiler and set of large files. From then on it sends every file at once, which is always correct and costs only the transfer. Editing a source or a large file keeps the record. Adding or removing a large file forgets it, and the macro gets one new chance. `gust cache prune` can delete the record too. If all files together exceed the limit, the client tries once more without them after each edit, because the macro might no longer need them.
+
+**How the worker notices.** It watches the folders of these files with Linux inotify from outside the sandbox. The kernel reports each opened file before the macro can read from it. Tested on 2027-01-03 with Bubblewrap: opens by path, through a symbolic link and relative to the current directory are reported. Existence checks, listings and sizes are not. Before each compile the worker opens one of the files itself and refuses the job if no report arrives.
+
+**What it cannot notice.** A macro can see that a file has another modification time, owner, permissions or disk usage. This already applies to every file on a worker. Files that Git ignores and hidden files are missing on the worker, as before. The permission says that macros do not depend on them.
+
+**Cache key.** It contains the path and size of each withheld file, so adding, removing or resizing one compiles again. Changed contents with an equal size do not, because the compilation never read them. Packages with at most 1 MiB of such files keep their keys.
+
+**Size limit.** One compilation can have inputs of 8 GiB in up to 100,000 files. Gust adds up the file sizes before it hashes anything. Beyond the limit the crate compiles on the client, and the reason names the total, the limit and the largest folder relative to the package.
+
+| Alternative | Why not |
+| --- | --- |
+| A setting that names folders, such as `GUST_RUST_MACRO_EXCLUDE=app/assets` | A folder missing on the worker looks like a valid “no” to a macro. Making it safe needs the same detection, and then the setting adds nothing |
+| `exclude` in `Cargo.toml` or the list from `cargo package` | It describes what is published. Unused assets are often part of that, and changing it changes the package |
+| A folder that exists but cannot be read | `Path::exists` returns false for its files, and a macro can ignore a failed read |
+| Sending a file when the macro opens it | The compilation has to wait for the network inside an open call. That needs a file system of its own |
+
 ## Settings
 
 Checks client cache first, then uses the Zig [scheduler](scheduling.md) (`auto` default, local slots first, overflow remote, [routing measurements](../reports/rust-routing.md)). Idle clients overtake remote jobs held >1 min. Racing would risk concurrent writes to Cargo's outputs. Gust preserves Cargo's job count because raising it would alter `NUM_JOBS` and compiler threads.

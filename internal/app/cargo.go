@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gust/internal/fleet"
@@ -330,6 +331,21 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		return local(err)
 	}
 	key := a.Key()
+	var note string
+	// complete switches to the action with all contents after a macro read name.
+	complete := func(name, when string) error {
+		if !b.acquire() {
+			return b.Err()
+		}
+		defer func() { <-b.scanSlots }()
+		full, err := a.WithContents()
+		if err != nil {
+			return fmt.Errorf("a macro read %s: %w", name, err)
+		}
+		a, key = full, full.Key()
+		note = "a macro read " + name + when + ", so every package file was sent"
+		return nil
+	}
 	restore := func(result store.Result) (rustcompile.Reply, error) {
 		reply, err := a.CheckResult(result)
 		if err != nil {
@@ -356,9 +372,23 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 			Scan: scan, ScanWait: scanWait, Probe: probe})
 		return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 	}
-	if result, ok := b.store.Lookup(key); ok {
-		if reply := replay(key, result, nil); reply != nil {
-			return reply
+	lookup := func() *compilerReply {
+		if result, ok := b.store.Lookup(key); ok {
+			return replay(key, result, nil)
+		}
+		return nil
+	}
+	if reply := lookup(); reply != nil {
+		return reply
+	}
+	if name, same, ok := a.KnownRead(b.store); ok {
+		// After an edit the macro might do without a file that cannot be sent.
+		if err := complete(name, " before"); err != nil && same {
+			return local(err)
+		} else if err == nil {
+			if reply := lookup(); reply != nil {
+				return reply
+			}
 		}
 	}
 	if shared, ok := a.Shared(b.workspace()); ok {
@@ -371,7 +401,11 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	}
 	reason := rustLocalReason(b.cfg)
 	var recorded *compilerReply
-	done, err := tools.pool.DoRust(a, func(ctx context.Context) (store.Result, error) {
+	var read atomic.Pointer[rustcompile.ReadError]
+	compileLocal := func(ctx context.Context) (store.Result, error) {
+		if err := read.Load(); err != nil && len(a.Unsent) != 0 {
+			return store.Result{}, err // a worker tries again with all contents
+		}
 		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
 		// Only a compilation that starts without state gives the action's output.
 		if state || !a.Local() {
@@ -380,7 +414,13 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		var err error
 		recorded, err = record(ctx)
 		return store.Result{}, err
-	}, func(host string, err error) {
+	}
+	failed := func(host string, err error) {
+		var macro *rustcompile.ReadError
+		if errors.As(err, &macro) {
+			read.Store(macro)
+			return
+		}
 		if errors.Is(err, rustcompile.ErrCPU) {
 			b.cpuWarning.Do(func() {
 				b.report(event{Event: "warning", Reason: "a worker CPU lacks an instruction used by the Rust compiler or linker. Select a generic Rust compiler with gust workers set --rustc=/absolute/path/to/rustc NAME... or GUST_RUSTC, and use compatible native linker tools"})
@@ -389,7 +429,20 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 			return
 		}
 		reason = fmt.Sprintf("worker %s: %v", host, err)
-	})
+	}
+	done, err := tools.pool.DoRust(a, compileLocal, failed)
+	if macro := read.Swap(nil); macro != nil && errors.Is(err, rustcompile.ErrRead) {
+		if err := a.RememberRead(b.store, macro.Name); err != nil {
+			b.report(event{Event: "cache", Reason: "could not record what a macro reads: " + err.Error()})
+		}
+		if err := complete(macro.Name, ""); err != nil {
+			return local(err)
+		}
+		if reply := lookup(); reply != nil {
+			return reply
+		}
+		done, err = tools.pool.DoRust(a, compileLocal, failed)
+	}
 	if done.Worker == "" {
 		if err == nil && recorded != nil {
 			b.remember(a, tools.tool, rustcompile.Reply{Stdout: recorded.Stdout, Stderr: recorded.Stderr})
@@ -408,7 +461,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
 	}
 	b.share(a, out.Result)
-	b.report(event{Event: "remote", Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
+	b.report(event{Event: "remote", Reason: note, Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
 		Probe: probe, RemoteMetrics: nativeMetrics(out)})
 	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}

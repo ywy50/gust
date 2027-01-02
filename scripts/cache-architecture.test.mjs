@@ -37,6 +37,12 @@ test('the build diagram agrees with the calculator sources and the two-worker ch
   assert.doesNotMatch(view,/<details[^>]+ open/);
 });
 
+test('a worker refuses only Rust jobs because of files it lacks, so a Zig object takes one trip',()=>{
+  const uses=['cpp','wire','server','result'].filter(name=>/failureRustRead/.test(read('internal/worker/'+name+'.go')));
+  assert.deepEqual(uses,['wire']);
+  assert.match(read('internal/worker/wire.go'),/rustcompile\.ErrRead[\s\S]{0,60}response\.Failure == failureRustRead/);
+});
+
 test('builds that stay with Zig match the command line contract',()=>{
   const section=view.match(/<details id="calc-pass">[\s\S]*?<\/details>/)[0];
   const flags=[...section.matchAll(/<code>(-[\w-]+)<\/code>/g)].map(m=>m[1]);

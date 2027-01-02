@@ -50,7 +50,7 @@ No telemetry; builds never check for updates. Fresh workers may download a pinne
 
 Gust sends only declared files and supported compile-time values; workers may request files only by job-declared hashes.
 
-In direct Rust builds, compile-time env vars inherited unchanged from Gust's startup keep the job local; Cargo-added or build-script-emitted values may be sent. Proc-macro consumers also send package files, workspace manifest, and compatible macro libraries.
+In direct Rust builds, compile-time env vars inherited unchanged from Gust's startup keep the job local; Cargo-added or build-script-emitted values may be sent. Proc-macro consumers also send package files, workspace manifest, and compatible macro libraries. Of [large package files](../cookbook/traditional.md#procedural-macro-inputs) the worker gets the name and the size, and the contents only if a macro opens one.
 
 `@embedFile` targets are inputs and travel to workers—use `--local` if they contain secrets.
 

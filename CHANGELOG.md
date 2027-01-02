@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- Large files in a Rust package with macros no longer keep it off the workers. For a package in `GUST_RUST_HERMETIC_PACKAGES`, Gust hashed and sent every file, and more than 8 GiB kept the crate on your computer. A worker now gets [the contents of large files only if a macro opens one](docs/cookbook/traditional.md#procedural-macro-inputs). Packages with more than 1 MiB of files that rustc does not report compile once with new cache keys. File names with spaces no longer keep such a package local either.
+- When a Rust crate compiles on your computer because its inputs exceed 8 GiB or 100,000 files, the trace says so and names the largest folder. Gust finds out before it hashes the files. The reasons used to be `invalid Rust action` and `unsupported file`.
 - The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
 - The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
 - The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.

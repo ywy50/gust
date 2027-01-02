@@ -44,7 +44,7 @@ For [worker cache maintenance](cli.md#worker-cache), `--worker` selects one entr
 | `GUST_RUST_LOCAL_JOBS` | `GUST_LOCAL_JOBS`, or its default | Local Rust compilers at once on Gust's direct Cargo route, with or without workers, from 1 to 1024 |
 | `GUST_RUST_SCAN_JOBS` | same as `GUST_RUST_LOCAL_JOBS` | Rust dependency scans at once, from 1 to 1024 |
 | `GUST_RUST_LOCAL_PACKAGES` | none | Comma-separated Cargo package names to compile locally, including packages whose macros require private inputs |
-| `GUST_RUST_HERMETIC_PACKAGES` | none | Comma-separated names of [macro consumers](../cookbook/traditional.md#procedural-macro-inputs) whose inputs are known to be complete. Local package selection takes precedence. No wildcards. |
+| `GUST_RUST_HERMETIC_PACKAGES` | none | Comma-separated names of [macro consumers](../cookbook/traditional.md#procedural-macro-inputs) whose inputs are known to be complete. Large files that no macro opens are not sent. Local package selection takes precedence. No wildcards. |
 | `GUST_RUSTC` | `rustc` in the worker enrollment, if set | Absolute path to the compiler Gust supplies to Cargo on local and distributed routes |
 | `GUST_DISTCC` | off | `sortie` sends C and C++ cache misses to [distcc on enrolled sessions](../cookbook/distcc.md) |
 | `GUST_REBREW` | worker configuration | `sortie` offers a private compiler socket to a compatible Rebrew build. In a Rebrew project it also appends a temporary [stock 6.195.0 adapter](../cookbook/traditional.md#rebrew) to the child's `PYTHONPATH`. `off` disables the route. Eligible compiles require a matching Rebrew worker and admitted toolchain. The experimental route defaults to one slot per worker unless `GUST_WORKER_SLOTS` is set |

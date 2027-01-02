@@ -182,6 +182,16 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTim
 	// Force client's resolved sysroot so mounted rustc_driver location does not skew sysroot inference.
 	args = append(args, "--sysroot", t.Root)
 	args = append(args, p.Args...)
+	var opens *openWatch
+	if len(a.Unsent) != 0 {
+		if opens, err = a.showUnsent(root); err != nil {
+			return result, err
+		}
+		defer opens.close()
+		var stop context.CancelFunc
+		ctx, stop = opens.until(ctx)
+		defer stop()
+	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/bwrap", args...)
 	cmd.Env = []string{"LC_ALL=C"}
 	cmd.ExtraFiles = []*os.File{envFile}
@@ -190,6 +200,12 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTim
 	start := time.Now()
 	err = cmd.Run()
 	*compilerTime = time.Since(start)
+	if opens != nil {
+		// A macro can ignore what it read, so success proves nothing.
+		if name := opens.result(); name != "" {
+			return result, &ReadError{name}
+		}
+	}
 	if err != nil {
 		diagnostics := stderr.String()
 		if illegalInstruction(err, diagnostics, a.Link != nil) {
@@ -244,7 +260,10 @@ func (a Action) collect(s *store.Store, p Invocation, out string, reply Reply) (
 	if err := a.checkDependencies(filepath.Join(out, names[0])); err != nil {
 		return result, err
 	}
-	var err error
+	err := checkOutputs(out, names)
+	if err != nil {
+		return result, err
+	}
 	if result.Reply, err = json.Marshal(reply); err != nil {
 		return result, err
 	}
