@@ -35,7 +35,7 @@ gust --trace=json zig build 2> gust-trace.jsonl
 | `unavailable` | `worker` failed to open; build continues without it |
 | `pass` | Delegated to original compiler or build tool. Group by `command`, `reason` and the optional Zig graph artifact `name` |
 | `cache` | Cache maintenance note in `reason` |
-| `summary` | Build totals |
+| `summary` | Totals |
 
 `pass` and `retry` are not failures.
 
