@@ -333,7 +333,7 @@ func assertSingleZigAction(t testing.TB, label, want, name, command string, log 
 		if !bytes.HasPrefix(line, []byte("{")) {
 			continue
 		}
-		var e event
+		e := event{rustRemoteMetrics: &rustRemoteMetrics{}, zigSpans: &zigSpans{}}
 		if err := json.Unmarshal(line, &e); err != nil {
 			t.Fatal(err)
 		}
