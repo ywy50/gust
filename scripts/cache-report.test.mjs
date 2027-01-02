@@ -348,6 +348,7 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(elements['screen-cost'].textContent,/398 recorded races/);
   assert.match(elements['screen-directory'].textContent,/1,536,547 bytes/);
   assert.match(elements['parser-cost'].textContent,/66-field JSON.+391,852 bytes.+2,177,329 bytes.+5.56×.+1,808,522 bytes/);
+  assert.match(elements['rebuild-cost'].textContent,/309 programs.+551,436 bytes.+603,816 bytes.+8,192 programs.+394,019 bytes.+2,387,163 bytes.+6.06×/);
   assert.equal(elements['caveats-link'].ariaCurrent,'page');
   assert.equal(elements['sustained-view'].hidden,true);
   assert.equal(elements['caveats-view'].hidden,false);

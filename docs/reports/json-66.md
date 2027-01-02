@@ -67,6 +67,47 @@ Suppose all 36 jobs were independent compilations, 32 ran locally and four ran r
 
 The measurements tell us when machines compiled and which results won. They do not give the ready queue length at each dispatch. A controlled follow-up should record that queue, connection waits and job lifetimes. Compare the same project under the default budget and a larger budget as a diagnostic. Keep any explicit job limit out of the automatic qualification sample.
 
+## Rebuilding the same 8192 programs
+
+**With discovery, all 70 programs previously supplied by workers came back from those workers’ caches. Without discovery, one of 77 came back.** This is a [single repeat per version](https://ywy50.github.io/gust/?tab=rebuilds&trial=8). The original version order was reversed. Every build below began without installed files or Zig’s project cache. The client kept its Gust results only on the last row.
+
+| Build | [Without discovery](cache-discovery/replay-8-baseline.jsonl) | [With discovery](cache-discovery/replay-8-candidate.jsonl) |
+| --- | ---: | ---: |
+| Zig alone | 483.936 seconds | 483.294 seconds |
+| Workers off | 464.912 seconds | 457.607 seconds |
+| Automatic, client Gust cache empty | 446.604 seconds | 431.505 seconds |
+| Automatic, client Gust cache kept | 85.441 seconds | 75.808 seconds |
+
+Keeping the client's Gust cache restored **all 8,198 jobs locally** on both versions. There were no worker requests or observed numbered compiler processes. Even with every job reused, the build still had to restore and install the files. These timings include the entire build. They do not measure file copying in isolation.
+
+Compared with the same version and input with workers off, automatic scheduling took 18.31 seconds less without discovery (3.94%) and 26.10 seconds less with discovery (5.70%). These differences include all scheduling, competing compilations and transfers. They cannot isolate the effect of discovery.
+
+### When the client started empty
+
+| Outcomes | Without discovery | With discovery |
+| --- | ---: | ---: |
+| Previously supplied by a worker and reused | 1 of 77 | 70 of 70 |
+| Previously supplied by the client and reused from a worker | 1 of 8,115 | 2 of 8,122 |
+| Numbered programs reused from workers | 2 of 8,192 | 72 of 8,192 |
+| Numbered programs compiled on the client | 8,112 | 8,053 |
+| Numbered programs compiled on workers | 78 | 67 |
+| Races won by the client, included in client compilations | 122 | 121 |
+| All jobs reused, including supporting jobs | 2 of 8,198 | 76 of 8,198 |
+| All jobs compiled | 8,196 | 8,122 |
+
+The directory returned 74 hits for 74 attempts to fetch a result, including four supporting jobs. Two more programs came from workers’ own caches when asked to compile. Without discovery both hits came from ordinary submissions. The first supplier tells us who won the original build. It cannot tell us every worker that still had a usable copy.
+
+| Resource | Without discovery | With discovery |
+| --- | ---: | ---: |
+| Client CPU with workers off | 9,473.36 seconds | 9,441.55 seconds |
+| Client CPU with automatic scheduling | 9,941.33 seconds | 9,646.38 seconds |
+| Worker compiler CPU sampled across four VMs | 211.22 seconds | 198.92 seconds |
+| Accepted worker jobs | 394,019 bytes | 561,810 bytes |
+| Directory lookups | 0 bytes | 1,825,353 bytes |
+| Total counted traffic | 394,019 bytes | 2,387,163 bytes |
+
+The discovery rebuild exchanged **6.06 times as many counted bytes**. Connection setup and discarded attempts are excluded. Both automatic builds used more client CPU time than their workers-off comparisons. The [per-program download](https://ywy50.github.io/gust/?tab=rebuilds&trial=8#by-supplier) identifies each original supplier and rebuild outcome.
+
 ## Reproduce
 
 Use the [trial 8 commands for both stages](../designs/sustained-compilation.md#more-work-at-the-original-width) with the measured limits of 12 GiB and 3,500 tasks. The [interactive report](https://ywy50.github.io/gust/?tab=sustained&trial=8) retains each verified time, worker breakdown and the sampled CPU history.
