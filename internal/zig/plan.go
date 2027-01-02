@@ -26,7 +26,8 @@ type Action struct {
 	SourceDateEpoch string `json:",omitempty"`
 	// CLibrary identifies the full Zig distribution for portable C objects.
 	CLibrary string `json:",omitempty"`
-	// Version only actions that rely on the literal concatenation grammar.
+	// EmbedConcat is set when the action uses concatenated @embedFile paths.
+	// Omitempty keeps keys for ordinary literal paths unchanged.
 	EmbedConcat bool `json:",omitempty"`
 }
 

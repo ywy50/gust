@@ -36,7 +36,7 @@ sequenceDiagram
 3. [shim.go](../../internal/app/shim.go) forwards each compile command over a private Unix socket to the coordinator. Config, package fetching, install, tests, and user programs stay with Zig. Stdin stays untouched until a complete reply arrives so fallback to the original compiler works cleanly.
 4. [plan.go](../../internal/zig/plan.go) resolves native targets per module while preserving explicit cross targets. [source.go](../../internal/zig/source.go) walks declared module roots following literal imports and `@embedFile` via [scan.go](../../internal/zig/scan.go) (using [SIMD](../decisions/0004-simd-scanner.md) where available). Gust hashes ordered flags, source paths/bytes, compiler version and [toolchain fingerprint](../../internal/zig/fingerprint.go). Only actions using [concatenated embed paths](../designs/zig-workers.md#concatenated-embed-paths) include the `EmbedConcat` key field.
 5. [compile.go](../../internal/zig/compile.go) sends one update + exit over Zig's stdio protocol and verifies the compiler's input report against planned inputs. [protocol.go](../../internal/zig/protocol.go) requires matching version, output digest, and final empty error bundle (exit 0 alone is insufficient).
-6. [Capture](../../internal/store/capture.go) opens each accepted compiler output once, stages it privately, compares every byte with the source while hashing the staged file, then checks the source path and metadata. [The store](../../internal/store/store.go) publishes complete SHA-256 blobs before the checksummed action record. [Restore](../../internal/store/restore.go) verifies bytes, leaves already-matching outputs in place, and stages before publishing. The shim returns the protocol reply with the cache-hit bit set so Zig links, installs, or runs outputs normally.
+6. [Capture](../../internal/store/capture.go) opens each accepted compiler output once, stages it privately, compares every byte with the source while hashing the staged file, then checks the source path and metadata. [The store](../../internal/store/store.go) publishes complete SHA-256 blobs before the checksummed action record. [Restore](../../internal/store/restore.go) verifies bytes, leaves already-matching outputs in place, and stages before publishing. On a client or worker cache hit, Gust sets the cache-hit bit in the protocol reply so Zig reuses the restored output.
 
 Direct `build-obj` shares the same plan, copying only the primary object to the requested path (leaving intermediate digest files behind).
 
@@ -44,7 +44,7 @@ Direct `build-obj` shares the same plan, copying only the primary object to the 
 
 The pure-Zig fingerprint hashes the compiler, stdlib, compiler runtime, and support files while skipping `libc`, `libcxx`, `libcxxabi`, `libtsan`, and `libunwind` (which dominate cold metadata reads). If a compilation reports a dependency in a skipped tree, Gust discards the result and falls back to Zig. Any change in compiler binary, size, mode, mtime, or ctime invalidates the memoized identity.
 
-Gust [walks each library in lexical order](../designs/hot-path.md#cold-toolchain-fingerprints) and rechecks the compiler and file stamps before publishing a fresh fingerprint. If a build also needs the full C library, its second hash can resume after the same settled compiler bytes. Only the completed fingerprints are saved to disk. The memo and action keys match 0.10.1.
+Gust [walks each library in lexical order](../designs/hot-path.md#cold-toolchain-fingerprints) and rechecks the compiler and file stamps before publishing a fresh fingerprint. If a build also needs the full C library, its second hash can resume after the same settled compiler bytes. Only the completed fingerprints are saved to disk. The fingerprint identities and memo keys match 0.10.1.
 
 ## Delivering a compiler reply
 
@@ -68,7 +68,7 @@ Gust discovers C headers and libraries from compiler reports and linker output, 
 
 This observation path runs on the client. See [zig-c-code.md](../designs/zig-c-code.md) for exclusions and [ccodecheck](../../scripts/ccodecheck/main.go) for syscall-trace validation.
 
-For [portable C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects), Gust hashes project C inputs directly into the `gust-zig-c-object-v1` action with the existing Zig inputs and a second fingerprint covering the complete Zig library. Workers check that fingerprint before looking up an action or requesting files. Each job replans the staged inputs and validates the compiler report. Absolute C input names in verified replies become relative to the working directory before caching. The client rechecks sources on hits and misses.
+For [portable C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects), Gust hashes project C inputs into `gust-zig-c-object-v2`, or `gust-zig-c-object-search-v1` when the compile uses `-I`, with the existing Zig inputs and a second fingerprint covering the complete Zig library. Workers check that fingerprint before looking up an action or requesting files. Each job replans the staged inputs and validates the compiler report. Absolute C input names in verified replies become relative to the working directory before caching. The client rechecks sources on hits and misses.
 
 ### C header translation
 

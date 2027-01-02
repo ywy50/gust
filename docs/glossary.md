@@ -15,15 +15,15 @@ audience: users, contributors, agents
 | **Client** | Machine running `gust` |
 | **Client hit** | Result restored from local cache without network traffic |
 | **Coordinator** | Per-build Go process owning caching and scheduling |
-| **Enrollment** | User's explicit list of Sortie sessions Gust may use |
+| **Enrollment** | User's explicit list of trusted workers Gust may use |
 | **Fingerprint** | Hash of the Zig binary and its eligible library files |
-| **Gateway** | SSH host running Sortie for the client (`--via`) |
+| **Gateway** | SSH host that runs the provider command for the client (`--via`) |
 | **Keeper** | Local helper holding idle worker sessions between builds |
 | **Maker** | Zig's build-graph runner executable |
 | **Pass-through** | Action returned to the original compiler because Gust could not verify it safely |
 | **PRD** | Product requirements document |
 | **Retry** | Local compilation after worker failure |
-| **Session** | Running Sortie VM (prefixed `gust-`) |
-| **Shim** | Small Zig binary replacing the compiler and forwarding calls |
+| **Session** | Open worker connection. Sortie names begin with `gust-` |
+| **Shim** | Compiler entry point that forwards eligible calls to the coordinator. The default is the embedded Zig binary; Gust uses the Go fallback when that payload is absent or `GUST_ZIG_SHIM=go` |
 | **Worker** | Remote Gust process compiling actions on a session |
 | **Worker hit** | Result already cached on the worker (client still fetches outputs) |

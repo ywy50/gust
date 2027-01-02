@@ -85,7 +85,7 @@ audience: users, operators, contributors
 | Local vs remote routing | [Zig](reports/routing.md) · [Cargo](reports/rust-routing.md) · [C/C++](reports/cpp-workers.md) · [repeated Cargo](reports/rust-rebuilds.md) |
 | Toolchain verification costs | [Toolchain measurements](reports/toolchain.md) |
 | Hashing and gzip for transfers | [Transfer measurements](reports/codecs.md) |
-| Protocol v9 wire byte reduction (99%+) | [Wire measurements](reports/wire.md) |
+| Protocol v9 wire byte reduction | [Wire measurements](reports/wire.md) |
 | Plan, targets, and history | [Roadmap](roadmaps/plan.md) · [Target projects](roadmaps/target-projects.md) · [Changelog](../CHANGELOG.md) · on GitHub Pages: [roadmap](https://ywy50.github.io/gust/?tab=roadmap), [target projects](https://ywy50.github.io/gust/?tab=targets), [changelog](https://ywy50.github.io/gust/?tab=changelog) |
 | Go toolchain adoption | [Go 1.27 adoption](roadmaps/go.md) |
 | Rehearse or install releases | [Release guide](../RELEASES.md) |

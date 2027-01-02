@@ -1,5 +1,6 @@
-// Command wirebench headlessly verifies Protocol v2 wire reduction vs Protocol v1
-// (uncompressed JSON control, per-file gzip.BestSpeed, intermediate _zcu.o) on real Zig builds.
+// Command wirebench verifies Protocol v9 wire reduction against an estimated
+// earlier baseline (uncompressed JSON control, per-file gzip.BestSpeed, intermediate _zcu.o)
+// on real Zig builds.
 package main
 
 import (

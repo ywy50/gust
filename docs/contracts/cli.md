@@ -58,8 +58,7 @@ See [configuration.md](configuration.md) for precedence, defaults, and file path
 | --- | --- |
 | `--trace`, `-v`, `GUST_TRACE=1` | Report action keys, destinations, durations and totals |
 | `--trace=json` | Emit Zig and direct C, C++, C3, Rust, Go, Hare and Cosmopolitan action events on stderr. Zig also emits a summary. Use `--trace` for wrapper selection |
-
-| `GUST_ZIG_SHIM` | Use the embedded shim by default. Set `go` for the Go fallback or an absolute path to a trusted test executable |
+| `GUST_ZIG_SHIM` | Empty or `auto` uses the embedded shim when this build has one, otherwise the Go fallback. `zig` requires the embedded shim. `go` selects the Go fallback. An absolute path selects a trusted shim executable |
 | `--workers=NAMES`, `GUST_WORKERS` | Replace saved workers with a comma-separated list or `off`. Supply gateway and executable overrides again if needed |
 | `GUST_PROVIDER` | Reach workers with `sortie`, `ssh` or [your own command](../cookbook/providers.md) |
 | `--via=HOST`, `GUST_VIA` | SSH host that reaches the workers |
