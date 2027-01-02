@@ -2,13 +2,14 @@ package app
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -288,9 +289,49 @@ func TestCObjectRejectsStaleHit(t *testing.T) {
 	}
 }
 
-// Zig names some objects after a random file or directory of its own, for
-// example .zig-cache/tmp/0123abcd/demo_zcu.o in a static library.
-var zigRandom = regexp.MustCompile(`([/\\]tmp[/\\])[0-9a-zA-Z_-]{8,}`)
+// Built directly, Zig names the object of its own code after a random
+// directory, such as .zig-cache/tmp/0123abcd/demo_zcu.o. List the members of
+// a static library with the plain name for that one. Offsets depend on the
+// lengths of names, so leave them out.
+func libraryMembers(t *testing.T, data []byte) []string {
+	t.Helper()
+	rest, ok := bytes.CutPrefix(data, []byte("!<arch>\n"))
+	if !ok {
+		t.Fatalf("not a static library: %.20q", data)
+	}
+	var out []string
+	var names []byte
+	for len(rest) > 60 {
+		name := strings.TrimRight(string(rest[:16]), " ")
+		size, err := strconv.Atoi(strings.TrimRight(string(rest[48:58]), " "))
+		if err != nil || size > len(rest)-60 {
+			t.Fatal("damaged static library", err)
+		}
+		body := rest[60 : 60+size]
+		rest = rest[min(60+size+size%2, len(rest)):]
+		switch {
+		case name == "//":
+			names = body
+			continue
+		case name == "/" && len(out) == 0:
+			body = body[4+4*binary.BigEndian.Uint32(body):] // the symbol names
+		case name == "/":
+			continue // a second index for Windows
+		case strings.HasPrefix(name, "/"):
+			at, err := strconv.Atoi(name[1:])
+			if err != nil || at >= len(names) {
+				t.Fatal("damaged member name", name)
+			}
+			end := bytes.IndexAny(names[at:], "\n\x00")
+			name = string(names[at : at+end])
+		}
+		if base := filepath.Base(strings.TrimSuffix(name, "/")); strings.Contains(base, "_zcu.") {
+			name = base
+		}
+		out = append(out, name+"\x00"+string(body))
+	}
+	return out
+}
 
 // A miss compiles C code in a private cache. Its path must not reach any
 // output, and every output must be the one that Zig builds alone.
@@ -357,14 +398,9 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 			}
 			plain[i] = output()
 		}
-		if !bytes.Equal(plain[0], plain[1]) {
-			for i := range plain {
-				plain[i] = zigRandom.ReplaceAll(plain[i], []byte("${1}R"))
-			}
-			if !bytes.Equal(plain[0], plain[1]) && !windowsDebug {
-				t.Fatalf("%s: plain Zig varies in more than its random directory", label)
-			}
-			t.Logf("%s: plain Zig names a random directory", label)
+		varies := !bytes.Equal(plain[0], plain[1])
+		if varies && !windowsDebug && !slices.Equal(libraryMembers(t, plain[0]), libraryMembers(t, plain[1])) {
+			t.Fatalf("%s: plain Zig varies in more than its random directory", label)
 		}
 		for hits := range int64(2) {
 			b := &build{ctx: t.Context(), opts: options{local: true}}
@@ -388,7 +424,7 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 					t.Errorf("%s: output contains %s", label, private)
 				}
 			}
-			if !bytes.Equal(got, plain[0]) && !bytes.Equal(zigRandom.ReplaceAll(got, []byte("${1}R")), plain[0]) && !windowsDebug {
+			if !bytes.Equal(got, plain[0]) && !(varies && !windowsDebug && slices.Equal(libraryMembers(t, got), libraryMembers(t, plain[0]))) {
 				t.Errorf("%s: output differs from plain Zig", label)
 			}
 		}
