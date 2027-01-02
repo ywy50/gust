@@ -104,7 +104,9 @@ func (c *Conn) processState(ctx context.Context, s *store.Store, h Hello, t zig.
 					return err
 				}
 			}
-			return validate(t, a, dir, new(zig.Sources))
+			var err error
+			p, err = validate(t, a, dir, new(zig.Sources))
+			return err
 		},
 	}
 	for _, f := range a.Files {

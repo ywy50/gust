@@ -105,6 +105,8 @@ GUST_ZIG_KEEP=on gust --trace zig build
 
 The first edit compiles the whole program once and the trace says `kept` with `started`. From the next edit on it says `updated`, and Zig recompiles only the changed code. This is opt-in and covers [programs and tests without C code](../contracts/cli.md#kept-zig-compilers) on x86-64 Linux with Zig 0.17.
 
+Add `GUST_ROUTE=remote` to keep the compiler on a worker instead. The trace then names that worker.
+
 ## Limits
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.

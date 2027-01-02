@@ -38,7 +38,7 @@ For [worker cache maintenance](cli.md#worker-cache), `--worker` selects one entr
 | `GUST_CACHE_DIR` | see [files](#files) | Location of the client cache |
 | `GUST_ZIG` | `zig` | Zig executable, by path or name |
 | `GUST_ZIG_SHIM` | `auto` | `auto`, `zig`, `go` or an absolute path to a trusted shim |
-| `GUST_ZIG_KEEP` | `off` | `on` makes `gust zig build` [recompile only what changed](../designs/zig-fast-edits.md) after an edit, by keeping the Zig compiler running for 10 idle minutes. A duration from `1s` to `24h` sets another limit. Applies to debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. Other steps build as usual |
+| `GUST_ZIG_KEEP` | `off` | `on` makes `gust zig build` [recompile only what changed](../designs/zig-fast-edits.md) after an edit, by keeping the Zig compiler running for 10 idle minutes. A duration from `1s` to `24h` sets another limit. Applies to debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. Other steps build as usual. With `GUST_ROUTE=remote` the compilers [stay on the workers](cli.md#kept-zig-compilers) |
 | `GUST_TRACE` | off | `1` for readable traces, `json` for supported action and delegation events as JSON |
 | `GUST_CPP_SCAN_JOBS` | CPU count | C and C++ dependency scans at once, from 1 to 1024 |
 | `GUST_LINKER` | `default` | Preserve the project linker, or request `auto`, `mold`, `lld` or `wild` for [native C and C++](../cookbook/traditional.md#native-links) or [local Rust links](../cookbook/traditional.md#local-rust-linker-selection). Under [Linux memory pressure](../designs/linking.md#memory-pressure-on-c-and-c-links), participating C and C++ links share one slot per cache. [Doctor](cli.md#installation-check) checks the selected drivers |
@@ -101,6 +101,8 @@ Native compiler pools resolve numbered workers on demand. For intervals through 
 | `~/.cache/gust/actions` | Successful action records |
 | `~/.cache/gust/blobs` | SHA-256 verified outputs |
 | `~/.cache/gust/compilers` | Socket, lock and private directories of [kept Zig compilers](cli.md#kept-zig-compilers) |
+| `~/.cache/gust/client-id` | Random value that separates this client's kept compilers on shared workers |
+| `~/.cache/gust/remote-programs` | Last program from each kept compiler on a worker, as the base of the next patch. At most 16. `gust workers clear` deletes them |
 | `~/.cache/gust/shims` | Hash-keyed compiler shims |
 | `~/.cache/gust/support` | Zig helper sources and memoized toolchain startup data |
 | `~/.cache/gust/tmp` | Temporary files |

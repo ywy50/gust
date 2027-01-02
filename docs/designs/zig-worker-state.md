@@ -2,7 +2,7 @@
 kind: design
 topic: Zig's incremental compilation on workers
 audience: contributors
-status: planned
+status: in progress
 ---
 
 # Incremental compilation of Zig programs on workers
@@ -13,7 +13,7 @@ After an edit, a worker that still runs the compiler of a program redoes only th
 
 ## Current behavior
 
-[Kept compilers](zig-fast-edits.md) run on the client only. A worker compiles every edit in full, in a new directory that it deletes afterwards.
+With the routes `auto` and `local`, [kept compilers](zig-fast-edits.md) run on the client only. Without `GUST_ZIG_KEEP`, a worker compiles every edit in full, in a new directory that it deletes afterwards.
 
 Three existing parts make the worker version small:
 
