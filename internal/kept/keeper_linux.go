@@ -212,12 +212,13 @@ func (k *keeper) serve(conn net.Conn) {
 
 // drop stops a compiler and forgets it.
 func (k *keeper) drop(c *compiler) {
-	c.kill()
+	// Forget it first, so that nobody finds a dying compiler busy.
 	k.mu.Lock()
 	if k.compilers[c.key] == c {
 		delete(k.compilers, c.key)
 	}
 	k.mu.Unlock()
+	c.kill()
 	time.AfterFunc(time.Second, k.exitIfEmpty) // The next step may need it now.
 }
 
