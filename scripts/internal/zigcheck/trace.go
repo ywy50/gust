@@ -12,7 +12,6 @@ import (
 type Event struct {
 	Event, Key, Name, Command, Worker string
 	Reason                            string
-	ClientOnly                        string `json:"client_only"`
 	Cached                            bool
 	Discovered                        bool
 	Lookups                           int64 `json:"result_lookups"`

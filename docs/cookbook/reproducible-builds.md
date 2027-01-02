@@ -59,9 +59,9 @@ Measured with `diffoscope` across two build dirs, `TZ` (`UTC` vs `Pacific/Auckla
 
 | Mode | Plain Zig across paths | Gust cold vs plain | Gust cross-path hit | Gust worker (different dir) |
 | --- | --- | --- | --- | --- |
-| `build-obj -Osmall` | Identical | Identical | Identical (hit) | Identical |
-| `build-obj -Osafe -fstrip` | Identical | Identical | Identical (hit) | Identical |
-| `build-obj -Ofast -fstrip` | Identical | Identical | Identical (hit) | Identical |
+| `build-obj -Osmall` | Identical with equal [thread counts](#known-upstream-compiler-limitations) | Identical | Identical (hit) | Identical |
+| `build-obj -Osafe -fstrip` | Identical with equal [thread counts](#known-upstream-compiler-limitations) | Identical | Identical (hit) | Identical |
+| `build-obj -Ofast -fstrip` | Identical with equal [thread counts](#known-upstream-compiler-limitations) | Identical | Identical (hit) | Identical |
 | `build-obj -Odebug -fstrip -j1` | Identical | Identical | Identical (hit) | Identical |
 | `build` graph `-Doptimize=small` | Identical | Identical | Identical (4/4 hits) | Eligible |
 | Unstripped `-Odebug`/`-Osafe`/`-Ofast` | Differs | Local matches plain | Local key ignores cwd | Differs (worker cwd in DWARF) |
@@ -73,6 +73,8 @@ Measured with `diffoscope` across two build dirs, `TZ` (`UTC` vs `Pacific/Auckla
 
 - **Unstripped Zig artifacts embed paths:** Zig 0.17.1 embeds cwd, Zig lib path, and global cache path in `DW_AT_comp_dir`. Use `-fstrip` or `-Osmall` for path-independent builds, or `--local`/`--no-cache` when local `DW_AT_comp_dir` is required.
 - **Zig `-Odebug` without `-j1`:** Parallel semantic analysis assigns `__anon_XXXX` suffixes nondeterministically even in one directory; pass `-j1` with `-Odebug -fstrip`.
+- **Zig release objects depend on the number of compiler threads.** With `-Osafe`, `-Ofast` or `-Osmall`, plain `zig build-obj -fstrip` gives one file with `-j1` or a single CPU and another with more threads. Only the numbers in internal names such as `.L__anon_15800` differ. On two busy CPUs, 60 identical builds gave four different files. A cached or worker object can therefore differ from a local one in these numbers. Pass `-j1` for the same object everywhere. Stripped programs and shared libraries were identical with 1, 2, 4 and 16 threads.
+- **Zig release static libraries differ in every build.** With `-Osafe`, `-Ofast` or `-Osmall`, plain `zig build-lib` for Linux stores the random name of a temporary directory, such as `c/tmp/eefd1587a6f85ce1/demo_zcu.o`, even with `-j1`. A cache hit returns the first library unchanged.
 - **GCC/Clang/`rustc` and `BUILD_PATH_PREFIX_MAP`:** GCC 16.2.1, Clang 23.1.7, Zig 0.17.1 (`zig cc`), and `rustc` 1.101.0 ignore `BUILD_PATH_PREFIX_MAP`; pass `-ffile-prefix-map`/`-fdebug-prefix-map` or `--remap-path-prefix`. Gust preserves `BUILD_PATH_PREFIX_MAP` for tools that translate it.
 - **`ccache` `SOURCE_DATE_EPOCH`:** Verified on `ccache` 4.14.2—distinct values (`1000` vs `2000`) yield distinct GCC-matching objects; malformed/empty values fail as GCC expects.
 

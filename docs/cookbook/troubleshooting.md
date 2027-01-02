@@ -72,8 +72,6 @@ gust workers check
 | `retrying … locally` | Worker failed mid-build; result valid; check session health |
 | `continuing without …` | Worker failed to open; run `gust workers check` |
 
-A Zig step with C code or native libraries can be limited to the client. The `client_only` field of its [JSON trace event](../contracts/cli.md) gives the reason.
-
 Client hits and builds fitting local CPUs never contact workers. To test remote execution, use `GUST_ROUTE=remote` with an edited file or empty `GUST_CACHE_DIR`.
 
 ### A Rust worker CPU lacks an instruction
@@ -95,6 +93,10 @@ gust cache prune --max-size 10G
 gust cache verify
 GUST_CACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/gust-cache.XXXXXXXX") gust --trace zig build
 ```
+
+## Gust was not updated
+
+`Not updated: this is a development build` means that you run a Gust you compiled yourself, and it is still installed. Run the command below the message to [replace it with the release](update.md#replace-a-development-build).
 
 ## Report a problem
 

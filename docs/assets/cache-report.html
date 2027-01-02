@@ -771,7 +771,6 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>What crosses the network?</summary>
    <div class="inside">
     <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
-    <p>C code for your own system needs the headers and libraries installed there. Gust compiles it on the client and never sends those files.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
     <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>
@@ -786,6 +785,14 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
     <p>Programs for Windows and macOS can contain their own filename. If you choose another output name, Gust never renames an earlier result. It compiles again for Windows and leaves macOS programs to Zig.</p>
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
+   </div>
+  </details>
+  <details id="calc-edit">
+   <summary>Can a worker compile only the line I changed?</summary>
+   <div class="inside">
+    <p><b>Not yet.</b> If you change one line in <code>add.zig</code>, a worker compiles all of <code>add.zig</code> again. It does not compile <code>mul.zig</code>, because you did not touch that file.</p>
+    <p>Some compilers can redo only the changed code inside a file, for example Zig with <code>-fincremental</code> and Rust in debug builds. They need what they remember from the last compile. Today that is on your computer only, so only your computer can do this. Workers will learn it in a later version.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md#what-an-edit-recompiles">See what works for each language</a>.</p>
    </div>
   </details>
   <details id="calc-pass">
@@ -938,6 +945,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
+   <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
    <p>C code can choose a header with a macro, as in <code>#include CONFIG_FILE</code>. Gust then watches every header the macro could mean. Editing or adding one of them means a new compile.</p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
@@ -947,7 +955,6 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>When does Gust not look for a copy?</summary>
   <div class="inside">
    <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
-   <p>A step with C code can use your own cache and still never use a worker, because it needs the headers of your computer. The trace then gives the reason in <code>client_only</code>.</p>
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
    <p>Rust builds without <code>--release</code> have a similar case. Once your computer has compiled one of your crates, it keeps its work and rebuilds only what you changed. The trace shows <code>local</code> with the reason <code>local incremental state</code>. <a href="?tab=languages&amp;language=rust">See the Rust guide</a>.</p>
   </div>
@@ -1013,9 +1020,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
-   <p>C code that needs the headers of your computer always waits for a place there. The trace names the reason in <code>client_only</code>.</p>
    <p>In Rust builds without <code>--release</code>, your computer keeps any of your crates that it has compiled before, even with <b>Workers first</b>. Crates it has not compiled yet can go to a worker.</p>
-   <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
+   <p>One program is one job here, even with hundreds of modules. So is a library with many C files. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>
  <details id="scheduling-copies">
@@ -1031,6 +1037,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
+   <p>After an edit, a worker compiles the whole changed file. It cannot yet redo only the lines you changed, as some compilers do on your computer. <a href="?tab=architecture#calc-edit">See why</a>.</p>
   </div>
  </details>
  <details id="scheduling-modes">

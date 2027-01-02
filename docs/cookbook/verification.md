@@ -137,12 +137,6 @@ To verify the [shared link cache](#shared-library-consumers), add `--check-share
 make zigsurvey ZIGSURVEY_FLAGS="--public --samples 3 --check-shared"
 ```
 
-To find out which C packages Gust cannot cache or send to a worker, and why, survey the [pinned C packages](../../scripts/zigsurvey/public.go). Each one builds for this computer and for `x86_64-linux-musl`. The last two tables count the steps per reason.
-
-```sh
-make zigsurvey ZIGSURVEY_FLAGS="--public-c --jobs 4 --timeout 90m"
-```
-
 After building Gust, use `--project` for a trusted source directory with dependencies already in `zig-pkg`. Build arguments go after `--`. The project must install files under `zig-out` and support read-only inputs. Top-level symlinks are refused. Keep secrets out of the source tree. The runner omits `.git`, `.scratch`, existing Zig outputs and host worker settings.
 
 ```sh

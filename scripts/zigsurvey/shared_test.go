@@ -65,7 +65,7 @@ func TestSharedSurvey(t *testing.T) {
 func TestSharedSurveyRejectsPass(t *testing.T) {
 	p := project{name: "gifsicle", library: "libgifsicle.so.1", dir: fixture(t, fakeBuild), zig: "zig16"}
 	o := options{samples: 1, gust: "gust", checkShared: true}
-	err := o.measure(t.Context(), p, t.TempDir(), ranking{}, coverage{counts{}, counts{}}, io.Discard)
+	err := o.measure(t.Context(), p, t.TempDir(), ranking{}, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "expected one shared library") {
 		t.Fatalf("missed pinned compiler fallback: %v", err)
 	}

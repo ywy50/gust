@@ -110,31 +110,3 @@ func TestInspectRejectsInvalidTraces(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
-
-func TestReasonCounts(t *testing.T) {
-	c := coverage{counts{}, counts{}}
-	var b bytes.Buffer
-	c.client.print(&b, "TITLE")
-	if !strings.Contains(b.String(), "0  none") {
-		t.Fatal(b.String())
-	}
-	for _, project := range []string{"one", "two"} {
-		c.collect(project, zigcheck.Trace{
-			Passes: []zigcheck.Event{{Name: "tool", Reason: `unsupported argument "/a/b"`}, {Reason: `unsupported argument "c/d"`}},
-			Actions: map[string]zigcheck.Event{
-				"x": {Event: "local", Reason: "not cached: a.h: computed include macro A", ClientOnly: "debug build"},
-				"y": {Event: "local", Reason: "not cached: b.h: computed include macro B"},
-				"z": {Event: "local", Reason: "not cached: b.h changed around the time of the build"},
-				"h": {Event: "hit", ClientOnly: "debug build"},
-				"n": {Event: "local"},
-			},
-		})
-	}
-	c.uncached.print(&b, "TITLE")
-	c.client.print(&b, "TITLE")
-	for _, want := range []string{"4  unsupported argument PATH\n", "4  not cached: computed include macro\n", "2  not cached: a file changed around", "2  no reason reported\n", "4  debug build\n", "one/(unnamed)", "two/h"} {
-		if !strings.Contains(b.String(), want) {
-			t.Errorf("missing %q in %s", want, b.String())
-		}
-	}
-}
