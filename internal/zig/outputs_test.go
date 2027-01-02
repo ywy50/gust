@@ -2,6 +2,7 @@ package zig
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -252,5 +253,116 @@ func TestWindowsOutputs(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestOutputNames compares renamed outputs with ordinary Zig, because some
+// files contain their own name. The program is large enough for a name to
+// change the order of its functions. No foreign binary is executed.
+func TestOutputNames(t *testing.T) {
+	compiler := os.Getenv("GUST_TEST_ZIG")
+	if compiler == "" {
+		t.Skip("set GUST_TEST_ZIG to compare renamed outputs")
+	}
+	exe, err := exec.LookPath(compiler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(scratch(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, err := Discover(t.Context(), exe, s.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = `const std = @import("std");
+export fn answer() i32 {
+    var buf: [4096]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buf);
+    const v = std.json.parseFromSlice([]const f64, fba.allocator(), "[1,2.5]", .{}) catch return 0;
+    return @intFromFloat(v.value[0] + 41);
+}
+pub fn main() void {
+    if (answer() != 42) @panic("wrong");
+}
+`
+	for _, tc := range []struct {
+		target, kind   string
+		served, passed []string // passed stays with Zig.
+	}{
+		{"x86_64-linux-musl", "build-exe", []string{"demo", "new", "new.bin"}, nil},
+		{"x86_64-linux-musl", "build-lib -dynamic", []string{"libdemo.so", "libnew.so", "odd"}, nil},
+		{"x86_64-linux-musl", "build-obj", []string{"new.o"}, nil},
+		{"x86_64-macos", "build-exe", []string{"demo"}, []string{"new", "demo.bin"}},
+		{"x86_64-macos", "build-lib -dynamic", nil, []string{"libdemo.dylib", "libnew.dylib"}},
+		{"aarch64-macos", "build-exe", []string{"demo"}, []string{"new", "demo.bin"}},
+		{"aarch64-macos", "build-lib -dynamic", nil, []string{"libdemo.dylib"}},
+		{"aarch64-macos", "build-lib", []string{"libdemo.a"}, nil},
+		{"aarch64-macos", "build-obj", []string{"new.o"}, nil},
+		{"x86_64-windows-gnu", "build-exe", []string{"demo.exe", "new.exe"}, nil},
+		{"x86_64-windows-gnu", "build-lib -dynamic", []string{"demo.dll", "new.dll"}, nil},
+	} {
+		for _, name := range slices.Concat(tc.served, tc.passed) {
+			t.Run(tc.target+" "+tc.kind+" "+name, func(t *testing.T) {
+				t.Parallel()
+				args := append(strings.Fields(tc.kind), "demo.zig", "-OReleaseSmall", "-fstrip", "-target", tc.target, "-mcpu", "baseline", "-femit-bin=out/"+name)
+				ref, dir := scratch(t), scratch(t)
+				for _, path := range []string{ref, dir} {
+					put(t, path, "demo.zig", source)
+					if err := os.Mkdir(filepath.Join(path, "out"), 0700); err != nil {
+						t.Fatal(err)
+					}
+				}
+				p, err := PlanCompile(tool, "zig", dir, args, false)
+				if slices.Contains(tc.passed, name) {
+					if !errors.Is(err, errOutputName) {
+						t.Fatalf("Gust would serve it: %v", err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd := exec.CommandContext(t.Context(), tool.Exe, args...)
+				cmd.Dir = ref
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("ordinary Zig: %v\n%s", err, out)
+				}
+				r, err := p.Compile(t.Context(), tool, dir, p.Cache, s)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := p.Publish(s, r.Files); err != nil {
+					t.Fatalf("publish %+v: %v", r.Files, err)
+				}
+				want, err := os.ReadFile(filepath.Join(ref, "out", name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := os.ReadFile(filepath.Join(dir, "out", name))
+				if err != nil || !bytes.Equal(got, want) {
+					t.Fatalf("differs from ordinary Zig (%d and %d bytes): %v", len(got), len(want), err)
+				}
+			})
+		}
+	}
+}
+
+// Zig 0.16 labels the member of a static library after the output.
+func TestArchiveOutputNames(t *testing.T) {
+	dir := scratch(t)
+	put(t, dir, "demo.zig", "export fn answer() i32 { return 42; }")
+	for _, tc := range []struct {
+		version, output string
+		served          bool
+	}{
+		{"0.17.1", "libnew.a", true}, {"0.16.0", "libdemo.a", true}, {"0.16.0", "out/libdemo.a", true}, {"0.16.0", "libnew.a", false},
+	} {
+		_, err := PlanCompile(Tool{Version: tc.version}, "zig", dir,
+			[]string{"build-lib", "demo.zig", "-target", "x86_64-linux-musl", "-femit-bin=" + tc.output}, false)
+		if (err == nil) != tc.served || err != nil && !errors.Is(err, errOutputName) {
+			t.Errorf("Zig %s, %s: %v", tc.version, tc.output, err)
+		}
 	}
 }

@@ -26,6 +26,9 @@ test('commands use the CLI settings and trace fields of this checkout',()=>{
   for(const [i,mode] of choices.mode.entries()) assert.equal(path({mode}).command,prefixes[i]+' --trace=json zig build');
   for(const key of ['event','cached','discovered']) assert.ok(trace.includes('json:"'+key));
   for(const event of ['hit','remote','local']) assert.ok(trace.includes('case "'+event+'"'));
+  // The reason in the Rust paragraph is the one the coordinator reports.
+  assert.ok(source('app/cargo.go').includes('errors.New("local incremental state")'));
+  assert.match(build(),/<code>local<\/code> with the reason <code>local incremental state<\/code>/);
 });
 
 test('trace and placement invariants hold for every combination of example conditions',()=>{

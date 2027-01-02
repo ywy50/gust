@@ -197,6 +197,8 @@ Compare clean release builds of 16 libraries, a procedural macro and a program w
 
 The controlled workspace grants permission for its pure macro consumer. The offline candidate also withdraws permission after a cache hit and compares two [private input values](../reports/rust-rebuilds.md#private-macro-inputs) against plain Cargo. Both consumer builds must stay local.
 
+The command also compares [development builds](../../scripts/rustcheck/incremental_test.go) of a library, a program, tests, a build script and a procedural macro. It checks every output in the target directory except Cargo's own records, Cargo's messages, edits with and without local state, errors, a lost worker and each setting that turns incremental compilation on or off. It masks the [random characters](../research/incremental-builds.md#rust) in which two plain builds differ. At the end it interrupts a worker and looks for leftover incremental state in every store.
+
 ```sh
 make rustcheck
 ```
