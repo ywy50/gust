@@ -477,13 +477,13 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  </section>
  <section id="job-limit">
   <h2>Do workers help more when Zig may start more jobs?</h2>
-  <p><b>Yes.</b> With the default limit, four workers supplied about 2% of a build and saved no time. With 128 jobs they supplied 28% to 35%, and the build took about a quarter less time.</p>
+  <p><b>Yes.</b> With the default limit, four workers supplied about 2% of a build and saved no time. With 128 jobs they supplied 28% to 35%, and the build took about a quarter less time. With 22 workers and 120 jobs, workers supplied 57% of a larger build.</p>
 <!--share-results-->
   <p class="note">A larger limit can only be set by hand so far. Other programs shared the computers, so treat the times as a first indication. <a href="?tab=caveats#job-limit-cost">See what it costs</a>.</p>
   <details id="job-limit-why">
    <summary>Why does the default limit keep workers idle?</summary>
    <div class="inside">
-    <p>Your computer takes 32 jobs at a time here. The default adds one job per worker, 36 in total. Your computer is rarely full, so few jobs are left over.</p>
+    <p>Your computer takes 32 jobs at a time here. The default adds one job per worker, so 36 in total with four workers. Your computer is rarely full, so few jobs are left over.</p>
     <p>It also repeats jobs that a worker already has. With the default limit it did so for every one of them and finished first about half the time. Workers were not slower at compiling. Each job needed about 0.7 seconds more to travel there and back.</p>
     <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-share.md">Full report with the hypotheses and what contradicted them</a></p>
    </div>

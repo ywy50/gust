@@ -7,7 +7,7 @@ date: 2027-01-03
 
 # Why did four workers supply under 1% of 8,192 programs?
 
-**The default job budget leaves workers almost nothing to do.** In three live builds with four workers, they supplied about 2% of 1,024 programs and saved no time. Allowing 128 jobs at once raised that to 28% to 35%, and the builds took about 27% less time than with workers off.
+**The default job budget leaves workers almost nothing to do.** In three live builds with four workers, they supplied about 2% of 1,024 programs and saved no time. Allowing 128 jobs at once raised that to 28% to 35%, and the builds took about 27% less time than with workers off. [With 22 workers](#twenty-two-live-workers), the default reached 18% and 120 jobs reached 57%, in one build each.
 
 Gust's default lets Zig start 36 jobs at once: 32 for the client and one for each of four workers. A *race* means a free client slot also compiles a job that a worker already holds. The first result counts.
 
@@ -50,7 +50,30 @@ The worker had held a job for a median of about 1.2 s when the client started it
 
 **Where the 0.7 s goes.** The [observers](../designs/sustained-compilation.md#observer-evidence) measured a round trip of about 235 ms to these workers. A job needs three: one to learn which inputs are missing, one for the answer and one for the output. That accounts for the gap. It is an inference from the protocol, since no span measures a round trip.
 
-### Attempts kept apart
+## Twenty-two live workers
+
+**One build per row.** 4,096 programs of the same kind on 22 workers, which offer 88 CPUs. Every installed file matched plain Zig. There were no retries, and every worker supplied results. The comparison [stopped early](../designs/scheduling-experiments.md#stage-3-more-workers), so budgets of 208 and 416 jobs have not run.
+
+| Route | Results from workers | Elapsed seconds | Worker compile slots used | Client CPU seconds | Client load before |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Workers off | none | 229.7 | 0% | 5,032 | 9.0 |
+| 54 jobs, the default | 18.04% | 196.2 | 13% | 5,179 | 49.0 |
+| 120 jobs, client slots plus worker CPUs | 56.91% | 147.3 | 41% | 4,235 | 2.5 |
+
+**A registered prediction just failed.** 120 jobs had to take at least 25% less time than the default. It took 24.9% less. The client load before the two builds differed a lot, so neither side of that line means much.
+
+| Jobs at once | Jobs a worker held | Also compiled by the client | Client finished first | Lost client CPU | Lost worker compile time |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 54 | 1,685 | 1,685 | 946 | 651 s | 1,327 s |
+| 120 | 3,372 | 3,326 | 1,041 | 1,752 s | 1,708 s |
+
+**More jobs cost more duplicate work.** At 120 jobs, 43% of the CPU time of all client compilers went into copies that a worker finished first. At 54 jobs it was 13%.
+
+**Ready jobs still limit the build.** Workers left more than half of their compile slots idle at 120 jobs, and the median job did not wait in a worker's queue. Workers also became slower when busier. Accepted jobs compiled in a median of 1.58 s, against 1.18 s at 54 jobs. The cause is unknown. Virtual machines that share a physical host would explain it.
+
+Peak client memory was 4.0 GiB on both routes with workers and 3.6 GiB without. The client never ran more than 32 numbered compilers.
+
+## Attempts kept apart
 
 - **One worker, two pilots.** Workers supplied 4 and 1 of 1,024 programs. The first overlapped with a check of all workers, so its times are disturbed.
 - **Four workers, one pilot.** Workers supplied 18 of 1,024 programs, and the client won 34 of 52 races.
