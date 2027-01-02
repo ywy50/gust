@@ -84,7 +84,7 @@ TOOLS
   bitbake        Let BitBake manage its isolated task environment
   dotnet         Route native compiles from dotnet build or dotnet msbuild
   msbuild        Run installed MSBuild with native compiler workers
-  cargo          Use enrolled Rust workers or select installed sccache
+  cargo          Use enrolled Rust workers, sccache or the local library cache
   go             Distribute eligible Go package builds with -trimpath
   bazel          Keep Bazel's native cache and execution settings
   buck2          Keep Buck2's native cache and execution platform

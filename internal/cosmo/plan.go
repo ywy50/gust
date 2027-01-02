@@ -28,7 +28,7 @@ type Invocation struct {
 	CompanionDep string // absolute .aarch64 companion depfile path (fat drivers only)
 	DepRequired  bool   // whether PrimaryDep is guaranteed to be written on success
 	Mode         string // effective MODE: "", "dbg", "tiny", "sysv", "optlinux", "tinylinux"
-	Opt          string // last -O* flag
+	Opt          string // last accepted optimization flag
 	CXX          bool   // effective language (C++ if true, C if false)
 	UseClang     bool   // true when -mclang is active (fat drivers only)
 	MCosmo       bool   // true when -mcosmo is active
@@ -251,6 +251,7 @@ func Parse(driver Driver, dir string, args []string, env []string) (Invocation, 
 				return Invocation{}, fmt.Errorf("unsupported language %s", arg)
 			}
 			inv.PrepFlags = append(inv.PrepFlags, arg)
+		// Match optimization flags exactly. A prefix check would also admit -ObjC.
 		case arg == "-O" || arg == "-O0" || arg == "-O1" || arg == "-O2" || arg == "-O3" || arg == "-Os" || arg == "-Og" || arg == "-Ofast" || arg == "-Oz":
 			inv.Opt = arg
 			inv.PrepFlags = append(inv.PrepFlags, arg)

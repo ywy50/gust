@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- C, C++ and Cosmopolitan compiles accept only the listed `-O` optimization flags. `-ObjC` and `-ObjC++` stay with the original compiler.
+- After staging a native C or Rust worker toolchain, Gust rechecks the staged files and refuses a changed copy.
 - Cache hits for C3 and Cosmopolitan compiles, and successful native links, now fail when compiler or linker output cannot be written. `gust workers clear` reports a keeper disconnect failure instead of treating it as success.
 - Relay park and idle timeouts now cap the requested seconds before converting to a duration, so a huge value cannot wrap into a short delay.
 - Cache size display now steps up a unit when one-decimal rounding would otherwise print `1024.0 KiB` for 1,048,575 bytes.

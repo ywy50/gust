@@ -28,7 +28,7 @@ Support `gust` with all eight Cosmopolitan drivers (`cosmocc`, `cosmoc++`, `unkn
 
 ### Eligibility
 
-Caches single-source `-c` compiles with recognized flags. Passes through: links, `-E`/`-M`/`-MM`, `-S`, stdin (`-`), PCH, `@file`, plugins, coverage/profile, `-save-temps`, `-v`, `-MQ` or args with spaces on fat drivers, `BUILDLOG`/`DEPENDENCIES_OUTPUT`/`SUNPRO_DEPENDENCIES`, and unknown flags.
+Caches single-source `-c` compiles with recognized flags. Optimization flags are the exact set `-O`, `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Og`, `-Ofast` and `-Oz`. Passes through: links, `-E`/`-M`/`-MM`, `-S`, stdin (`-`), PCH, `@file`, plugins, coverage/profile, `-save-temps`, `-v`, `-MQ` or args with spaces on fat drivers, `BUILDLOG`/`DEPENDENCIES_OUTPUT`/`SUNPRO_DEPENDENCIES`, `-ObjC`, and unknown flags.
 
 Runs real driver without storing when: inputs contain `__DATE__`/`__TIME__`/`__TIMESTAMP__`/`__has_include`/`__has_embed`/`.incbin`/`.include`; `-march=native`/`-mtune=native` or non-color diagnostic formats; missing depfiles, missing output dirs, or non-regular outputs; or inputs/second scan change mid-compile. On a TTY, adds `-fdiagnostics-color=always` (keyed so logs never get terminal color).
 

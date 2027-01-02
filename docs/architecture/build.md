@@ -64,7 +64,7 @@ Zig still runs the script uncached; if Zig's generated global-cache file disappe
 
 ## C code and system libraries
 
-Gust discovers C headers and libraries from compiler reports and linker output, storing them as [notes](../../internal/zig/foreign.go) alongside the result—including negative search paths checked without finding a match. Hits require every noted file's content to match and every negative path to stay absent. Note keys cover args, project path, native system, and the C compiler Zig queries for libc.
+Gust discovers C headers and libraries from compiler reports and linker output, storing them as [notes](../../internal/zig/foreign.go) alongside the result, including negative search paths checked without finding a match. Hits require every noted file's content to match and every negative path to stay absent. Note keys cover args, project path, native system, and the C compiler Zig queries for libc.
 
 This observation path runs on the client. See [zig-c-code.md](../designs/zig-c-code.md) for exclusions and [ccodecheck](../../scripts/ccodecheck/main.go) for syscall-trace validation.
 
@@ -126,7 +126,7 @@ The client [records a patch base](../../internal/fleet/transport.go) once per mi
 
 [Protocol v9](../../internal/worker/wire.go) uses size-bounded control frames with a session sliding compression dictionary, solid `flate` batches for small missing inputs, and client-driven output fetches: clients skip locally verified outputs/large replies and send 8-byte base prefixes; workers resolve bases from sharded blob dirs and transmit the smallest of raw, `flate`, or binary delta. Intermediate LLVM `*_zcu.o` / `*_zcu.obj` files beside linked Zig outputs are skipped. Clients reject undeclared hash requests, validate replies before storing blobs, recheck local inputs, and never send host env. Workers compile in fresh dirs, recompile if stored output is corrupt, and verify manifests.
 
-Clean worker rejections leave streams reusable; broken connections drop the slot for the build, waking waiting jobs to run locally when the last slot fails. Cache entries do not attest worker identity—enroll trusted workers only.
+Clean worker rejections leave streams reusable. Broken connections drop the slot for the build, waking waiting jobs to run locally when the last slot fails. Cache entries do not attest worker identity. Enroll trusted workers only.
 
 ## One shim for several compilers
 

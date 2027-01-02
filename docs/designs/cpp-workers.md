@@ -58,7 +58,7 @@ Check [clock expansion](../research/clang-workers.md#clock-diagnostics) by exit 
 
 ### Eligible commands
 
-Accept single-source `-c` compiles whose expanded `@file` args all belong to known option families:
+Accept single-source `-c` compiles whose expanded `@file` args all belong to known option families. Optimization flags are the exact set `-O`, `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Og`, `-Ofast` and `-Oz`. Flags such as `-ObjC` stay on the original route.
 
 | Group | Examples | Treatment |
 | --- | --- | --- |
@@ -104,12 +104,12 @@ Per [cpp-and-linkers.md](../research/cpp-and-linkers.md#finding-what-a-compilati
 
 - Key and forward `CPATH`, `C_INCLUDE_PATH`, `CPLUS_INCLUDE_PATH`, `GCC_EXEC_PREFIX`, `COMPILER_PATH`, `SOURCE_DATE_EPOCH`, `LANG`, `LC_*`; exclude `DEPENDENCIES_OUTPUT`/`SUNPRO_DEPENDENCIES` and files containing `__DATE__`/`__TIME__`/`__TIMESTAMP__`.
 - Hash driver, `-print-prog-name` tools (resolved on `PATH`), loaded shared libs (e.g., `libLLVM`), built-in headers, version, target, GCC specs, and Clang auto-loaded configs; expand `-march=native`/`-mtune=native` via `-###`.
-- Worker compilers: `zig cc`/`zig c++` first (already verified), then matching GCC/Clang (never install system packages; report mismatch in `workers check`).
+- Worker compilers: ship the client's GCC or Clang by content. Never install system packages. Report a mismatch in `workers check`.
 - Materialize inputs at original absolute paths inside a networkless mount namespace (or fall back to `-ffile-prefix-map` and discard results with warnings); forward only keyed env vars; cache successes only; rerun compiler errors locally.
 
 ## Settings
 
-Planned: `GUST_CC=auto` (native first, then wrappers) vs `GUST_CC=wrappers` (default initially); explicit `ccache`/`sccache`/`distcc` always wins.
+Use the existing [worker and cache settings](../contracts/configuration.md). Enrolling workers enables eligible GCC and Clang compiles. Explicit `ccache`, `sccache` and `distcc` keep their own routes.
 
 ## Failure handling
 
@@ -117,19 +117,13 @@ Unknown options fall back to existing wrappers; mid-build header edits discard r
 
 ## Implementation steps
 
-**Milestone 1 (shipped for GCC on Linux x86-64, see [traditional.md](../cookbook/traditional.md#workers-for-c-and-c)).** Enrolling workers enables GCC without `GUST_CC`. Gust accepts options by family, rejects undeclared-file flags and retries locally after sandbox failures. It runs `-M` per compile with per-build file and stat caching, resolves `__has_include` and replaces `-march=native` via GCC specs. Workers write depfiles directly and preserve terminal colors. Silent compilations share cache entries. The initial PCH route compiled header text on workers, requiring the [consumer correction](#precompiled-header-consumers).
+**Milestone 1 (shipped for GCC on Linux x86-64, see [traditional.md](../cookbook/traditional.md#workers-for-c-and-c)).** Enrolling workers enables GCC. Gust accepts options by family, rejects undeclared-file flags and retries locally after sandbox failures. It runs `-M` per compile with per-build file and stat caching, resolves `__has_include` and replaces `-march=native` via GCC specs. Workers write depfiles directly and preserve terminal colors. Silent compilations share cache entries. The initial PCH route compiled header text on workers, requiring the [consumer correction](#precompiled-header-consumers).
 
-**Milestone 2 (`gust makepkg` shipped).** Remaining steps (local cache without workers, Clang):
-1. Option parser table and tests.
-2. Input discovery/action keys logged against `ccache`.
-3. Local cache behind `GUST_CC=auto`.
-4. `zig cc` worker execution.
-5. Matching GCC and Clang.
-6. Benchmark vs `ccache`/`distcc` on real projects before changing default.
+**Milestone 2 (`gust makepkg` shipped).** Local GCC and Clang caching and matching GCC and Clang workers are in use. Remaining: C++ modules and precompiled header creation.
 
 ## Checks
 
-Verify machine code, symbols, relocations, and debug info across C/C++, `x86_64`/`aarch64`, and opt levels; test header edit/add/delete/shadow (including system headers, symlinks, `__has_include`, `.gch`, mid-compile edits); vary every keyed env var; test `__FILE__`, `assert`, `__COUNTER__`, `#line`, byte-exact diagnostics/colors/exit codes, Make/Ninja depfiles (with spaces/`$`/`#`), worker loss at every stage, and unchanged wrapper tests under `GUST_CC=wrappers`.
+Verify machine code, symbols, relocations, and debug info across C/C++, `x86_64`/`aarch64`, and opt levels; test header edit/add/delete/shadow (including system headers, symlinks, `__has_include`, `.gch`, mid-compile edits); vary every keyed env var; test `__FILE__`, `assert`, `__COUNTER__`, `#line`, byte-exact diagnostics/colors/exit codes, Make/Ninja depfiles (with spaces/`$`/`#`), worker loss at every stage, and unchanged wrapper tests with explicit `ccache`, `sccache` or `distcc`.
 
 ## Measurement
 

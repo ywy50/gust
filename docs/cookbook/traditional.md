@@ -352,7 +352,7 @@ Kept local (with trace reason):
 - `__DATE__`/`__TIME__` without `SOURCE_DATE_EPOCH`, or `__TIMESTAMP__`
 - unenumerable inputs (`.incbin`/`.include`, complex `__has_include`)
 - non-default GCC `PATH` assemblers and external Clang assemblers
-- unverified targets, localized diagnostics and assembly outside the [supported CMake route](#preprocessed-assembly)
+- unverified targets, unknown flags such as `-ObjC`, localized diagnostics and assembly outside the [supported CMake route](#preprocessed-assembly)
 
 Worker failures fall back locally. Project-invoked `ccache` keeps its cache while Gust compiles misses. Configured `distcc` hosts or `CCACHE_PREFIX` disable this route. If a worker CPU lacks instructions used by the client's GCC binary, Gust warns once and compiles locally.
 
