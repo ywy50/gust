@@ -130,6 +130,20 @@ For Bazel and Buck2, `pass` describes delegation of the whole invocation and `co
 
 Gust caches pure Zig sources, declared modules, generated Zig sources in-project, `zig-pkg` packages, literal imports, `@embedFile` and, on [Linux clients](../designs/zig-c-code.md), C/C++/asm sources, libc and system libraries. Embed paths can also [join plain quoted strings](../designs/zig-workers.md#concatenated-embed-paths) with `++`. Other computed paths, symlinked or out-of-project Zig files, `@cImport` and unsupported flags pass through to Zig. Unverifiable compiler replies rerun the original command so real diagnostics appear.
 
+Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
+
+For those objects, [project include directories](../designs/zig-workers.md#project-include-directories) can use top-level `-I dir` or `-Idir` before the module boundary. Use clean project subdirectories and literal quoted or angle-bracket `.h` names. All headers must resolve in the project when using `-I`. Mixed bundled and project searches, external paths, per-file include flags and unresolved names keep the original local route.
+
+For local C compilation on Linux, Gust tracks [quoted include macros](../designs/zig-c-code.md#header-operands) defined in source or with `-D`. Adding a file beside the including source or in an earlier search directory invalidates a hit. A path used only as a string creates no dependency. Unresolved names, conflicting definitions and computed operands produce a `local` event with a reason and leave the result uncached.
+
+Gust [tracks header aliases](../designs/zig-c-code.md#header-paths-and-aliases) because `#pragma once` can process two identical copies differently from two names for one file. Leading parents such as `../config.h` require the actual lookup to agree with the cleaned path for each file found. Interior parents such as `sub/../config.h` leave the compilation uncached. Explicit C inputs and search directories with `..` pass through to Zig. Runtime paths such as `$ORIGIN/../lib` keep their original spelling and eligibility.
+
+On misses with C, C++ or assembly sources, Gust gives Zig a fresh local compiler cache. This prevents a [previous manifest](../research/zig-c-inputs.md#a-shadow-with-zigs-cache-retained) from hiding a new header. The global tool cache and requested output locations are unchanged.
+
+On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../designs/zig-c-code.md#translate-c-headers) locally. Look for `command` equal to `translate-c` in `local` and `hit` events. The input can be one project `.h` or `.c` file with ordinary include paths, simple macro names or decimal integer definitions, target, optimization, language standard and libc options. Other versions, computed macro values and unsupported flags stay with Zig. Direct `gust zig translate-c` and its stdout are unchanged.
+
+Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
+
 ### Zig builds without the cache
 
 | Command | Trace |
@@ -152,20 +166,6 @@ Gust caches pure Zig sources, declared modules, generated Zig sources in-project
 - **Changed `build.zig`:** Zig 0.17 reruns it. Zig 0.16 ignores the edit, with or without Gust.
 - **`--fuzz`:** the ordinary test program is cached. Zig alone compiles the second one with fuzzing instructions, as a `pass` with `unsupported argument "-ffuzz"`.
 - **`--listen=-`:** the protocol for editors, in Zig 0.17 only. Gust leaves standard input and output to Zig. Traces go to stderr.
-
-Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
-
-For those objects, [project include directories](../designs/zig-workers.md#project-include-directories) can use top-level `-I dir` or `-Idir` before the module boundary. Use clean project subdirectories and literal quoted or angle-bracket `.h` names. All headers must resolve in the project when using `-I`. Mixed bundled and project searches, external paths, per-file include flags and unresolved names keep the original local route.
-
-For local C compilation on Linux, Gust tracks [quoted include macros](../designs/zig-c-code.md#header-operands) defined in source or with `-D`. Adding a file beside the including source or in an earlier search directory invalidates a hit. A path used only as a string creates no dependency. Unresolved names, conflicting definitions and computed operands produce a `local` event with a reason and leave the result uncached.
-
-Gust [tracks header aliases](../designs/zig-c-code.md#header-paths-and-aliases) because `#pragma once` can process two identical copies differently from two names for one file. Leading parents such as `../config.h` require the actual lookup to agree with the cleaned path for each file found. Interior parents such as `sub/../config.h` leave the compilation uncached. Explicit C inputs and search directories with `..` pass through to Zig. Runtime paths such as `$ORIGIN/../lib` keep their original spelling and eligibility.
-
-On misses with C, C++ or assembly sources, Gust gives Zig a fresh local compiler cache. This prevents a [previous manifest](../research/zig-c-inputs.md#a-shadow-with-zigs-cache-retained) from hiding a new header. The global tool cache and requested output locations are unchanged.
-
-On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../designs/zig-c-code.md#translate-c-headers) locally. Look for `command` equal to `translate-c` in `local` and `hit` events. The input can be one project `.h` or `.c` file with ordinary include paths, simple macro names or decimal integer definitions, target, optimization, language standard and libc options. Other versions, computed macro values and unsupported flags stay with Zig. Direct `gust zig translate-c` and its stdout are unchanged.
-
-Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
 
 ## Uninstall
 

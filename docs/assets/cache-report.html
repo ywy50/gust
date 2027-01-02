@@ -940,8 +940,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
-   <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>The same store helps while you edit with <code>gust zig build --watch</code>. Undo a change and save. Your computer already has the earlier file, so nothing compiles.</p>
+   <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
   </div>
  </details>
  <details id="routing-pass">
