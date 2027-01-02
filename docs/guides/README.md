@@ -57,6 +57,6 @@ Read [what happens on a repeat Zig build](zig.md#will-the-next-build-go-back-to-
 
 1. Compare with a clean build using the original toolchain, target, flags and tests. Keep the build usable without Gust.
 2. Check the [trace](../contracts/cli.md) for completed `remote` events with **different workers** and `cached=false`. This proves which machines compiled which parts. The events alone do not establish that their work overlapped in time. A reservation may end in a local retry. Cache hits can leave all workers idle.
-3. Change one component and check which outputs rebuild. Measure both clean and incremental builds before keeping a new split. For small jobs, setup and transfers can cost more than local compilation.
+3. Change one component and check which outputs rebuild. Measure both a clean build and a rebuild after one edit before keeping a new split. [What an edit recompiles](../contracts/languages.md#what-an-edit-recompiles) depends on the language. For small jobs, setup and transfers can cost more than local compilation.
 
 For supported platforms, local-only compilers and builds delegated to other tools, see the [language support table](../contracts/languages.md). For connection failures, see [worker troubleshooting](../cookbook/troubleshooting.md).
