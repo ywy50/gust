@@ -258,21 +258,21 @@ func (e *Encoder) Encode(hash string, base, target []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Drop a stream as soon as compression replaced it, before the next
+	// stream is compressed and before the output buffer grows.
+	if ctrlFlate {
+		w.ctrl = bytes.Buffer{}
+	}
 	cDiff, diffFlate, err := maybeCompress(w.diff.Bytes(), level)
 	if err != nil {
 		return nil, err
 	}
+	if diffFlate {
+		w.diff = bytes.Buffer{}
+	}
 	cExtra, extraFlate, err := maybeCompress(w.extra.Bytes(), level)
 	if err != nil {
 		return nil, err
-	}
-
-	// Drop streams that compression replaced before the output buffer grows.
-	if ctrlFlate {
-		w.ctrl = bytes.Buffer{}
-	}
-	if diffFlate {
-		w.diff = bytes.Buffer{}
 	}
 	if extraFlate {
 		w.extra = bytes.Buffer{}

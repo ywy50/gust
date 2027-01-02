@@ -831,6 +831,7 @@ func (pl *Planner) queries(args, dirs []string, read []origin, add func(string) 
 			return fmt.Errorf("existence query for a computed name %.80s", name)
 		}
 	}
+	bodies, ready = nil, nil
 	for t := range tests {
 		candidates := dirs
 		if t.dir != "" {

@@ -264,6 +264,7 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		if err := c.writeOutputData(s, replyData, replyFile, replyBases); err != nil {
 			return err
 		}
+		replyData = nil
 	}
 	if len(fetch.Need) > 0 {
 		bases := resolveBases(fetch.Bases)
@@ -273,6 +274,7 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 				if err := c.writeOutputData(s, data, f, bases); err != nil {
 					return err
 				}
+				delete(snapshots, f.Hash)
 			} else if err := c.writeOutputBlob(s, s.Blob(f.Hash), f, bases); err != nil {
 				return err
 			}

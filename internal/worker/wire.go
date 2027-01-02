@@ -679,6 +679,7 @@ func (c *Conn) readBlob(s *store.Store, f store.File, allowedBases map[string]st
 			return fmt.Errorf("decode delta for %q: %w", f.Path, err)
 		}
 		defer releaseBuffer(decoded)
+		patch = nil
 		return s.PutChecked(f, bytes.NewReader(decoded), check)
 	default:
 		return fmt.Errorf("unknown blob mode %d for %q", mode, f.Path)
