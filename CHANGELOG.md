@@ -38,6 +38,7 @@
 
 ### Changed
 
+- On Linux, Zig C builds can now be cached when an `#include` names a macro that is undefined, has several definitions or uses angle brackets, as in mbedTLS and libpng. Gust watches [every header the macro could name](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions). Existing Linux C and system-library cache entries rebuild once.
 - Traces now report [every Zig build that stays with Zig](docs/contracts/cli.md#zig-builds-without-the-cache), with the reason. `gust zig build -fincremental` reports each compile step. Text `pass` lines name the step.
 - `make check` prints each skipped Go test, the skip count, and a skip line when Zig is missing for `zig fmt`. Pages freshness now treats worker wire, toolchain, slot and `scripts/build.sh` changes as view updates.
 - `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.

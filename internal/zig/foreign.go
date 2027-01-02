@@ -289,8 +289,8 @@ func (p Plan) Key() string {
 		Host, Dir string
 		LinkCache string `json:",omitzero"`
 	}{p.Action, p.Foreign.Host, p.Foreign.Dir, p.Foreign.linkCache})
-	// v3 lost parent traversals and treated header aliases as copies.
-	return store.Sum(append([]byte("gust-zig-foreign-v4\x00"), data...))
+	// v4 notes knew one definition per include macro.
+	return store.Sum(append([]byte("gust-zig-foreign-v5\x00"), data...))
 }
 
 // Local reports whether the action has to run on this machine.

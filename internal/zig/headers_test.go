@@ -110,6 +110,9 @@ func TestForeignNotesKeyMigration(t *testing.T) {
 	if old := store.Sum(append([]byte("gust-zig-foreign-v3\x00"), payload...)); p.Key() == old {
 		t.Fatal("old notes could miss changes in header identity")
 	}
+	if old := store.Sum(append([]byte("gust-zig-foreign-v4\x00"), payload...)); p.Key() == old {
+		t.Fatal("old notes knew one definition per include macro")
+	}
 	p.Foreign = nil
 	if p.Key() != p.Action.Key() {
 		t.Fatal("unrelated key changed")

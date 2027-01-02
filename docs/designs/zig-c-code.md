@@ -34,7 +34,7 @@ Move the Linux C request key to version 3. Older notes may lack a shadowing cand
 
 After splicing lines, distinguish actual directives and existence queries from comments, comparisons, format strings and other ordinary text. Collect literal names from `include`, `include_next`, `import`, `embed` and literal `__has_*` file queries. Keep the compiler's read list and search-directory checks. A quoted constant by itself must never cause a filesystem probe.
 
-For a bare include macro, retain its use directory. Resolve it after scanning the reported files and command-line definitions so report order cannot matter. Require an unambiguous quoted header and check the same search candidates as a literal at each use. Decline to store results with unresolved or computed directives. Keep translation and portable worker inputs literal-only.
+For a bare include macro, retain its use directory. Resolve it after scanning the reported files and command-line definitions so report order cannot matter. Check the same search candidates as a literal at each use. Decline to store results with [computed directives](#include-macros-with-several-or-no-definitions). Keep translation and portable worker inputs literal-only.
 
 For project `#if` and `#elif`, follow the identifiers through their possible replacement lists. If any expansion could paste tokens, leave the action uncached. This includes aliases defined in later reported files and helper macros from system headers. Visit each definition once to bound cycles. Token pasting used only to construct ordinary code need not disable caching.
 
@@ -43,6 +43,17 @@ After a Gust miss, [Zig's own cache can still select the old object](../research
 Retain the project cache location for `addConfigHeader`. Before compiling, snapshot a single regular `.h` in a declared `o/<digest>` include directory within bounded reads. Require the same content afterwards and on each hit. A digest-shaped directory alone confers no trust. Keep ambiguous, oversized or symlinked layouts on the ordinary timestamp checks.
 
 Use a harmless unrelated path in unit and compiler tests. Change its contents and require a hit. Edit the included header, shadow it beside the source and in an earlier include directory, and require misses with the expected program output. Check ambiguous input, restoration after undo and the pinned public survey. Compare dependency counts and scanner cost with version 2.
+
+### Include macros with several or no definitions
+
+C packages name optional headers through a macro, such as `#include MBEDTLS_USER_CONFIG_FILE`, and usually leave it undefined. Others pick one of several definitions by platform. Move the client request key to version 5 and accept both.
+
+- **No definition in any file the compiler read or on the command line.** The compile succeeded, so the directive was in a skipped branch. Names beginning with `__` stay uncached because the compiler can define them itself.
+- **Several definitions.** Treat every quoted or angle-bracket value as a name that the directive could use, and follow aliases to other macros. Each candidate gets the same search and absence checks as a literal name.
+- **Angle brackets.** The preprocessor expands words between the brackets. Accept the name only if none of its words is a macro in any scanned file or one that Clang predefines, such as `linux`.
+- **Anything else**, such as a function-like macro or a stringized argument, stays uncached.
+
+Add an unused definition, a macro without definition, an aliased angle-bracket name, its edit and its shadow to [ccodecheck](../../scripts/ccodecheck/main.go). Keep translation literal-only.
 
 ### Header paths and aliases
 
