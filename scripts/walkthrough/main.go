@@ -181,17 +181,12 @@ func enrolled(names ...string) func(*walk, result) error {
 	}
 }
 
-// distributes clears both caches and requires a fresh compile on each worker.
+// distributes edits every source and requires a fresh compile on each worker.
 func (w *walk) distributes(names []string) error {
-	cache, err := os.MkdirTemp(w.root, "cache-")
-	if err != nil {
-		return err
-	}
-	// Workers keep their own results. A new comment makes every input new.
 	if err := w.touch(); err != nil {
 		return err
 	}
-	r, err := w.bash(w.project, "rm -rf .zig-cache zig-out\ngust --trace=json zig build", "GUST_ROUTE=remote", "GUST_CACHE_DIR="+cache)
+	r, err := w.bash(w.project, "rm -rf .zig-cache zig-out\ngust --trace=json zig build", "GUST_ROUTE=remote")
 	if err != nil {
 		return err
 	}
@@ -207,6 +202,10 @@ func (w *walk) distributes(names []string) error {
 	}
 	if len(used) != len(names) || len(trace.Retries) != 0 {
 		return fmt.Errorf("expected a fresh compile on each of %v:\n%s", names, r.stderr)
+	}
+	// The workers find Zig on PATH. A download would mean another compiler.
+	if archives, err := filepath.Glob(filepath.Join(w.root, "workers/*/.cache/gust/worker/tools")); err != nil || len(archives) != 0 {
+		return fmt.Errorf("a simulated worker downloaded Zig: %v %v", archives, err)
 	}
 	return w.built()
 }

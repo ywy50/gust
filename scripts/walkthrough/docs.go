@@ -112,6 +112,10 @@ func (s schema) check(text string) error {
 }
 
 func (s schema) accepts(words []string) error {
+	// The help offers any installed shell, so the schema cannot list them.
+	if words[0] == "bash" || words[0] == "zsh" {
+		return nil
+	}
 	var match *described
 	group := false
 	path := strings.Join(words, " ") + " "
