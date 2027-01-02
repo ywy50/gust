@@ -780,6 +780,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>After a worker compiles an object, both machines can keep a copy. Removing Zig's project cache leaves Gust's client cache intact. A matching local copy avoids all worker traffic for that job, even with workers first.</p>
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
+    <p>Programs for Windows and macOS can contain their own filename. If you choose another output name, Gust never renames an earlier result. It compiles again for Windows and leaves macOS programs to Zig.</p>
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
    </div>
   </details>

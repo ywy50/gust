@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Direct Zig compiles for macOS and other Apple systems with `-femit-bin=PATH` match plain Zig. The signature of an Apple silicon program contains its filename, and Gust had signed the default name. A dynamic library contains the whole path as its install name, which Gust had replaced, so programs could fail to find it. Zig now compiles these alone, except programs that keep their default filename. It also compiles renamed static libraries alone with Zig 0.16, which labels their contents after the output.
 - GCC compiles can use workers and Gust's object cache on Ubuntu 24.04. Gust did not accept `/usr/libexec/gcc`, where that release keeps `cc1` and `cc1plus`, so every C and C++ compile stayed local.
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
