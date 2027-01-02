@@ -126,6 +126,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | [How to compare scheduling policies](designs/scheduling-experiments.md) | Planned |
 | [Prove Gust on real Zig projects](designs/project-coverage.md) | Implemented |
 | [Make the hot path do less](designs/hot-path.md) | In progress |
+| [Send large files at line speed](designs/large-uploads.md) | In progress |
 | [Check which changes the tests exercised](designs/change-coverage.md) | Implemented |
 | [A command line that explains itself](designs/cli.md) | In progress |
 | [Reuse Sortie sessions](designs/sessions.md) | Implemented |
