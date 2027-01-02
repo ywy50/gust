@@ -71,7 +71,8 @@ test('the rebuild view shows two distinct cache states and exports every supplie
   assert.match(el('task').textContent,/parses one JSON record.+258 fields/);
   assert.match(el('source').innerHTML,/19,775–20,270.+6,243,166/);
   // The answer and both sets of bars are visible without choosing a version.
-  assert.match(el('answer').innerHTML,/takes 339 ms instead of 225.86 s.+43 of 309 programs.+173.41 s/);
+  assert.match(el('answer').innerHTML,/43 of the 43.+43 of 309 numbered programs.+173.41 s.+339 ms.+225.86 s/);
+  assert.match(el('by-supplier').innerHTML,/Any worker.+43.+43.+0.+0.+Your computer.+266.+0.+253.+13/);
   assert.match(el('bars').innerHTML,/Old version.+204.35 s.+356 ms.+New version.+173.41 s.+339 ms/);
   assert.match(el('origin').textContent,/43 of 309.+43 of the 43.+43.37 s less/);
   assert.match(el('hits').innerHTML,/starts empty.+43.+272.+13.65%.+kept its files.+315.+100%/);
@@ -92,5 +93,6 @@ test('the rebuild view shows two distinct cache states and exports every supplie
   el('version').onchange({target:{value:'baseline'}});
   assert.match(el('permalink').href,/version=baseline/);
   assert.match(el('origin').textContent,/2 of 309.+2 of the 38/);
+  assert.match(el('by-supplier').innerHTML,/Any worker.+38.+2/);
   assert.match(el('hits').innerHTML,/starts empty.+2.+313.+0.63%/);
 });

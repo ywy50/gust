@@ -11,6 +11,28 @@ const sample=readFileSync('docs/reports/cache-discovery/fleet-baseline.jsonl','u
   .trim().split('\n').slice(0,4).map(r=>JSON.parse(r));
 const lines=rows=>rows.map(r=>JSON.stringify(r)).join('\n');
 const parse=rows=>trialRows(lines(rows),'baseline','fleet');
+test('compare matching trials without equating count matches with program identity',()=>{
+  const actual=readFileSync('docs/reports/cache-discovery/natural-candidate.jsonl','utf8')
+    .trim().split('\n').map(line=>JSON.parse(line));
+  assert.deepEqual(study.workerCounts(actual),{supplied:547,compiled:229,alreadyCached:318,local:16053,
+    completed:729,hits:551,reads:547,accepted:547,ordinary:4,matches:100,trials:100});
+  const rebuild=actual.filter(r=>r.Phase==='fresh');
+  rebuild[0].result_hits--;
+  rebuild[1].result_hits++;
+  assert.equal(study.workerCounts(actual).matches,98);
+  rebuild[0].Seed++;
+  assert.throws(()=>study.workerCounts(actual),/Unmatched/);
+});
+test('a worker may return another worker’s result or one whose original race the client won',()=>{
+  assert.deepEqual(study.supplierGroups('1123LLL','Ab1LdL2'),{
+    worker:{total:4,reused:2,local:1,remote:1},
+    client:{total:3,reused:1,local:1,remote:1}
+  });
+  assert.equal(study.supplierGroups('LL','aL').worker.total,0);
+  assert.throws(()=>study.supplierGroups('1','H'));
+  assert.throws(()=>study.supplierGroups('1','AB'));
+  assert.throws(()=>study.supplierGroups('9','A'));
+});
 test('accept only complete sanitized observations in trial order',()=>{
   assert.deepEqual(parse(sample),sample);
   assert.throws(()=>parse(sample.slice(1)));
@@ -319,10 +341,12 @@ test('offline report runs on all phases and routes without an external script',a
   }
   execute('?tab=cache');
   assert.match(elements.tag.textContent,/Main test. 100 pairs of trials/);
-  for(const text of ['reused 3.3% of the compile jobs','old version reused 0.1%','2.5% less time','8.5 times as much data','just 1.4% of it']){
+  for(const text of ['547 of 547','4 more cached','551 hits across 16,600 jobs (3.3%)','16,053 results','2.5% less time','8.5 times as much data']){
     assert.ok(elements.answer.innerHTML.includes(text),text);
   }
-  for(const text of ['23 of 16,600','551 of 16,600','7.96 s','7.76 s','0.99 MB','8.46 MB']){
+  assert.match(elements['count-match'].textContent,/229 new results.+318 cached.+1.4%.+16,400 keys.+100 of 100 trials/);
+  assert.match(elements['recovery-table'].innerHTML,/309 programs.+2 of 38 \(5.26%\).+43 of 43 \(100%\)/);
+  for(const text of ['23 of 16,600','551 of 16,600','23 of 300','551 of 729','547 of 547','7.96 s','7.76 s','0.99 MB','8.46 MB']){
     assert.ok(elements.summary.innerHTML.includes(text),text);
   }
   // The tables show every build and every test without choosing anything.

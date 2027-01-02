@@ -550,9 +550,10 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <div class="scroll" tabindex="0" role="region" aria-label="All cache hits and compilations"><table id="rebuild-hits"></table></div>
    </div>
   </details>
-  <details>
+  <details id="by-supplier">
    <summary>Who supplied each program the first time?</summary>
    <div class="inside">
+    <div class="scroll" tabindex="0" role="region" aria-label="Rebuild outcomes by original supplier"><table id="rebuild-by-supplier"></table></div>
     <p id="rebuild-sources"></p>
     <button id="rebuild-download">Download the program list as CSV</button>
    </div>
@@ -899,15 +900,29 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section>
   <div id="answer"></div>
   <div class="scroll" tabindex="0" role="region" aria-label="Main result"><table id="summary"></table></div>
-  <p class="note">We ran 100 of these builds with each version. This is one generated project on one set of machines. Other projects may behave differently. See <a href="?tab=caveats">costs and limits</a>.</p>
+  <p class="note">100 rebuilds per version, each with an empty local Gust store and 166 jobs. We know which fetches succeeded. <a href="#recovery">Only the newer experiments tracked individual programs.</a> See <a href="?tab=caveats">costs and limits</a>.</p>
+  <details id="denominators">
+   <summary>How can every fetch succeed when so few jobs hit?</summary>
+   <div class="inside">
+    <p id="count-match"></p>
+    <p>Automatic scheduling can compile on your computer when a local slot is available. A result saved only there is absent in a new checkout with an empty local store. The main test used direct connections. With an unopened SSH gateway, a free local slot can even bypass lookup.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-cache-discovery.md#which-results-could-have-been-reused">How the counts were checked</a></p>
+   </div>
+  </details>
+ </section>
+ <section id="recovery">
+  <h2>Did the same programs come back?</h2>
+  <p>The newer tests track each program. We count only programs originally supplied by workers, then check which came back from any worker cache.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Recovery of original worker programs"><table id="recovery-table" class="plain"></table></div>
+  <p class="note">One rebuild per version and project. Workers can lose or gain copies between builds. These counts exclude the six supporting jobs.</p>
  </section>
 
  <section>
   <h2>What changed in Gust</h2>
   <p>Gust can hand compile work to other machines. Each machine keeps a copy of the files it has compiled, in its own cache. Next time, it could simply send the finished file instead of compiling it again.</p>
   <p><b>The old version</b> picks a machine first and only then finds out whether that machine has the file. If not, the file is compiled again, even if another machine has it.</p>
-  <p><b>The new version</b> looks up which machine has the file and asks that one. That machine checks the file before sending it.</p>
-  <p class="note">The rest of this page uses three words. The <b>client</b> is the computer where you start the build. The <b>workers</b> are the four machines that help it. A <b>job</b> is one run of the compiler.</p>
+  <p><b>The new version</b> can ask a directory which workers reported a copy. The selected worker checks the file before sending it.</p>
+  <p class="note">The <b>client</b> starts the build. The <b>workers</b> are the four machines that help it. A <b>job</b> needs a compiler result. A hit satisfies that job without recompiling.</p>
  </section>
 
  <section>
@@ -1005,7 +1020,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>The other three tests build eight generated programs plus six related jobs, with eight jobs at a time and four Go threads on the client. In these tests the old version always ran first.</p>
    <p>Every measured build must produce the same installed files and program exit values as plain Zig. Each copy of the project has its own client cache. Worker caches and Zig's global cache are kept. No worker is told which results to hold.</p>
    <h3>How reuse is counted</h3>
-   <p>The share of reused jobs is every result from the client's or a worker's cache, divided by all jobs that could have been reused. Everything else had to be compiled, on the client or on a worker.</p>
+   <p>The overall hit rate divides results from the client's or a worker's cache by all cacheable jobs. That denominator includes jobs with no stored copy. Everything else had to be compiled on the client or on a worker.</p>
    <p>The share for workers alone divides reused worker results by all results workers returned. A worker that was asked may lose the race against the client. If no worker returned anything, there is no such share.</p>
    <h3>How versions are compared</h3>
    <p>Each old and new trial form a pair with the same number, source size and expected behavior. Their input numbers differ by 97, so the new version cannot reuse programs the old one just built. Shared files can still carry over.</p>

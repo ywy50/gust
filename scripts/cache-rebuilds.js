@@ -35,7 +35,7 @@ if(page==='rebuilds'){
     const compare=(name,show)=>[name,...pair.map(show)];
     if(pair.length)el('compare').innerHTML=table('Building the same code again when your computer starts empty.',
       ['','Old version','New version'],[
-        compare('Files workers made the first time and sent back now',r=>fmt(r.recovered)+' of '+fmt(r.remote)),
+        compare('Original worker programs recovered',r=>r.remote?fmt(r.recovered)+' of '+fmt(r.remote)+' ('+percent(r.recovered/r.remote)+')':'None supplied'),
         compare('Jobs reused',r=>fmt(r.hits)+' of '+fmt(size+6)),
         compare('Jobs compiled',r=>fmt(r.misses)),
         compare('Build time',r=>fmt(r.seconds)+' s'),
@@ -62,6 +62,10 @@ if(page==='rebuilds'){
     el('details').hidden=!fresh?.verified;
     if(!fresh?.verified) return;
     const r=fresh.reuse;
+    const groups=supplierGroups(result.origin,r.outcomes);
+    el('by-supplier').innerHTML=table('Each program appears once. The last three columns show the rebuild outcome.',
+      ['First supplier','Programs','Worker cache hit','Compiled on client','Compiled on worker'],
+      [['Any worker',groups.worker],['Your computer',groups.client]].map(([name,g])=>[name,...[g.total,g.reused,g.local,g.remote].map(fmt)]));
     const difference=fresh.WallUS-local.WallUS;
     const elapsed=difference===0?'the same time as':fmt(Math.abs(difference)/1e6)+(difference<0?' s less than':' s longer than');
     const recovered=result.remote?' That includes '+fmt(r.same+r.other)+' of the '+fmt(result.remote)+
@@ -80,9 +84,9 @@ if(page==='rebuilds'){
         counts('Your computer starts empty',r.allHits,r.misses),
         ...(clean?.verified?[counts('Your computer kept its files',clean.reuse.allHits,clean.reuse.misses)]:[])
       ]);
-    el('sources').textContent='Workers returned '+fmt(r.same)+' cached programs they had supplied on the first build. '+
-      fmt(r.other)+' came from a different worker. For '+fmt(r.client)+' worker hits, the client had supplied the original program. '+
-      'The first build records the accepted supplier, so it cannot tell us every machine that kept a copy.';
+    el('sources').textContent='The original worker returned '+fmt(r.same)+' cached programs. A different worker returned '+
+      fmt(r.other)+'. The client had supplied '+fmt(r.client)+' of the worker hits on the first build. '+
+      'We know whose result the build used. We cannot tell which other copies were still valid or faster to fetch at the time.';
     el('wire').textContent='The empty-client rebuild requested '+fmt(r.activity)+' workers. Gust looked up '+fmt(r.lookups)+
       ' keys, tried '+fmt(r.fetches)+' result reads and recorded '+fmt(r.stale)+' missing copies. It accepted '+
       fmt(r.reused)+' directory hits. Directory traffic was '+fmt(r.directory)+' bytes and accepted jobs transferred '+fmt(r.action)+' bytes.';
@@ -109,8 +113,12 @@ if(page==='rebuilds'){
       return;
     }
     const [plain,,fresh,clean]=run.replay;
-    el('answer').innerHTML='<b>If your computer kept its files, the build takes '+duration(clean.WallUS)+' instead of '+duration(plain.WallUS)+' with plain Zig.</b> '+
-      'If it starts empty, workers can send back what they made. Here that was '+fmt(fresh.reuse.hits)+' of '+fmt(size)+' programs, and the build took '+duration(fresh.WallUS)+'.';
+    const {worker}=supplierGroups(run.result.origin,fresh.reuse.outcomes);
+    const recovery=worker.total?'Workers returned '+fmt(worker.reused)+' of the '+fmt(worker.total)+' programs they originally supplied.':
+      'Workers supplied no programs on the first build.';
+    el('answer').innerHTML='<b>'+labels[run.side]+' with an empty client cache. '+recovery+'</b> '+
+      'Across the entire project, '+fmt(fresh.reuse.hits)+' of '+fmt(size)+' numbered programs came from worker caches. The build took '+
+      duration(fresh.WallUS)+'. With local Gust results it took '+duration(clean.WallUS)+'. Plain Zig took '+duration(plain.WallUS)+'.';
   }
   el('project').hidden=available.length<2;
   pills('rebuild-project','Which project?',available.map(({profile})=>[profile.trial,title(profile)]),trial);

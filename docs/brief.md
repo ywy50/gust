@@ -14,6 +14,7 @@ Gust (**Give Us Spare Threads**) brings ccache/distcc-style transparent caching,
 
 | Requirement | Home |
 | --- | --- |
+| Report worker cache recovery against work previously supplied by workers, alongside reuse across the whole build. Separate hits on earlier client results, new compilation, directory fetches and verified copies available at decision time. Say when the evidence cannot tell us what should have been reused. Update and verify every affected experiment page as the data arrives. | [Worker reuse denominators](reports/worker-cache-discovery.md#which-results-could-have-been-reused) |
 | Treat each benchmark as an experiment. State testable hypotheses, controls, units, predictions and contrary evidence before measuring. Preserve the protocol and report uncertainty, failures and results that disagree with the predictions. Identify exploratory analysis added later. | [Report template](templates/report.md) |
 | Define the work before showing its numbers. Explain what each generated program does, what counts as one program, record and field, and what is timed. Report measured source sizes and compiler CPU cost separately. Give counts and units instead of undefined size classes. | [Describing experiments](cookbook/documentation.md#keep-github-pages-current) |
 | Start GitHub Pages navigation with guides to Gust’s current behavior. Separate the guides visibly from the experiments, measurements and caveats. Keep that order on phones and with keyboard navigation. | [Pages navigation](cookbook/documentation.md#keep-github-pages-current) |
