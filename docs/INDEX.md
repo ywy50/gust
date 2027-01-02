@@ -38,7 +38,7 @@ audience: users, operators, contributors
 | Choose a command or interpret a trace | [CLI contract](contracts/cli.md) |
 | Follow a build from the client to an installed file | [Build architecture](architecture/build.md) |
 | Understand why work is split by compiler invocation | [Decision 0001](decisions/0001-compiler-boundary.md) |
-| See the releases ahead and what each needs | [Milestones](roadmaps/plan.md#milestones) |
+| See the releases ahead and what each needs | [Milestones](roadmaps/plan.md#milestones) · [Roadmap](https://ywy50.github.io/gust/?tab=roadmap) |
 | Understand why sessions stay open | [Decision 0003](decisions/0003-kept-sessions.md) |
 | Understand the use of Go's SIMD package | [Decision 0004](decisions/0004-simd-scanner.md) · [Measurements](reports/scanner.md) |
 | Understand the language split | [Decision 0002](decisions/0002-implementation.md) |
@@ -86,7 +86,7 @@ audience: users, operators, contributors
 | Toolchain verification costs | [Toolchain measurements](reports/toolchain.md) |
 | Hashing and gzip for transfers | [Transfer measurements](reports/codecs.md) |
 | Protocol v9 wire byte reduction (99%+) | [Wire measurements](reports/wire.md) |
-| Plan, targets, and history | [Roadmap](roadmaps/plan.md) · [Target projects](roadmaps/target-projects.md) · [Changelog](../CHANGELOG.md) |
+| Plan, targets, and history | [Roadmap](roadmaps/plan.md) · [Target projects](roadmaps/target-projects.md) · [Changelog](../CHANGELOG.md) · on GitHub Pages: [roadmap](https://ywy50.github.io/gust/?tab=roadmap), [target projects](https://ywy50.github.io/gust/?tab=targets), [changelog](https://ywy50.github.io/gust/?tab=changelog) |
 | Go toolchain adoption | [Go 1.27 adoption](roadmaps/go.md) |
 | Rehearse or install releases | [Release guide](../RELEASES.md) |
 | Contribute or report security issues | [Contributing](../CONTRIBUTING.md) · [Security policy](../SECURITY.md) |

@@ -2,6 +2,8 @@ import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFil
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {guides,languageTab} from './cache-guides.mjs';
+import {roadmapTab,targetsTab} from './cache-roadmap.mjs';
+import {changelogTab} from './cache-changelog.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 const root = 'docs/reports/cache-discovery';
@@ -503,6 +505,9 @@ export function build() {
   return read('docs/assets/cache-report.html')
     .replace('<!--gust-->',()=>read('docs/assets/logo-dark.svg'))
     .replace('<!--languages-->',()=>languageTab())
+    .replace('<!--roadmap-->',()=>roadmapTab())
+    .replace('<!--targets-->',()=>targetsTab())
+    .replace('<!--changelog-->',()=>changelogTab())
     .replace('/*study*/',()=>read('scripts/cache-study.js'))
     .replace('/*routing*/',()=>read('scripts/cache-routing.js'))
     .replace('/*render*/',()=>['render','sustained','architecture','scheduling','rebuilds','languages'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))

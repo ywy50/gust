@@ -253,7 +253,7 @@ make install-skill
 | See the CLI standards Gust draws on | [CLI Spec](https://clispec.dev/) · [Command Line Interface Guidelines](https://clig.dev/) |
 | Update or go back to an older version | [Update guide](docs/cookbook/update.md) · [Releases](RELEASES.md) · [Changelog](CHANGELOG.md) |
 | Build and verify reproducible outputs | [Reproducible builds](docs/cookbook/reproducible-builds.md) |
-| See what is planned | [Roadmap](docs/roadmaps/plan.md) · [Designs](docs/INDEX.md#designs) |
+| See what is planned | [Roadmap](https://ywy50.github.io/gust/?tab=roadmap) · [Detailed plan](docs/roadmaps/plan.md) · [Designs](docs/INDEX.md#designs) |
 | Work on Gust | [Contributing](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) · [Brief](docs/brief.md) |
 | Report a security problem | [Security](SECURITY.md) |
 | Browse everything | [Documentation index](docs/INDEX.md) · [Glossary](docs/glossary.md) |

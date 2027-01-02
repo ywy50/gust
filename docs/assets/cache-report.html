@@ -37,14 +37,14 @@ main section{padding:10px 0 36px}
 section+section,#study-costs+section{border-top:1px solid var(--line);padding-top:36px}
 
 .top{background:#092637}
-.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;width:min(1080px,100% - 40px)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;width:min(1370px,100% - 40px)}
 .top svg{display:block;width:84px;height:28px;margin:12px 0}
 .page-groups{display:flex;gap:19px;max-width:100%}
 .top nav{display:flex;position:relative;gap:0 15px;padding-top:27px;font-size:1rem}
 .top nav+nav{position:relative;padding-left:19px}
 .top nav+nav::before{content:"";position:absolute;inset:13px auto 13px 0;width:1px;background:#547181}
 .top nav span{position:absolute;top:12px;color:#86d7d2;font-size:.69rem;line-height:1.3;text-transform:uppercase;font-weight:700;letter-spacing:.12em}
-.top nav a{color:#d4e2eb;text-decoration:none;padding:5px 0 10px;border-bottom:3px solid transparent}
+.top nav a{white-space:nowrap;color:#d4e2eb;text-decoration:none;padding:5px 0 10px;border-bottom:3px solid transparent}
 .top nav a:hover{color:#fff}
 .top nav a[aria-current=page]{color:#fff;border-color:#5eead4}
 /* Stays beside the logo when the tabs wrap on phones. */
@@ -255,6 +255,39 @@ pre{margin:0 0 14px;padding:13px 15px;overflow-x:auto;background:#0f2733;color:#
 .machine>span:before{content:"Input: ";color:var(--muted)}
 .machine p{margin:6px 0 0;padding-top:6px;border-top:1px solid #0000001a;font-size:.95rem}
 
+.releases{list-style:none;margin:0;padding:0}
+.release{position:relative;padding:0 0 14px 34px}
+.release:before{content:"";position:absolute;left:5px;top:5px;width:15px;height:15px;border-radius:50%;border:3px solid #9fb1ba;background:#fff}
+.release:not(:last-child):after{content:"";position:absolute;left:12px;top:28px;bottom:0;width:2px;background:var(--line)}
+.release.next:before{border-color:var(--link);background:var(--link)}
+.release.released:before{border-color:var(--worker);background:var(--worker)}
+.release h3{font-size:1.2rem}
+.release h3 span{margin-right:6px;color:var(--muted);font-weight:500}
+.release>p{margin-bottom:6px}
+.release h4{margin:18px 0 6px}
+.release .inside ul:not(.tasks){margin:0;padding-left:20px}
+.release .inside ul:not(.tasks) li{margin-bottom:7px}
+.release .inside code{overflow-wrap:anywhere}
+.release details,.release details:last-of-type{border:0}
+.release summary{padding:5px 0;font-weight:600;font-size:.95rem;color:var(--link)}
+.release details[open]>summary{font-size:.95rem}
+.progress{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.95rem}
+.progress .bar{width:min(15rem,45%);height:10px}
+.progress i{background:var(--link)}
+.targets{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:10px}
+.targets li{padding:11px 14px;border:1px solid var(--line);border-radius:9px;line-height:1.4}
+.targets b,.targets span,.targets small{display:block}
+.targets span{color:var(--muted);font-size:.9rem}
+.targets small{margin-top:6px;color:var(--muted);font-size:.84rem}
+.targets .started{border-color:#7ccdb8;background:#effaf6}
+.targets .started small{color:#075947;font-weight:600}
+.tasks{list-style:none;margin:0 0 12px;padding:0}
+.tasks li{padding:5px 0 5px 27px;position:relative}
+.tasks li:before{position:absolute;left:2px;font-weight:700}
+.tasks .done:before{content:"✓";color:var(--worker)}
+.tasks .open:before{content:"○";color:var(--muted)}
+.tasks small{margin-left:9px;color:var(--muted)}
+
 /* The guides use the full header width, so options sit beside the picture. */
 header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-view):not([hidden])) .title,#routing-view,#scheduling-view,#architecture-view,#languages-view{width:min(1080px,100% - 40px)}
 header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-view):not([hidden])) .title{padding:30px 0 12px}
@@ -336,11 +369,24 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 #rebuilds-view .bar span{background:var(--client)}
 #rebuilds-view .bar .worker{background:var(--worker)}
 #rebuilds-view .bar .restore{background:#6145a5}
-@media(max-width:1140px){
+@media(max-width:1410px){
  .page-groups{order:1;width:100%}
  .top nav{padding-top:18px}
  .top nav span{top:3px}
  .top nav+nav::before{top:3px}
+}
+@media(max-width:1410px){
+ .page-groups{gap:16px}
+ .top nav{gap:0 13px;font-size:.94rem}
+ .top nav+nav{padding-left:16px}
+}
+/* One line per group, with its name in front. */
+@media(max-width:1170px){
+ .page-groups{flex-direction:column;gap:0}
+ .top nav{padding-top:0;align-items:baseline}
+ .top nav span{position:static;width:7.6rem}
+ .top nav+nav{padding-left:0;border-top:1px solid #2c4c5c}
+ .top nav+nav::before{display:none}
 }
 @media(max-width:840px){
  .top nav{flex-wrap:wrap;padding-top:3px}
@@ -397,6 +443,12 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <a id="sustained-link" href="?tab=sustained">Bigger builds</a>
     <a id="rebuilds-link" href="?tab=rebuilds">Rebuilds</a>
     <a id="caveats-link" href="?tab=caveats">Costs and limits</a>
+   </nav>
+   <nav aria-labelledby="project-label">
+    <span id="project-label">Project</span>
+    <a id="roadmap-link" href="?tab=roadmap">Roadmap</a>
+    <a id="targets-link" href="?tab=targets">Target projects</a>
+    <a id="changelog-link" href="?tab=changelog">Changelog</a>
    </nav>
   </div>
   <a class="repo" href="https://github.com/ywy50/gust" aria-label="Gust on GitHub" title="Gust on GitHub"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
@@ -740,6 +792,19 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <footer>
   <p><a href="https://github.com/ywy50/gust/tree/main/examples/zig-objects">Calculator sources</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/guides/zig.md#in-your-project">Split your own Zig build</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/guides/README.md">Other languages</a></p>
  </footer>
+</main>
+
+<main id="roadmap-view" class="wrap" hidden>
+<!--roadmap-->
+ <footer><p>This page comes from <a href="https://github.com/ywy50/gust/blob/main/docs/roadmaps/plan.md">the plan</a>, which has every task in detail.</p></footer>
+</main>
+<main id="targets-view" class="wrap" hidden>
+<!--targets-->
+ <footer><p>This page comes from <a href="https://github.com/ywy50/gust/blob/main/docs/roadmaps/target-projects.md">the list of target projects</a>, which also says what we check for each one.</p></footer>
+</main>
+<main id="changelog-view" class="wrap" hidden>
+<!--changelog-->
+ <footer><p>This page comes from <a href="https://github.com/ywy50/gust/blob/main/CHANGELOG.md">CHANGELOG.md</a>. <a href="https://github.com/ywy50/gust/releases">Download a release</a></p></footer>
 </main>
 
 <main id="caveats-view" class="wrap" hidden>
