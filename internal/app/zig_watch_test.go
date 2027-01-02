@@ -555,7 +555,7 @@ func TestZigWebInterfaceRebuild(t *testing.T) {
 }
 
 // Zig compiles the tests twice. Only the second program has the instructions
-// for fuzzing, and its coverage data names files of this machine.
+// for fuzzing, and Gust leaves it to Zig.
 func TestZigFuzz(t *testing.T) {
 	p := newZigProject(t, scratchOn(t, false), map[string]string{
 		"build.zig": `const std = @import("std");

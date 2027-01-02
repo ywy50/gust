@@ -200,11 +200,11 @@ func TestWholeZigBuildPassIsTracedOnce(t *testing.T) {
 	}
 	gust := gustBinary(t)
 	for _, tc := range []struct{ args, reason string }{
-		{"build --watch", "--watch stays with Zig"},
-		{"build run --webui=[::1]:0", "--webui stays with Zig"},
-		{"build test --fuzz", "--fuzz stays with Zig"},
-		{"build --listen=-", "--listen stays with Zig"},
-		{"build --watch -fincremental", "--watch stays with Zig"},
+		{"build --watch -fincremental", "-fincremental with --watch stays with Zig"},
+		{"build run --webui=[::1]:0 -fincremental", "-fincremental with --webui stays with Zig"},
+		{"build test --fuzz -fincremental", "-fincremental with --fuzz stays with Zig"},
+		{"build --listen=- -fincremental", "-fincremental with --listen stays with Zig"},
+		{"build --time-report", "--time-report stays with Zig"},
 		{"build-exe a.zig --listen=-", "an interactive compiler stays with Zig"},
 		{"build --help", ""},
 		{"version", ""},

@@ -115,12 +115,11 @@ func TestLocalOnly(t *testing.T) {
 func TestBuildsThatStayWithZig(t *testing.T) {
 	t.Setenv("ZIG_BUILD_RUNNER", "")
 	for _, tc := range []struct{ args, reason string }{
-		{"--watch", "--watch stays with Zig"},
-		{"--listen=-", "--listen stays with Zig"},
-		{"test --webui=[::1]:0", "--webui stays with Zig"},
-		{"test --fuzz=1K", "--fuzz stays with Zig"},
-		{"--time-report", "--time-report stays with Zig"},
-		{"-fincremental --watch", "--watch stays with Zig"},
+		{"-fincremental --watch", "-fincremental with --watch stays with Zig"},
+		{"-fincremental --listen=-", "-fincremental with --listen stays with Zig"},
+		{"test --webui=[::1]:0 -fincremental", "-fincremental with --webui stays with Zig"},
+		{"test --fuzz=1K -fincremental", "-fincremental with --fuzz stays with Zig"},
+		{"--watch --time-report", "--time-report stays with Zig"},
 		{"--zig-lib-dir lib", "--zig-lib-dir stays with Zig"},
 		{"--watch --help", ""}, // compiles nothing in the project
 		{"--fetch", ""},
@@ -129,9 +128,14 @@ func TestBuildsThatStayWithZig(t *testing.T) {
 			t.Errorf("%s: %t %q", tc.args, ok, reason)
 		}
 	}
-	for _, args := range []string{"", "-Doptimize=ReleaseSmall", "-- --watch", "-fincremental"} {
+	for _, args := range []string{"", "-Doptimize=ReleaseSmall", "-- --watch", "-fincremental", "--watch", "--listen=-", "--webui=[::1]:0", "test --fuzz=1K", "--watch -fincremental -fno-incremental"} {
 		if ok, reason := BuildSupported(strings.Fields(args)); !ok || reason != "" {
 			t.Errorf("rejected %q: %s", args, reason)
+		}
+	}
+	for args, want := range map[string]string{"": "", "test --fuzz=1K": "--fuzz", "--listen=-": "--listen", "-- --watch": ""} {
+		if got := LongRunning(strings.Fields(args)); got != want {
+			t.Errorf("%q waits because of %q, want %q", args, got, want)
 		}
 	}
 	t.Setenv("ZIG_BUILD_RUNNER", "custom")
