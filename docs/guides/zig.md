@@ -95,11 +95,23 @@ jq -se -f placement.jq zig-out/trace.jsonl
 
 Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile.
 
+## Rebuild after every edit
+
+Zig can keep watching your sources and rebuild when you save a file. Gust then uses its cache and workers for each rebuild.
+
+```sh
+gust --trace zig build --watch
+```
+
+Change `add.zig` and save. Only `add` and `calc` compile again. Undo the change and save. Both are a `hit`. Press Ctrl+C to stop.
+
+The cache and workers also serve `--webui`, `--fuzz` and the build server that editors start with `--listen=-`. See [what each of them reports](../contracts/cli.md#zig-builds-that-wait-for-edits).
+
 ## Limits
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.
 
-Zig compiles everything itself with `--watch`, `--webui`, `--fuzz` or `-fincremental`. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
+With `-fincremental`, Zig compiles everything itself. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
 
 Use this pattern for components with a small, stable interface. Generic functions and compile-time Zig types need their definitions available during compilation. Keep them in imported modules or expose a concrete, ABI-compatible function. Separate objects can reduce cross-module optimization and add transfer and linking costs. Measure a representative clean build and an edit before keeping the split.
 

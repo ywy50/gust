@@ -36,7 +36,8 @@ Common `pass` reasons (safe fallback to normal Zig; see [eligibility](../contrac
 | `unsupported argument` | Flag effect unknown to Gust |
 | `input changed during compilation` | Mid-build file edit |
 | `incremental compilation stays with Zig` | `-fincremental` or `incremental = true` in `build.zig` |
-| `--watch stays with Zig` or another flag | Zig runs [the whole build](../contracts/cli.md#zig-builds-without-the-cache) |
+| `Zig or its library changed since this build started` | Restart a build that [waits for edits](../contracts/cli.md#zig-builds-that-wait-for-edits) |
+| `-fincremental with --watch stays with Zig` or another flag | Zig runs [the whole build](../contracts/cli.md#zig-builds-without-the-cache) |
 
 C-code `local` messages beginning with `not cached` (output used, not stored):
 

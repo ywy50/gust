@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Gust no longer remembers the fingerprint of a Zig library edited in the last two seconds. Another quick edit could leave the same file times and reuse a result of the previous library.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
 - Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.
 - C, C++, Rust, Go and Zig compiles stay local when an input path names a credential file such as `id_rsa`, `id_ecdsa` or a `.ssh` directory, so those bytes are not sent to workers.
@@ -54,6 +55,8 @@
 - Linux Zig builds with C or system-library dependencies rebuild once. Gust now ignores ordinary string constants during header discovery and checks for a shadowing header beside each use of a quoted include macro. Compilation misses use a fresh Zig local cache for C, C++ and assembly so that a new header takes effect even with the project's existing cache.
 
 ### Added
+
+- `gust zig build` now uses the cache and workers [with `--watch`, `--webui`, `--fuzz` and the build server](docs/contracts/cli.md#zig-builds-that-wait-for-edits). Undoing an edit restores the earlier program. Builds that combine these with `-fincremental` stay with Zig.
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 

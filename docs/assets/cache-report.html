@@ -785,8 +785,16 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <details id="calc-pass">
    <summary>Which builds does Zig compile alone?</summary>
    <div class="inside">
-    <p>With <code>--watch</code>, <code>--webui</code>, <code>--fuzz</code> or an editor's build server, Gust starts Zig and stays out of the way. The trace has one <code>pass</code> event that names the flag.</p>
-    <p>With <code>-fincremental</code>, Zig keeps its own unfinished work for the next edit. Nobody else can use that, so every compile step is a <code>pass</code> event. A single step can also choose this in <code>build.zig</code>. Gust still caches the other steps.</p>
+    <p>Builds with <code>-fincremental</code>. Zig then keeps its own unfinished work for the next edit. Nobody else can use that, so every compile step is a <code>pass</code> event. A single step can also choose this in <code>build.zig</code>. Gust still caches the other steps.</p>
+    <p>Together with <code>--watch</code>, <code>--webui</code>, <code>--fuzz</code> or an editor's build server, Gust starts Zig and stays out of the way. The trace has one <code>pass</code> event that names both flags.</p>
+   </div>
+  </details>
+  <details id="calc-watch">
+   <summary>Can it rebuild whenever I save?</summary>
+   <div class="inside">
+    <p>Yes. Start <code>gust zig build --watch</code>. When you save <code>add.zig</code>, only <code>add.o</code> and <code>calc</code> are built again. Undo the change and both come from the cache.</p>
+    <p>If you save while a file is compiling, Gust throws that result away and compiles your latest code. If a worker disappears, your computer takes over. If you update Zig itself, Zig compiles alone until you restart the build.</p>
+    <p><code>--webui</code>, <code>--fuzz</code> and the build server in editors work the same way. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/cli.md#zig-builds-that-wait-for-edits">See the details</a>.</p>
    </div>
   </details>
   <details id="calc-scale">
@@ -933,6 +941,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
+   <p>The same store helps while you edit with <code>gust zig build --watch</code>. Undo a change and save. Your computer already has the earlier file, so nothing compiles.</p>
   </div>
  </details>
  <details id="routing-pass">
@@ -1019,6 +1028,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
+   <p>With <code>--watch</code>, one build can run for hours and follows the same rules after every edit. Gust can keep avoiding a worker that failed until you restart the build.</p>
   </div>
  </details>
  <details id="scheduling-modes">

@@ -134,10 +134,23 @@ Gust caches pure Zig sources, declared modules, generated Zig sources in-project
 
 | Command | Trace |
 | --- | --- |
-| `gust zig build` with `--watch`, `--webui`, `--fuzz`, `--listen`, `--time-report`, `--build-runner`, `--zig-lib-dir` or `ZIG_BUILD_RUNNER` | Zig runs the whole build. One `pass` event with `command` equal to `build` and the flag in `reason`. No summary |
+| `gust zig build -fincremental` with `--watch`, `--webui`, `--fuzz` or `--listen` | Zig runs the whole build. One `pass` event with `command` equal to `build` and both flags in `reason`. No summary |
+| `gust zig build` with `--time-report`, `--build-runner`, `--zig-lib-dir` or `ZIG_BUILD_RUNNER` | Zig runs the whole build. One `pass` event with `command` equal to `build` and the flag in `reason`. No summary |
 | `gust zig build-exe` or another direct compile with `--listen=-` | Zig runs the command. One `pass` event with the compiler command and a reason. No summary |
 | `gust zig build -fincremental` | One `pass` event per compile step with its `name`, except steps with `incremental = false` in `build.zig`. Gust requests no workers and no extra jobs |
-| `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others |
+| `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others. With `--watch` or `--webui`, Zig keeps that step's compiler running, so later rebuilds of the step have no event |
+
+### Zig builds that wait for edits
+
+`gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` uses the cache and workers for every rebuild. Each rebuilt step has its own event. The summary follows when the build ends.
+
+- **Undone edit:** a `hit`. Steps that an edit does not affect have no event.
+- **Edit during a compile:** Gust discards the result and Zig compiles the current sources. The step is a `pass` with `input changed during compilation`.
+- **Changed Zig or library:** every step is a `pass` with `Zig or its library changed since this build started`. Undo the change or restart the build to use the cache again.
+- **Lost worker:** a `retry`, then a `local` compile. Gust can keep avoiding that worker until you restart the build.
+- **Changed `build.zig`:** Zig 0.17 reruns it. Zig 0.16 ignores the edit, with or without Gust.
+- **`--fuzz`:** the ordinary test program is cached. Zig alone compiles the second one with fuzzing instructions, as a `pass` with `unsupported argument "-ffuzz"`.
+- **`--listen=-`:** the protocol for editors, in Zig 0.17 only. Gust leaves standard input and output to Zig. Traces go to stderr.
 
 Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
 
