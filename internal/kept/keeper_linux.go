@@ -231,7 +231,7 @@ func (k *keeper) lease(r Request) (*compiler, Update) {
 	if !store.ValidHash(r.Key) || len(r.Args) == 0 {
 		return nil, Update{Reason: "invalid request"}
 	}
-	why := "first edit"
+	why := "no compiler was running"
 	if c := k.compilers[r.Key]; c != nil {
 		if c.busy {
 			return nil, Update{Busy: true}

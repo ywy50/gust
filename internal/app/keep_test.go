@@ -192,7 +192,7 @@ func TestKeptCompilerFollowsEdits(t *testing.T) {
 		args        []string
 	}{
 		{"first build", func() {}, "unkept", "first build", nil},
-		{"body", edit("one", "two"), "kept", "started: first edit", nil},
+		{"body", edit("one", "two"), "kept", "started: no compiler was running", nil},
 		{"another body", edit("one", "three"), "kept", "updated", nil},
 		{"new function", edit("return 1;", "return helper();", "pub const code", "fn helper() u32 {\n    return 77;\n}\npub const code"), "kept", "updated", nil},
 		{"changed type", edit("u32", "struct { a: u64 }", "return 1", "return .{ .a = 1 << 40 }"), "kept", "updated", nil},
@@ -228,7 +228,7 @@ func TestKeptCompilerFollowsEdits(t *testing.T) {
 			}
 		}, "kept", "started: part.zig changed but kept", nil},
 		{"build option", func() {}, "unkept", "first build", []string{"-Dextra=5"}},
-		{"edit with the option", edit("one", "option"), "kept", "started: first edit", []string{"-Dextra=5"}},
+		{"edit with the option", edit("one", "option"), "kept", "started: no compiler was running", []string{"-Dextra=5"}},
 		{"back to the first build", func() {
 			p.write("data.txt", "data")
 			edit()()
@@ -436,5 +436,43 @@ func TestKeptCompilersStayLocal(t *testing.T) {
 	p.write("part.zig", strings.Replace(keepPart, "one", "four", 1))
 	if events, _ := keepBuild(t, p, gust); events["app"].Event != "kept" || used() {
 		t.Errorf("worker used: %t, %+v", used(), events)
+	}
+}
+
+func TestKeptCompilerDiscardsARace(t *testing.T) {
+	p, gust := newKeepProject(t)
+	p.env = append(p.env, "GUST_ZIG_KEEP=on")
+	keepBuild(t, p, gust)
+	p.write("part.zig", strings.Replace(keepPart, "one", "two", 1))
+	cmd := p.command(gust, "--trace=json", "zig", "build")
+	var log bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &log, &log
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// Both steps have recorded their inputs once their compilers run.
+	keepUntil(t, "both compilers started", func() bool { return len(processes(t, p.root, "-fincremental")) == 2 })
+	p.write("part.zig", strings.Replace(keepPart, "one", "three", 1))
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("%v\n%s", err, log.Bytes())
+	}
+	discarded := 0
+	for _, e := range traceEvents(t, log.Bytes()) {
+		if e.Event == "kept" {
+			t.Errorf("accepted a result for changed sources: %+v", e)
+		}
+		if e.Event == "unkept" && strings.HasPrefix(e.Reason, "input changed during compilation") {
+			discarded++
+		}
+	}
+	if discarded != 2 {
+		t.Errorf("%d results discarded\n%s", discarded, log.Bytes())
+	}
+	if got := behavior(t, filepath.Join(p.root, "project")); !strings.Contains(got, `"three`) {
+		t.Error(got)
+	}
+	p.write("part.zig", strings.Replace(keepPart, "one", "four", 1))
+	if events, _ := keepBuild(t, p, gust); !strings.HasPrefix(events["app"].Reason, "started") {
+		t.Errorf("reused a compiler after a race: %+v", events["app"])
 	}
 }

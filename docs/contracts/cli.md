@@ -140,7 +140,7 @@ With `GUST_ZIG_KEEP=on`, Gust keeps the Zig compiler of an edited step running. 
 | Build of a step | Trace |
 | --- | --- |
 | First build in this project, or with other build options | `unkept` with `first build of this step`, then the ordinary event |
-| First edit. The whole program compiles once | `kept`, `started: first edit` |
+| First edit. The whole program compiles once | `kept`, `started: no compiler was running` |
 | Later edits of Zig files | `kept`, `updated` and the number of updates |
 | Edit with a compile error | `kept`, ending in `compile errors`. The diagnostics come from an ordinary compiler |
 | A file was added or removed, or a file other than Zig source changed | `kept`, `started` and the cause |

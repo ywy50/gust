@@ -105,7 +105,7 @@ func TestUpdatesReuseOneCompiler(t *testing.T) {
 		inputs []Input
 		reason string
 	}{
-		{[]Input{zig}, "first edit"},
+		{[]Input{zig}, "no compiler was running"},
 		{[]Input{edited}, ""},
 		{[]Input{edited}, ""},
 		{[]Input{hidden}, "a.zig changed but kept its size and time"},
