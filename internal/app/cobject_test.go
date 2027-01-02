@@ -357,9 +357,9 @@ func TestPrivateCacheStaysPrivate(t *testing.T) {
 		args []string
 	}
 	static := []form{
-		{"demo.a", []string{"build-lib", "one.c"}},
-		{"demo.a", []string{"build-lib", "one.c", "second.cpp"}},
-		{"demo.a", []string{"build-lib", "one.c", "mixed.zig"}},
+		{"libdemo.a", []string{"build-lib", "one.c"}},
+		{"libdemo.a", []string{"build-lib", "one.c", "second.cpp"}},
+		{"libdemo.a", []string{"build-lib", "one.c", "mixed.zig"}},
 	}
 	others := []form{
 		{"demo.o", []string{"build-obj", "one.c"}},

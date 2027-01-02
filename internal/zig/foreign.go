@@ -292,8 +292,8 @@ func (p Plan) Key() string {
 		Host, Dir string
 		LinkCache string `json:",omitzero"`
 	}{p.Action, p.Foreign.Host, p.Foreign.Dir, p.Foreign.linkCache})
-	// v4 kept static libraries that named a private cache.
-	return store.Sum(append([]byte("gust-zig-foreign-v5\x00"), data...))
+	// v5 notes knew one definition per include macro.
+	return store.Sum(append([]byte("gust-zig-foreign-v6\x00"), data...))
 }
 
 // Local reports whether the action has to run on this machine.
@@ -477,10 +477,11 @@ type observer struct {
 	facts        map[string]Fact
 	scanned      map[string]bool
 	names        map[string]map[string]bool // header name -> directories of files that use it
-	macros       map[string]string          // empty for conflicting or computed definitions
+	macros       map[string][]string        // see define
 	uses         []headerUse
 	replacements map[string][]string
-	conditions   []string
+	conditions   []condition
+	probes       map[string]bool // macros that stand for __has_include
 	definitions  int
 	macroBytes   int
 	search       []string
@@ -515,7 +516,7 @@ func (p Plan) Observe(t Tool, r Report, log []byte, start time.Time, before map[
 		return nil, errors.New("Zig took this result from its own cache")
 	}
 	o := observer{p: p, t: t, start: start, before: before, facts: map[string]Fact{}, scanned: map[string]bool{},
-		names: map[string]map[string]bool{}, macros: map[string]string{}, libs: map[string]bool{}, search: p.Foreign.Search, libDirs: p.Foreign.LibDir}
+		names: map[string]map[string]bool{}, macros: map[string][]string{}, libs: map[string]bool{}, search: p.Foreign.Search, libDirs: p.Foreign.LibDir}
 	for _, def := range p.Foreign.defines {
 		name, body, _ := strings.Cut(def, "=")
 		o.define(name, body)
@@ -582,11 +583,12 @@ func (p Plan) Observe(t Tool, r Report, log []byte, start time.Time, before map[
 	}
 	// Definitions can occur after their uses in the compiler's file list.
 	for _, use := range o.uses {
-		header := o.macros[use.macro]
-		if header == "" {
-			return nil, fmt.Errorf("unresolved or computed include macro %s", use.macro)
+		if err := o.expand(use, map[string]bool{}); err != nil {
+			return nil, err
 		}
-		o.name(header, use.dir)
+	}
+	if err := o.renamedProbes(); err != nil {
+		return nil, err
 	}
 	if o.pastedCondition() {
 		return nil, errors.New("token pasting in a preprocessor condition")
@@ -676,8 +678,10 @@ func (o *observer) name(name, dir string) {
 	o.names[name][dir] = true
 }
 
+const hasOperand = `\s*\(\s*(?:"([^"\n]+)"|<([^>\n]+)>)\s*\)`
+
 var (
-	hasLiteral = regexp.MustCompile(`\b__has_(?:include|include_next|embed)\s*\(\s*(?:"([^"\n]+)"|<([^>\n]+)>)\s*\)`)
+	hasLiteral = regexp.MustCompile(`\b__has_(?:include|include_next|embed)` + hasOperand)
 	hasAny     = regexp.MustCompile(`\b__has_(?:include|include_next|embed)\b`)
 	hasGuard   = regexp.MustCompile(`\bdefined\s*\(?\s*__has_(?:include|include_next|embed)\b`)
 	assembly   = regexp.MustCompile(`incbin|\.include\b`)

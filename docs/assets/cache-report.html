@@ -782,6 +782,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>After a worker compiles an object, both machines can keep a copy. Removing Zig's project cache leaves Gust's client cache intact. A matching local copy avoids all worker traffic for that job, even with workers first.</p>
     <p>Gust compiles C code in an empty cache of its own, so Zig cannot pick up an outdated object. On Linux it also remembers every header the C code read and checks all of them before it reuses a result. If you edit a header or add one that hides another, the code compiles again.</p>
+    <p>That also works when the code picks a header through a macro, as mbedTLS and zstd do. Gust then watches every header the macro could mean.</p>
     <p>A clean build writes generated headers again. If their contents are the same as before, Gust still reuses the compiled result.</p>
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
     <p>Programs for Windows and macOS can contain their own filename. If you compile one directly and choose a name with <code>-femit-bin</code>, Gust never just renames an earlier result. It compiles again for Windows. For macOS it leaves renamed programs and all dynamic libraries to Zig.</p>
@@ -962,6 +963,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
    <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
+   <p>C code can choose a header with a macro, as in <code>#include CONFIG_FILE</code>. Gust then watches every header the macro could mean. Editing or adding one of them means a new compile.</p>
    <p>Try <b>Your computer has it</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
    <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store when you build with <code>--release</code>. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again, and so do programs. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
@@ -1041,7 +1043,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
    <p>In Rust builds without <code>--release</code>, your computer keeps any of your crates that it has compiled before, even with <b>Workers first</b>. Crates it has not compiled yet can go to a worker.</p>
    <p>A Rust crate that needs more than 8 GiB of files also stays on your computer. The trace names the largest folder. Large files that only lie beside the source do not count.</p>
-   <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
+   <p>One program is one job here, even with hundreds of modules. So is a library with many C files. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>
  <details id="scheduling-copies">
