@@ -13,7 +13,7 @@ Compile Cargo jobs on enrolled Sortie workers using the client's selected `rustc
 
 ## Current behavior
 
-Supports Linux x86-64 libraries, compatible proc macros/consumers, and executables/build scripts with supported native links. Cargo runs locally. Explicit wrappers take precedence, followed by installed sccache for local builds and Gust's local library cache.
+Supports Linux x86-64 libraries, proc-macro producers, and executables/build scripts with supported native links. A package that loads a procedural macro stays with local rustc unless named in `GUST_RUST_HERMETIC_PACKAGES`. Cargo runs locally. Explicit wrappers take precedence, followed by installed sccache for local builds and Gust's local library cache.
 
 ## Design
 

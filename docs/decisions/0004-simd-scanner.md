@@ -17,7 +17,7 @@ The original byte-at-a-time Zig source scanner ran ~21× slower than hashing on 
 1. Skip plain text to the next `/`, `\`, `"`, `'`, or `@` (only bytes starting comments, literals, or builtins).
 2. On x86-64, scan 32 bytes at a time via `simd/archsimd` gated on runtime AVX2 detection, preserving baseline x86-64 compatibility.
 3. Fall back to a lookup table on older x86-64, non-x86-64, and non-`simd` builds.
-4. Build releases with `GOEXPERIMENT=simd` (the only permitted experiment, and only with the pinned Go version).
+4. Build x86-64 releases with `GOEXPERIMENT=simd` (the only permitted experiment, and only with the pinned Go version).
 
 ## Consequences
 
