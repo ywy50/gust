@@ -44,6 +44,12 @@ On the [input with discovery](cache-discovery/inventory-5-candidate.jsonl), work
 | `part13` | Worker 1 | Saved result from worker 1 |
 | `part39` | Worker 2 | Saved result from worker 2 |
 
+## The 309-program rebuild
+
+The [build with discovery](cache-discovery/inventory-7-candidate.jsonl) reused **51 of 65 available programs (78.46%)**. The client compiled the remaining 14. All 51 fetch attempts succeeded. We cannot tell from a successful fetch how many other results the scheduler could have fetched.
+
+Of the 65 programs, 43 had originally come from workers and 22 from the client. The new build recovered 39 and 12 respectively. It had already gone through [one repeat](large-programs.md#rebuilding-the-309-programs) that recovered all 43 original worker programs. The 65 verified copies describe the later inspection only.
+
 ## What counts as available
 
 Suppose the client finished `part12` first. Worker 3 might have finished too and kept a copy. We include that program if we verify a copy before the next build. Conversely, if worker 3 supplied the original result and all copies disappeared, we exclude it.

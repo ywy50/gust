@@ -143,6 +143,18 @@ function renderInventory(loads){
   const recovered=r=>r.available?fmt(r.served)+' of '+fmt(r.available)+' ('+percent(r.served/r.available)+')':'No verified copies';
   const counts=table('Programs reused from a verified copy out of all available programs.',head,
     projects.map(p=>[fmt(p.profile.size)+' programs',...pair(p,recovered)]));
+  // Trial 7 had already been rebuilt once. Only this later inspection knew
+  // the number of verified copies. Keep the two histories distinct.
+  const repeat=records.find(run=>run.trial===7&&run.side==='candidate');
+  if(repeat&&['cache','rebuilds'].includes(page)){
+    const {recovery:r,rows}=repeat.inventory;
+    const {reuse}=rows[2];
+    const example=byId(page==='cache'?'available-example':'copies-example');
+    example.hidden=false;
+    example.textContent='The '+fmt(repeat.size)+' programs had already been rebuilt once. With discovery, '+
+      fmt(reuse.reused)+' of '+fmt(reuse.fetches)+' requests for saved files succeeded. The client still compiled '+
+      fmt(r.local)+' programs that had verified copies. Counting only requests would miss those local compilations.';
+  }
   if(page==='cache'){
     byId('availability').hidden=false;
     byId('available-table').innerHTML=counts;

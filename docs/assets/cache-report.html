@@ -676,6 +676,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <h2>How many saved programs did Gust reuse?</h2>
   <p>We checked all four workers before a separate rebuild. A program was available if at least one worker had a verified copy. We counted it once, even if several workers had it.</p>
   <table class="plain copy-counts" id="copies-table"></table>
+  <p id="copies-example" hidden></p>
   <p class="note">These programs each parse 258 JSON fields. Each version ran once per project with an empty local Gust cache. The workers kept their own files. Checking them can make later reads faster.</p>
   <details id="copy-outcomes">
    <summary>Which available programs did Gust compile again?</summary>
@@ -1054,6 +1055,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <h2>What was actually on the workers?</h2>
   <p>We checked all four caches before separate rebuilds. A program counts as available if a worker had a verified copy, even if the client supplied it the first time.</p>
   <table class="plain copy-counts" id="available-table"></table>
+  <p id="available-example" hidden></p>
   <p class="note">One rebuild per setting. These later checks cannot tell us what was available during the original 100 trials. <a href="?tab=rebuilds#verified-copies">See the checks and individual programs</a>.</p>
  </section>
 

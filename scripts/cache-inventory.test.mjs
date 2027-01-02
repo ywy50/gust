@@ -117,6 +117,7 @@ test('the reader can distinguish a pending check, no copies, and a matched hit i
   baseline.inventory={incomplete:true};
   render('rebuilds');
   assert.match(elements['copies-table'].innerHTML,/Check failed.+43 of 43 \(100%\)/);
+  assert.match(elements['copies-example'].textContent,/309 programs.+43 of 43 requests.+compiled 0 programs/);
   assert.match(elements['copies-times'].innerHTML,/12 ms.+173.41 seconds.+338.97 ms/);
   elements['copies-download'].onclick();
   assert.equal(file,'gust-worker-copies.csv');
