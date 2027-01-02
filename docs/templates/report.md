@@ -8,7 +8,7 @@ audience: contributors, agents
 
 A report preserves a measurement as it was on one day. Do not update its numbers later. Write a new report and link the two. See the [scanner report](../reports/scanner.md) for an example.
 
-Link the [measurement plan](design.md#measurement) at the revision committed before collection. Link subsequent amendments separately. For an exploratory pilot, state the question and limits. Keep hypotheses suggested by its results for a new test with independent inputs.
+Link the [measurement plan](design.md) at the revision committed before collection. Link subsequent amendments separately. For an exploratory pilot, state the question and limits. Keep hypotheses suggested by its results for a new test with independent inputs.
 
 ```markdown
 ---
