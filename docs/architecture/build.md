@@ -40,6 +40,8 @@ sequenceDiagram
 
 Direct `build-obj` shares the same plan, copying only the primary object to the requested path (leaving intermediate digest files behind).
 
+Windows programs and Apple signatures contain the output's filename. For direct compiles with `-femit-bin`, Gust [asks Zig for that name](../../internal/zig/outputs.go) and makes it part of the key. An Apple dynamic library whose name is not `libNAME.dylib` stays with Zig. [A test](../../internal/zig/outputs_test.go) compares renamed outputs with plain Zig byte for byte.
+
 ## Toolchain identity
 
 The pure-Zig fingerprint hashes the compiler, stdlib, compiler runtime, and support files while skipping `libc`, `libcxx`, `libcxxabi`, `libtsan`, and `libunwind` (which dominate cold metadata reads). If a compilation reports a dependency in a skipped tree, Gust discards the result and falls back to Zig. Any change in compiler binary, size, mode, mtime, or ctime invalidates the memoized identity.
