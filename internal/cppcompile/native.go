@@ -27,10 +27,6 @@ func (n Native) specs() string {
 		"}} %{mtune=native:%>mtune=native " + tune + "}\n\n"
 }
 
-func wantsNative(args []string) bool {
-	return slices.Contains(args, "-march=native") || slices.Contains(args, "-mtune=native")
-}
-
 func (t *Tool) frontendArgs(ctx context.Context, args ...string) ([]string, error) {
 	cmd := compilerCommand(ctx, t.Exe, append(args, "-###", "-E", "-x", "c", "/dev/null")...)
 	var log strings.Builder
