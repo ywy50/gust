@@ -30,10 +30,10 @@ byId('revisions').innerHTML=armNames.filter(arm=>data.revisions[arm]).map(link).
 byId('pilot-revisions').innerHTML=byId('revisions').innerHTML;
 const pages={
   rebuilds:['What happens when you rebuild?','We built the same Zig code with four workers and a new, empty Gust store on the client. Then we kept the local Gust results and deleted only the Zig project cache and installed files.'],
-  architecture:['How Gust works','Your computer (the client) can reuse a result or send work to another computer (a worker). One Zig build can span machines. A single compiler call cannot.'],
+  architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
   sustained:['Do workers speed up a bigger build?','We compare many small programs and fewer large ones on a client with four workers.'],
-  routing:['Where will Zig run?','Gust checks your computer’s cache first. On a miss, it can fetch a worker’s copy or compile on either machine.']
+  routing:['Where does each file come from?','A build needs one compiled file, add.o. Gust can reuse a copy, or have your computer or a worker compile it. Pick a situation to see what it does.']
 };
 const requestedPage=new URLSearchParams(location.search).get('tab');
 const page=Object.hasOwn(pages,requestedPage)?requestedPage:'cache';

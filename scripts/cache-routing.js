@@ -8,123 +8,137 @@ function zigPath({mode,client,connection,capacity,copy,worker}){
   })[mode]+' --trace=json zig build';
   const steps=[];
   const step=(who,label,why)=>steps.push({who,label,why});
-  const finish=(title,overview,event,cached=false,discovered=false)=>({
-    title,overview,steps,command,trace:{event,cached,...(discovered?{discovered:true}:{})}
+  const finish=(title,event,cached=false,discovered=false)=>({
+    title,steps,command,trace:{event,cached,...(discovered?{discovered:true}:{})}
   });
-  const local=(why,title='The client compiles add.zig')=>{
-    step('Client','Run Zig',why);
-    step('Client','Use add.o','Gust rechecks the inputs and saves the successful result locally. The build can link the object when its other inputs are ready.');
-    return finish(title,why,'local');
+  const local=(why,title='Your computer compiles the file')=>{
+    step('Client','Compile add.zig',why);
+    step('Client','Use add.o','Gust checks that the code has not changed meanwhile, keeps a copy for next time and gives the file to Zig.');
+    return finish(title,'local');
   };
   if(client==='hit'){
-    step('Client','Cache hit','The compiler, target, flags and inputs match a result already in the client’s Gust cache.');
-    step('Client','Restore add.o','Gust restores the verified object to Zig’s project cache. Even forced remote mode accepts this hit without contacting a worker.');
-    return finish('The client reuses its own copy',steps.at(-1).why,'hit',true);
+    step('Client','Copy found','The compiler, the options and the code all match a file Gust kept here.');
+    step('Client','Use add.o','Gust checks the copy and gives it to Zig. It asks no worker, even if you chose workers first.');
+    return finish('Your computer reuses its own copy','hit',true);
   }
-  step('Client','Cache miss','Zig needs add.o. The client starts the build and has no usable Gust result for this exact compilation.');
-  if(!auto&&mode!=='remote') return local('This setting keeps the job on the client. Gust skips both worker lookup and worker compilation.');
+  step('Client','No copy here','Zig needs add.o, and Gust has no matching copy on your computer.');
+  if(!auto&&mode!=='remote') return local('You told Gust to stay on this computer, so it does not ask any worker.');
   if(auto&&connection==='cold'&&capacity==='free')
-    return local('A local slot is free. Automatic mode takes it before opening an SSH gateway, even if the gateway lists a copy.');
+    return local('Your computer has room. Gust starts here before opening the gateway, even if a worker has a copy.');
 
   const listed=copy==='listed'||copy==='stale';
-  const directory=connection==='direct'?'The client checks its private directory.':
-    connection==='open'?'The client checks the directory over the open gateway.':
-    auto?'The client stays full past the short wait. Gust opens the gateway to check its directory.':
-    'Remote mode opens the gateway without waiting for a local slot.';
-  step('Directory',listed?'Try worker A':'No listing',directory+(listed?
-    ' Worker A previously returned this result. Gust asks for the object by key, without sending source code.':
-    ' No worker has reported a copy here. Gust can now schedule a compile.'));
+  const directory=connection==='direct'?'The list is on your computer.':
+    connection==='open'?'The list is on the gateway, which is already connected.':
+    auto?'Your computer stays busy, so Gust connects to the gateway to read its list.':
+    'You chose workers first, so Gust connects to the gateway right away to read its list.';
+  step('Directory',listed?'Points to worker A':'No entry',directory+(listed?
+    ' It says that worker A has returned this file before.':
+    ' It names no worker for this file, so Gust looks for a computer to do the job.'));
   if(listed&&worker==='offline'){
-    step('Worker A','Unreachable','The connection fails. Gust keeps the listing because the worker may still have the file.');
-    return local('Worker A is unreachable. Gust keeps the listing and uses the next free client slot.');
+    step('Worker A','No answer','The connection fails. The entry stays on the list, because worker A may still have the file.');
+    return local('Worker A cannot be reached. Your computer compiles the file as soon as it has room.');
   }
   if(copy==='stale')
-    step('Worker A','Copy gone','Worker A confirms the result is missing. Gust asks to remove only this version of the listing. This read cannot start Zig.');
+    step('Worker A','Copy gone','Worker A no longer has the file. Gust asks to remove the outdated entry from the list.');
 
   const discovered=copy==='listed';
   const cached=discovered||copy==='unlisted';
   if(discovered){
-    step('Worker A','Send copy','The worker checks the record and the object bytes, then sends the result. Neither machine needs to run Zig for this request.');
+    step('Worker A','Send add.o','Worker A checks its copy and sends it. You send no code, and nobody compiles anything.');
   }else{
     if(auto&&capacity==='free')
-      return local('With no verified worker copy, the free client slot gets the job before any worker submission.');
+      return local('Gust knows of no usable copy, and your computer has room. It gets the job before any worker.');
     if(worker==='offline'){
-      step('Worker A','Unreachable','The only enrolled worker cannot accept the job.');
-      return local('The only worker is unreachable. Gust uses the next available local slot, even in forced remote mode.');
+      step('Worker A','No answer','Worker A is the only worker, and it cannot be reached.');
+      return local('No worker can take the job. Your computer compiles the file as soon as it has room, even if you chose workers first.');
     }
-    const placement=auto?'The client is full and worker A gets a slot first. ':'Remote mode offers worker A the job even if the client has room. ';
-    step('Worker A',cached?'Find copy':'Run Zig',placement+(cached?
-      'The worker finds an unlisted copy in its store and returns add.o without compiling.':
-      'The worker checks its own store, requests missing inputs and runs Zig to make add.o.'));
+    const placement=auto?'Your computer is busy, so worker A gets the job. ':'You chose workers first, so worker A gets the job even if your computer has room. ';
+    step('Worker A',cached?'Copy found':'Compile add.zig',placement+(cached?
+      'It already has the file, although the list did not say so.':
+      'It has no copy, so it asks for the code it is missing and runs Zig.'));
     if(auto&&capacity==='late')
-      return local('After dispatch a client slot opens with no new work waiting. In this example the client runs Zig, finishes first and keeps its own result.',
-        'The client overtakes worker A');
+      return local('Your computer gets room while worker A is still busy. In this example it compiles the file too, finishes first and uses its own result.',
+        'Your computer overtakes worker A');
   }
   if(worker==='reject'){
-    step('Client','Reject result','Restoring the worker’s reply fails. Gust records a retry and does not advertise this result.');
-    return local('A local slot retries the job, even in forced remote mode. This example assumes the local build succeeds.',
-      'The client retries after a failed restore');
+    step('Client','File rejected','Your computer cannot restore the file from the reply. Gust does not use it.');
+    return local('Your computer compiles the file itself, even if you chose workers first. In this example that works.',
+      'Your computer compiles it after all');
   }
-  step('Client','Verify add.o','The client checks the reply, output bytes and current inputs, restores add.o and records A as a holder for future builds.');
-  const overview=discovered?steps[1].why:steps.at(-2).why;
-  return finish(cached?'Worker A sends its cached object':'Worker A compiles add.zig',overview,'remote',cached,discovered);
+  step('Client','Check add.o','Gust checks the file and that your code has not changed meanwhile. It keeps a copy here and notes that worker A has one.');
+  return finish(cached?'Worker A sends its copy':'Worker A compiles the file','remote',cached,discovered);
+}
+
+// Each situation lists what differs from the first one.
+const ordinary={client:'miss',connection:'direct',capacity:'busy',copy:'listed',worker:'ready'};
+const situations={
+  shared:{},own:{client:'hit'},busy:{copy:'empty'},free:{copy:'empty',capacity:'free'},
+  race:{copy:'empty',capacity:'late'},gone:{copy:'stale'},offline:{worker:'offline'},damaged:{worker:'reject'}
+};
+
+// What travels between the computers during one step.
+function movement(steps,i){
+  const {who,label}=steps[i], before=steps[i-1];
+  if(who==='Directory') return {lane:'directory',way:'round',text:'add.o?'};
+  if(who==='Worker A') return {lane:'worker',way:'out',text:before.label==='Points to worker A'?'add.o?':'job'};
+  if(['Check add.o','File rejected'].includes(label)) return {lane:'worker',way:'back',text:'add.o'};
+  return null;
 }
 
 function showZigPath(){
   const ui=name=>byId('routing-'+name);
-  const controls=['mode','client','connection','capacity','copy','worker'];
-  const icons={
-    Client:'M2 3h20v13H2z M12 16v4 M7 20h10',
-    Directory:'M4 6a8 3 0 1 1 16 0a8 3 0 1 1-16 0v12a8 3 0 1 0 16 0V6 M4 12a8 3 0 1 0 16 0',
-    'Worker A':'M3 3h18v7H3z M3 14h18v7H3z M7 6v1 M7 17v1'
-  };
-  const arrow='<svg aria-hidden="true" class="routing-arrow" viewBox="0 0 22 12"><path d="M1 6H20M15 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="4" cy="6" r="3.5" fill="currentColor"/></svg>';
-  const node=({who,label},i)=>{
-    const role=who==='Worker A'?'holder':who==='Directory'?'directory':'client-step';
-    return '<li class="'+role+'"><button><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="'+
-      icons[who]+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'+
-      who+'<b>'+label+'</b></button>'+(i?arrow:'')+'</li>';
-  };
-  let steps,buttons,position,timer,overview;
-  function display(i,playing=false){
-    clearTimeout(timer);
-    timer=undefined;
-    position=i;
-    const last=i===steps.length-1;
-    buttons.forEach((button,index)=>button.ariaCurrent=i===index?'step':null);
-    ui('current').textContent=i<0?'':(i+1)+' of '+steps.length+' · '+steps[i].who+'.';
-    ui('why').textContent=i<0?overview:steps[i].why;
-    ui('back').disabled=i<=0;
-    ui('next').disabled=last;
-    ui('all').disabled=i<0;
-    if(playing&&!last) timer=setTimeout(()=>display(i+1,true),5200);
-    ui('play').textContent=timer!==undefined?'Pause':last?'Replay':i<0?'Play':'Resume';
-  }
-  function update(){
-    const settings=Object.fromEntries(controls.map(name=>[name,ui(name).value]));
+  const places={Client:'client',Directory:'directory','Worker A':'worker'};
+  const names={Client:'Your computer',Directory:'The list','Worker A':'Worker A'};
+  const settings={mode:'auto',...ordinary};
+  let steps;
+  const load=player('routing',at=>{
+    for(const [who,place] of Object.entries(places)){
+      const used=steps.some(s=>s.who===who);
+      const latest=steps.findLast((s,i)=>s.who===who&&(at<0||i<=at));
+      const now=at>=0&&steps[at].who===who;
+      ui('at-'+place).className='station '+place+(!used?' unused':now?' now':!latest?' waiting':'')+
+        (now&&latest.label==='Compile add.zig'?' working':'');
+      ui('state-'+place).textContent=latest?latest.label:used?'…':'Not needed';
+    }
+    const move=at<0?null:movement(steps,at);
+    for(const lane of ['directory','worker']){
+      const active=move?.lane===lane;
+      ui('lane-'+lane).className='lane'+(active?' '+move.way:'')+(steps.some(s=>places[s.who]===lane)?'':' unused');
+      // A new element restarts the movement when two steps use one lane.
+      ui('lane-'+lane).innerHTML=active?'<i>'+move.text+'</i>':'';
+    }
+  });
+  function update(play){
     const result=zigPath(settings);
-    const pool=settings.client==='miss'&&['auto','remote'].includes(settings.mode);
+    const pool=settings.client==='miss'&&settings.mode!=='local';
+    const asks=result.steps.some(s=>s.who==='Directory');
     ui('capacity').disabled=!pool||settings.mode!=='auto';
     ui('connection').disabled=!pool;
-    ui('copy').disabled=ui('worker').disabled=!result.steps.some(s=>s.who==='Directory');
+    ui('copy').disabled=ui('worker').disabled=!asks;
+    for(const key of Object.keys(ordinary)) ui(key+'-'+settings[key]).checked=true;
+    for(const [name,change] of Object.entries(situations)){
+      const same=Object.entries({...ordinary,...change}).every(([key,value])=>settings[key]===value);
+      ui('situation-'+name).checked=same;
+    }
     steps=result.steps;
-    overview=result.overview;
     ui('command').textContent=result.command;
+    ui('alias').hidden=settings.mode!=='local';
     ui('trace').textContent=JSON.stringify(result.trace);
     ui('outcome').textContent=result.title;
-    ui('path').innerHTML=steps.map(node).join('');
-    buttons=ui('path').querySelectorAll('button');
-    buttons.forEach((button,i)=>button.onclick=()=>display(i));
-    const playing=timer!==undefined;
-    display(playing?0:-1,playing);
+    load(steps.map(({who,label,why})=>({title:names[who]+': '+label,text:why})),play);
+    // On narrow screens the picture sits below the options.
+    if(play&&matchMedia('(max-width:900px)').matches) ui('run').scrollIntoView();
   }
-  ui('play').onclick=()=>display(position===steps.length-1||position<0?0:position,timer===undefined);
-  ui('next').onclick=()=>display(position+1);
-  ui('back').onclick=()=>display(position-1);
-  ui('all').onclick=()=>display(-1);
-  for(const name of controls) ui(name).onchange=update;
-  update();
+  ui('situation').onchange=({target})=>{
+    Object.assign(settings,ordinary,situations[target.value]);
+    update(true);
+  };
+  for(const key of ['mode',...Object.keys(ordinary)]) ui(key).onchange=({target})=>{
+    settings[key]=target.value;
+    update(true);
+  };
+  update(false);
 }
 
-if(typeof module!=='undefined') module.exports={zigPath};
+if(typeof module!=='undefined') module.exports={zigPath,situations,ordinary,movement};
 else if(page==='routing') showZigPath();

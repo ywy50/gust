@@ -129,7 +129,9 @@ scripts/headless.sh node --test scripts/cache-*.test.mjs
 scripts/headless.sh node scripts/cache-report.mjs .scratch/site
 ```
 
-Checked 2027-01-02 in offline headless Chromium at 320, 375, 768, 860 and 1,280 px. Open `.scratch/site/index.html?tab=routing`, start playback, change the worker cache to **Stale listing** and the status to **Restore fails**. The new path starts at step one, rejects the worker result and retries locally. Check keyboard pause and resume, full-width labels, expanded details and a client hit after switching to **Force remote**. With reduced motion the active step changes without a moving arrow.
+Readers pick one of eight named situations and who should compile. **Mix your own situation** exposes every condition. `--local` and `GUST_WORKERS=off` follow the same path as `GUST_ROUTE=local`, so the page names them in the text instead of offering them as choices. Picking an option plays its path. With reduced motion the picture changes without playback.
+
+Open `.scratch/site/index.html?tab=routing` offline in headless Chromium. Pick **The worker lost the file**, then under **Mix your own situation** let worker A's file be unusable. The new path starts at step one, rejects the result and compiles locally. Check keyboard selection with the arrow keys, pause and resume, 320 px and desktop widths, and a client copy combined with **Workers first**.
 
 ### Cancellation after dispatch
 

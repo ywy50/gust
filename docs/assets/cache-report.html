@@ -27,10 +27,10 @@ section+section,#study-costs+section{border-top:1px solid var(--line);padding-to
 .top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;width:min(1080px,100% - 40px)}
 .top svg{display:block;width:84px;height:28px;margin:12px 0}
 .page-groups{display:flex;gap:26px;max-width:100%}
-.top nav{display:flex;flex-wrap:wrap;align-content:start;gap:0 19px;padding-top:13px;font-size:1rem}
+.top nav{display:flex;position:relative;gap:0 19px;padding-top:27px;font-size:1rem}
 .top nav+nav{position:relative;padding-left:26px}
 .top nav+nav::before{content:"";position:absolute;inset:13px auto 13px 0;width:1px;background:#547181}
-.top nav span{width:100%;color:#86d7d2;font-size:.69rem;line-height:1.3;text-transform:uppercase;font-weight:700;letter-spacing:.12em}
+.top nav span{position:absolute;top:12px;color:#86d7d2;font-size:.69rem;line-height:1.3;text-transform:uppercase;font-weight:700;letter-spacing:.12em}
 .top nav a{color:#d4e2eb;text-decoration:none;padding:5px 0 10px;border-bottom:3px solid transparent}
 .top nav a:hover{color:#fff}
 .top nav a[aria-current=page]{color:#fff;border-color:#5eead4}
@@ -111,95 +111,139 @@ footer{border-top:1px solid var(--line);margin-top:20px;padding:20px 0 48px;colo
 footer p{margin:0 0 6px}
 .revs{display:flex;flex-wrap:wrap;gap:4px 20px}
 
-#routing-view code{overflow-wrap:anywhere}
-.routing-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;margin:0 0 20px}
-.routing-settings label{color:var(--muted);font-size:.91rem}
-.routing-settings select{display:block;width:100%;color:var(--ink);margin-top:4px;padding:8px}
-.routing-settings select:disabled{background:var(--soft);cursor:default;color:var(--muted)}
-#routing-path{display:flex;gap:26px;padding:0;list-style:none;margin:12px 0 16px}
-#routing-path li{flex:1;position:relative;min-width:0;--tone:#255792;--wash:#eef5fe}
-#routing-path .holder{--tone:#076954;--wash:#e9f6f3}
-#routing-path .directory{--tone:#63448a;--wash:#f4effa}
-#routing-path button{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;height:100%;padding:12px 2px;background:var(--wash);color:var(--tone);border:2px solid transparent;font-size:.9rem;line-height:1.35}
-#routing-path button:hover{border-color:currentColor}
-#routing-path b{color:var(--ink)}
-#routing-path [aria-current=step]{border-color:currentColor;box-shadow:0 0 0 2px #fff,0 0 0 3px currentColor}
-#routing-path li:has([aria-current=step])~li button{background:var(--soft);color:var(--muted)}
-.routing-arrow{position:absolute;width:22px;top:calc(50% - 6px);right:calc(100% + 2px);color:var(--muted)}
-.routing-arrow circle{visibility:hidden}
-#routing-path [aria-current=step]+svg{color:var(--tone)}
-@media(prefers-reduced-motion:no-preference){
- #routing-path [aria-current=step]+svg circle{visibility:visible;animation:send-object .9s ease-in-out both}
- @keyframes send-object{from{transform:translateX(0)}to{transform:translateX(14px)}}
-}
-.routing-playback{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.routing-playback button{padding:6px 12px}
-#routing-play{min-width:5em;background:var(--ink);color:white;border-color:var(--ink)}
-#routing-current{font-weight:700}
-#routing-caption{min-height:5em}
-.routing-command{background:var(--soft);padding:12px 14px;border-left:3px solid var(--client);margin-bottom:10px;font-size:.95rem;text-wrap:balance}
-@media(max-width:760px){
- header:has(~#routing-view:not([hidden])) .title{padding-top:20px;padding-bottom:8px}
- header:has(~#routing-view:not([hidden])) #subtitle{font-size:1rem;line-height:1.5}
- #routing-view .note{line-height:1.5}
- #routing-outcome{font-size:1.22rem}
- .routing-settings{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .routing-settings select{font-size:.9rem;padding:8px 3px}
- #routing-path{flex-direction:column;gap:17px}
- #routing-path button{flex-direction:row;gap:10px;padding:8px 12px;font-size:1rem}
- #routing-path b{margin-left:auto}
- .routing-arrow{width:17px;top:-13px;right:auto;left:calc(50% - 8px);transform:rotate(90deg)}
- .routing-playback{gap:6px}
- .routing-playback button{padding:6px 9px}
-}
-@media(max-width:420px){
- .routing-settings select{font-size:.86rem}
- #routing-path button{font-size:.92rem}
- .routing-playback button{padding:6px 7px}
-}
+/* Options are visible radio buttons, each with a plain explanation. */
+.options{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
+.options legend{font-weight:700;padding:0;margin-bottom:8px}
+.options label{display:block;position:relative;padding:9px 12px;border:1px solid #b9c5cc;border-radius:8px;cursor:pointer;line-height:1.35}
+.options b,.options span{display:block}
+.options span{color:var(--muted);font-size:.86rem;margin-top:2px}
+.options input{position:absolute;opacity:0;pointer-events:none}
+.options label:hover{border-color:var(--ink)}
+.options label:has(:checked){background:#e8f2fa;border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+.options label:has(:focus-visible){outline:3px solid #df8624;outline-offset:2px}
+.list{gap:0}
+.list label{border-radius:0;margin-top:-1px;padding:7px 12px}
+.list label:has(:checked),.list label:hover{z-index:1}
+.list legend+label{border-radius:8px 8px 0 0}
+.list label:last-child{border-radius:0 0 8px 8px}
+.list b{font-size:.97rem}
+.pills{display:flex;flex-wrap:wrap;margin-bottom:20px}
+.pills legend{float:left;width:100%;margin:0}
+.pills label{padding:5px 13px;border-radius:20px}
+.pills b{font-weight:500;font-size:.95rem}
+.pills:disabled{opacity:.45}
+.pills:disabled label{cursor:default;border-color:#b9c5cc}
 
-/* The two columns are independent compiler calls. The paths meet on the client. */
-.calc-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px 18px}
-.calc-controls label{display:grid;gap:4px;font-size:.9rem;font-weight:600}
-.calc-controls select{font-weight:400}
-.calc-controls .choices{margin:0 0 0 auto}
-#calc-play{min-width:6em;background:#0b5c8a;border-color:#0b5c8a;color:white}
-#calc-play:hover{background:#092637}
-#calc-example{margin:12px 0 16px}
+.playback{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.primary{min-width:7.2em;background:var(--link);border-color:var(--link);color:#fff;font-weight:600}
+.primary:hover{background:#092637}
+.run-list{list-style:none;margin:0;padding:0}
+.run-list button{display:block;position:relative;width:100%;padding:8px 10px 8px 44px;border:0;border-radius:8px;background:none;text-align:left;line-height:1.45}
+.run-list button:hover{background:var(--soft)}
+.run-list button:before{content:attr(data-number);position:absolute;left:8px;top:8px;width:25px;height:25px;border-radius:50%;background:#e3eaee;text-align:center;font-weight:700;font-size:.85rem;line-height:25px}
+.run-list b,.run-list span{display:block}
+.run-list span{color:var(--muted);font-size:.92rem}
+.run-list .now button{background:#e8f2fa}
+.run-list .now button:before{background:var(--link);color:#fff}
+.run-list .done button:before{content:"✓";background:#d6f0e8;color:#075947}
+.run-list .next{opacity:.5}
+
+.calc-choices{display:grid;grid-template-columns:3fr 2fr;gap:28px}
+#calc-route{grid-template-columns:repeat(3,1fr)}
+#calc-code{grid-template-columns:repeat(2,1fr)}
+.calc-run{display:grid;grid-template-columns:3fr 2fr;gap:28px;align-items:start}
 #calc-flow{margin:0;text-align:center;line-height:1.4}
-.calc-graph{padding:16px 8px 10px;background:var(--soft);border-radius:8px}
+.calc-graph{padding:18px 8px;background:var(--soft);border-radius:10px}
 .calc-graph b,.calc-graph small{display:block}
-.calc-graph small{font-size:.9rem}
+.calc-graph small{font-size:.88rem}
+.calc-graph [data-at]{transition:opacity .25s}
 .calc-paths{display:grid;grid-template-columns:1fr 1fr}
-.calc-box{margin:auto;width:fit-content;padding:5px 8px;border:2px solid transparent;border-radius:6px}
-.calc-node{width:min(15rem,93%);background:#e5efff;color:#183f72}
-.calc-node[data-kind=worker]{background:#d6f5ec;color:#075947}
-.calc-node[data-kind=cache]{background:#fff0d4;color:#724407}
-.calc-graph code{font-size:1rem}
-.calc-down{display:block;position:relative;margin:auto;width:2px;height:21px;background:#718b97}
-.calc-down:after{content:"";position:absolute;bottom:1px;left:-4px;width:8px;height:8px;border-right:2px solid #718b97;border-bottom:2px solid #718b97;transform:rotate(45deg)}
-.calc-join{position:relative;width:50%;margin:auto;height:18px;border:solid #718b97;border-width:0 2px 2px;border-radius:0 0 12px 12px}
+.calc-box{margin:auto;width:fit-content;padding:5px 14px;border:2px solid #cfd9df;border-radius:8px;background:#fff}
+.calc-node{position:relative;overflow:hidden;width:min(15rem,93%);padding-block:8px 10px;background:#e5efff;border-color:#9dbcea;color:#183f72}
+.calc-node[data-kind=worker]{background:#d6f5ec;border-color:#7ccdb8;color:#075947}
+.calc-node[data-kind=cache]{background:#fff0d4;border-color:#e5bd75;color:#724407}
+.calc-link{width:min(19rem,95%)}
 .calc-output{font-size:1.15rem}
-#calc-caption{margin-top:14px;text-align:left;line-height:1.5}
-#calc-flow[data-step="1"] .calc-source,
-#calc-flow[data-step="2"] .calc-node,
-#calc-flow[data-step="3"] .calc-object,
-#calc-flow[data-step="4"] .calc-link,
-#calc-flow[data-step="5"] .calc-output{border-color:var(--link);box-shadow:0 0 0 3px #0b5c8a18}
+.calc-down{display:block;position:relative;margin:3px auto;width:2px;height:30px;background:#9fb1ba}
+.calc-down:after{content:"";position:absolute;bottom:1px;left:-4px;width:8px;height:8px;border:solid #9fb1ba;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.calc-join{position:relative;width:50%;margin:4px auto 0;height:18px;border:solid #9fb1ba;border-width:0 2px 2px;border-radius:0 0 12px 12px}
+.calc-join+.calc-down{margin-top:0;height:22px}
+#calc-flow[data-step="1"] :is([data-at="2"],[data-at="3"],[data-at="4"],[data-at="5"]),
+#calc-flow[data-step="2"] :is([data-at="3"],[data-at="4"],[data-at="5"]),
+#calc-flow[data-step="3"] :is([data-at="4"],[data-at="5"]),
+#calc-flow[data-step="4"] [data-at="5"]{opacity:.18}
+#calc-flow[data-step="1"] .calc-box[data-at="1"],#calc-flow[data-step="2"] .calc-box[data-at="2"],
+#calc-flow[data-step="3"] .calc-box[data-at="3"],#calc-flow[data-step="4"] .calc-box[data-at="4"],
+#calc-flow[data-step="5"] .calc-box[data-at="5"]{box-shadow:0 0 0 4px #0b5c8a2b}
+
+/* The guides use the full header width, so options sit beside the picture. */
+header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title,#routing-view,#architecture-view{width:min(1080px,100% - 40px)}
+header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:30px 0 12px}
+:is(#routing-view,#architecture-view) .inside{max-width:820px}
+#routing-view code{overflow-wrap:anywhere}
+.routing-grid{display:grid;grid-template-columns:20rem 1fr;gap:36px;align-items:start}
+.routing-choices{display:grid;gap:22px}
+/* Stays in view while readers change conditions further down. */
+.routing-run{position:sticky;top:12px}
+.routing-command{background:var(--soft);padding:12px 14px;border-left:3px solid var(--client)}
+.scene{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(64px,.9fr) minmax(0,1.1fr);gap:16px 0;margin-bottom:16px;padding:20px;background:var(--soft);border-radius:10px}
+.station{--tone:#255792;--wash:#e5efff;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:13px 8px 15px;border:2px solid var(--tone);border-radius:10px;background:#fff;color:var(--tone);text-align:center;line-height:1.35;transition:opacity .25s,background .25s}
+.station.client{grid-row:span 2}
+.station.directory{--tone:#63448a;--wash:#f0e9f9}
+.station.worker{--tone:#076954;--wash:#d6f5ec}
+.station small{color:var(--muted);font-size:.84rem}
+.station strong{margin-top:8px;padding:2px 11px;border-radius:12px;background:var(--wash);color:var(--ink);font-size:.9rem}
+.station.now{background:var(--wash);box-shadow:0 0 0 4px #0b5c8a2b}
+.station.now strong{background:#fff}
+.station.waiting{opacity:.6}
+.station.unused,.lane.unused{opacity:.3}
+.lane{position:relative}
+.lane:before{content:"";position:absolute;top:50%;left:6px;right:6px;border-top:2px dashed #9fb1ba}
+.lane i{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);padding:3px 9px;border-radius:6px;background:var(--ink);color:#fff;font:600 .85rem ui-monospace,monospace;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
- #calc-flow[data-step="2"] .calc-source+.calc-down:before,
- #calc-flow[data-step="3"] .calc-node+.calc-down:before,
- #calc-flow[data-step="4"] .calc-join+.calc-down:before,
- #calc-flow[data-step="5"] .calc-link+.calc-down:before{
-  content:"";position:absolute;left:-4px;top:-3px;width:10px;height:10px;background:var(--link);border-radius:50%;animation:calc-travel .9s ease-in-out forwards
- }
- @keyframes calc-travel{from{transform:translateY(0);opacity:1}to{transform:translateY(21px);opacity:0}}
- #calc-flow[data-step="4"] .calc-join:before,#calc-flow[data-step="4"] .calc-join:after{
-  content:"";position:absolute;bottom:-6px;width:10px;height:10px;background:var(--link);border-radius:50%;animation:calc-return .95s ease-in-out forwards
- }
+ .lane.out i{animation:send 1.1s ease-in-out both}
+ .lane.back i{animation:send 1.1s ease-in-out reverse both}
+ .lane.round i{animation:ask 1.4s ease-in-out both}
+ .working:after,#calc-flow[data-step="2"] .calc-node[data-at="2"]:not([data-kind=cache]):after,
+ #calc-flow[data-step="4"] .calc-link:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:currentColor;transform-origin:left;animation:work 1.4s linear both}
+ .worker.working:after{animation:work .6s .9s linear both}
+ #calc-flow:not([data-step="0"]) .calc-down:before,.calc-join:before,.calc-join:after{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--link)}
+ #calc-flow[data-step="2"] .calc-down[data-at="2"]:before,#calc-flow[data-step="3"] .calc-down[data-at="3"]:before,
+ #calc-flow[data-step="5"] .calc-down[data-at="5"]:before{content:"";left:-5px;animation:drop .7s ease-in both}
+ #calc-flow[data-step="4"] .calc-join:is(:before,:after){content:"";bottom:-7px;animation:join .8s ease-in-out both}
  #calc-flow[data-step="4"] .calc-join:after{direction:rtl}
- #calc-flow[data-step="4"] .calc-join+.calc-down:before{animation-delay:.95s;opacity:0}
- @keyframes calc-return{from{inset-inline-start:0}to{inset-inline-start:calc(50% - 5px);opacity:0}}
+ #calc-flow[data-step="1"] .calc-source,#calc-flow[data-step="3"] .calc-object,#calc-flow[data-step="5"] .calc-output{animation:arrive .6s ease-out both}
+ #calc-flow:is([data-step="3"],[data-step="5"]) .calc-box{animation-delay:.5s}
+}
+@keyframes send{from{left:0}to{left:100%}}
+@keyframes ask{0%,100%{left:0}45%,55%{left:100%}}
+@keyframes work{from{transform:scaleX(0)}}
+@keyframes drop{from{top:-6px}to{top:24px;opacity:0}}
+@keyframes join{from{inset-inline-start:-7px}to{inset-inline-start:calc(50% - 6px)}}
+@keyframes arrive{from{opacity:0;transform:translateY(-12px)}}
+@media(max-width:900px){
+ .routing-grid{grid-template-columns:1fr;gap:20px}
+ .routing-run{position:static}
+ .routing-choices .list{grid-template-columns:1fr 1fr;gap:8px}
+ .routing-choices .list label{border-radius:8px;margin:0}
+ .list legend{grid-column:1/-1}
+ #calc-route{grid-template-columns:1fr}
+ #calc-code{grid-template-columns:1fr;align-content:start}
+ .calc-choices{grid-template-columns:1fr 1fr;gap:14px}
+}
+@media(max-width:700px){
+ .routing-choices .list span,.calc-choices span{display:none}
+ .options label{padding:8px 10px}
+ .options b{font-size:.92rem}
+ .playback button{flex:1;padding-inline:4px}
+ .primary{min-width:6.4em}
+ .scene{padding:12px 8px}
+ .station{padding:10px 3px}
+ .station strong{padding:2px 7px;font-size:.84rem}
+ .calc-run{grid-template-columns:1fr;gap:12px}
+ .calc-node{padding-inline:4px}
+ /* Keep the current step right under the picture. */
+ .run-list.started li:not(.now){display:none}
 }
 .rebuild-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:12px;line-height:1.4}
 .rebuild-line strong{white-space:nowrap}
@@ -212,10 +256,13 @@ footer p{margin:0 0 6px}
 #rebuilds-view .pickers select{display:block;margin-top:4px}
 @media(max-width:1060px){
  .page-groups{order:1;width:100%}
- .top nav{padding-top:3px}
+ .top nav{padding-top:18px}
+ .top nav span{top:3px}
  .top nav+nav::before{top:3px}
 }
 @media(max-width:840px){
+ .top nav{flex-wrap:wrap;padding-top:3px}
+ .top nav span{position:static;width:100%}
  .page-groups{flex-direction:column;gap:0}
  .top nav+nav{padding:10px 0 0;border-top:1px solid #547181}
  .top nav+nav::before{display:none}
@@ -224,15 +271,6 @@ footer p{margin:0 0 6px}
  body{font-size:16px}
  .top nav{gap:0 14px;font-size:.88rem}
  .top nav a{padding-block:6px}
- .calc-controls{gap:12px}
- .calc-controls label{flex:1;min-width:0}
- .calc-controls select{min-width:0;padding-inline:6px}
- .calc-controls .choices{width:100%;margin:0}
- .calc-controls button{flex:1}
- .calc-node,.calc-object{padding-inline:2px}
- .calc-node small{min-height:2.8em;display:grid;align-items:center}
- .calc-graph small{font-size:.84rem}
- .calc-graph code{font-size:.97rem}
  #tests tr{display:grid;grid-template-columns:repeat(4,1fr)}
  #tests tr>:first-child{grid-column:1/-1;border:0;padding-bottom:0}
  #tests thead th:first-child{display:none}
@@ -456,44 +494,51 @@ footer p{margin:0 0 6px}
 
 <main id="architecture-view" class="wrap" hidden>
  <section aria-label="Build one calculator">
-  <div class="calc-controls">
-   <label>Where to compile<select id="calc-route"><option value="remote">Workers first</option><option value="auto">Automatic</option><option value="local">Client only</option></select></label>
-   <label>What to build<select id="calc-code"><option value="original">Original code</option><option value="edit">Edit addition</option></select></label>
-   <div class="choices" role="group" aria-label="Follow the build">
-    <button id="calc-play">Play</button><button id="calc-step">Step</button><button id="calc-reset">Reset</button>
-   </div>
+  <p>This example builds a small calculator from two files, <code>add.zig</code> and <code>mul.zig</code>. Different computers can compile them at the same time. Pick an option to see what happens.</p>
+  <div class="calc-choices">
+   <fieldset id="calc-route" class="options">
+    <legend>Who should compile?</legend>
+    <label><input type="radio" name="calc-route" id="calc-route-remote" value="remote" checked><b>Workers first</b><span>Two other computers take one file each</span></label>
+    <label><input type="radio" name="calc-route" id="calc-route-auto" value="auto"><b>Automatic</b><span>Your computer and a worker share the work</span></label>
+    <label><input type="radio" name="calc-route" id="calc-route-local" value="local"><b>Only your computer</b><span>Nothing is sent away</span></label>
+   </fieldset>
+   <fieldset id="calc-code" class="options">
+    <legend>What are you building?</legend>
+    <label><input type="radio" name="calc-code" id="calc-code-original" value="original" checked><b>The first build</b><span>Neither file has been compiled yet</span></label>
+    <label><input type="radio" name="calc-code" id="calc-code-edit" value="edit"><b>After one change</b><span>You edited <code>add.zig</code>, not <code>mul.zig</code></span></label>
+   </fieldset>
   </div>
-  <p id="calc-example" class="note"></p>
-  <figure id="calc-flow" aria-label="Two independent objects become one executable">
+  <div class="playback" role="group" aria-label="Play the example">
+    <button id="calc-play" class="primary">Play</button><button id="calc-back">Back</button><button id="calc-step">Step</button><button id="calc-reset">Reset</button>
+   </div>
+  <div class="calc-run">
+  <figure id="calc-flow" aria-label="Two files compiled separately become one program">
    <div class="calc-graph">
-    <b>Client starts one calculator build</b>
     <div class="calc-paths">
      <div>
-      <div class="calc-box calc-source"><code>add.zig</code></div>
-      <span class="calc-down"></span>
-      <div class="calc-box calc-node" id="calc-add-site"><b id="calc-add-place"></b><small>Compile addition</small></div>
-      <span class="calc-down"></span>
-      <div class="calc-box calc-object"><b><code>add.o</code></b><small id="calc-add-file"></small></div>
+      <div class="calc-box calc-source" data-at="1"><code>add.zig</code></div>
+      <span class="calc-down" data-at="2"></span>
+      <div class="calc-box calc-node" id="calc-add-site" data-at="2"><b id="calc-add-place"></b><small id="calc-add-action"></small></div>
+      <span class="calc-down" data-at="3"></span>
+      <div class="calc-box calc-object" data-at="3"><code>add.o</code><small id="calc-add-file"></small></div>
      </div>
      <div>
-      <div class="calc-box calc-source"><code>mul.zig</code></div>
-      <span class="calc-down"></span>
-      <div class="calc-box calc-node" id="calc-mul-site"><b id="calc-mul-place"></b><small id="calc-mul-action"></small></div>
-      <span class="calc-down"></span>
-      <div class="calc-box calc-object"><b><code>mul.o</code></b><small id="calc-mul-file"></small></div>
+      <div class="calc-box calc-source" data-at="1"><code>mul.zig</code></div>
+      <span class="calc-down" data-at="2"></span>
+      <div class="calc-box calc-node" id="calc-mul-site" data-at="2"><b id="calc-mul-place"></b><small id="calc-mul-action"></small></div>
+      <span class="calc-down" data-at="3"></span>
+      <div class="calc-box calc-object" data-at="3"><code>mul.o</code><small id="calc-mul-file"></small></div>
      </div>
     </div>
-    <div class="calc-join"></div>
-    <span class="calc-down"></span>
-    <div class="calc-box calc-link">
-     <b>Client verifies both objects</b>
-     Zig links them with <code>main.zig</code> to make <code>calc</code>
-    </div>
-    <span class="calc-down"></span>
-    <div class="calc-box calc-output">Run <code>calc</code> on the client → <strong id="calc-result"></strong></div>
+    <div class="calc-join" data-at="4"></div>
+    <span class="calc-down" data-at="4"></span>
+    <div class="calc-box calc-node calc-link" data-kind="client" data-at="4"><b>Your computer</b><small>checks both files and joins them with <code>main.zig</code></small></div>
+    <span class="calc-down" data-at="5"></span>
+    <div class="calc-box calc-output" data-at="5"><code>calc</code> prints <strong id="calc-result"></strong></div>
    </div>
-   <figcaption id="calc-caption" role="status" aria-atomic="true"></figcaption>
   </figure>
+  <ol id="calc-list" class="run-list" aria-label="What happens, step by step"></ol>
+  </div>
  </section>
  <section>
   <h2>Inside the build</h2>
@@ -566,81 +611,100 @@ footer p{margin:0 0 6px}
 </main>
 
 <main id="routing-view" class="wrap" hidden>
- <section aria-label="Interactive routing example">
-  <p class="note">Try the <a href="?tab=architecture">calculator</a> with one worker. Your computer (the client) needs the object file <code>add.o</code> for <code>add.zig</code>.</p>
-  <div class="routing-settings">
-   <label>Route setting
-    <select id="routing-mode">
-     <option value="auto">Automatic</option>
-     <option value="remote">Force remote</option>
-     <option value="local">Local only</option>
-     <option value="flag">--local</option>
-     <option value="off">Workers off</option>
-    </select>
-   </label>
-   <label>Client Gust cache
-    <select id="routing-client">
-     <option value="miss">Empty</option>
-     <option value="hit">Exact copy</option>
-    </select>
-   </label>
-   <label>Worker cache
-    <select id="routing-copy">
-     <option value="listed">Listed copy</option>
-     <option value="empty">No copy</option>
-     <option value="stale">Stale listing</option>
-     <option value="unlisted">Unlisted copy</option>
-    </select>
-   </label>
-   <label>Client capacity
-    <select id="routing-capacity">
-     <option value="busy">All slots busy</option>
-     <option value="free">Slot free</option>
-     <option value="late">Free later</option>
-    </select>
-   </label>
-   <label>Connection
-    <select id="routing-connection">
-     <option value="direct">Direct</option>
-     <option value="cold">Cold gateway</option>
-     <option value="open">Open gateway</option>
-    </select>
-   </label>
-   <label>Worker status
-    <select id="routing-worker">
-     <option value="ready">Available</option>
-     <option value="offline">Unreachable</option>
-     <option value="reject">Restore fails</option>
-    </select>
-   </label>
+ <section class="routing-grid" aria-label="Interactive routing example">
+  <div class="routing-choices">
+   <fieldset id="routing-situation" class="options list">
+    <legend>What is the situation?</legend>
+    <label><input type="radio" name="routing-situation" id="routing-situation-shared" value="shared" checked><b>A worker has the file</b><span>It compiled the same code before</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-own" value="own"><b>You have the file</b><span>You built the same code before</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-busy" value="busy"><b>Nobody has it, you are busy</b><span>Your computer has no room for another job</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-free" value="free"><b>Nobody has it, you have room</b><span>Your computer can start right away</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-race" value="race"><b>Nobody has it, you get room later</b><span>A worker has already started</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-gone" value="gone"><b>The worker lost the file</b><span>Gust still expects a copy there</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-offline" value="offline"><b>The worker is offline</b><span>Gust expects a copy but cannot connect</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-damaged" value="damaged"><b>The file cannot be used</b><span>The worker sends it, but it fails the check</span></label>
+   </fieldset>
+   <fieldset id="routing-mode" class="options list">
+    <legend>Who should compile?</legend>
+    <label><input type="radio" name="routing-mode" id="routing-mode-auto" value="auto" checked><b>Automatic</b><span>Gust picks a computer. This is the default</span></label>
+    <label><input type="radio" name="routing-mode" id="routing-mode-remote" value="remote"><b>Workers first</b><span>Use a worker even if you have room</span></label>
+    <label><input type="radio" name="routing-mode" id="routing-mode-local" value="local"><b>Only your computer</b><span>Never ask a worker</span></label>
+   </fieldset>
+  <details id="routing-custom">
+  <summary>Mix your own situation</summary>
+  <div class="inside">
+   <p>Change one condition at a time. A grey row makes no difference right now.</p>
+   <fieldset id="routing-client" class="options pills">
+    <legend>Does your computer have the file?</legend>
+    <label><input type="radio" name="routing-client" id="routing-client-miss" value="miss" checked><b>No</b></label>
+    <label><input type="radio" name="routing-client" id="routing-client-hit" value="hit"><b>Yes</b></label>
+   </fieldset>
+   <fieldset id="routing-copy" class="options pills">
+    <legend>Does worker A have it?</legend>
+    <label><input type="radio" name="routing-copy" id="routing-copy-listed" value="listed" checked><b>Yes, and the list says so</b></label>
+    <label><input type="radio" name="routing-copy" id="routing-copy-unlisted" value="unlisted"><b>Yes, but it is not on the list</b></label>
+    <label><input type="radio" name="routing-copy" id="routing-copy-stale" value="stale"><b>No, but the list says so</b></label>
+    <label><input type="radio" name="routing-copy" id="routing-copy-empty" value="empty"><b>No</b></label>
+   </fieldset>
+   <fieldset id="routing-capacity" class="options pills">
+    <legend>Does your computer have room?</legend>
+    <label><input type="radio" name="routing-capacity" id="routing-capacity-busy" value="busy" checked><b>No</b></label>
+    <label><input type="radio" name="routing-capacity" id="routing-capacity-free" value="free"><b>Yes</b></label>
+    <label><input type="radio" name="routing-capacity" id="routing-capacity-late" value="late"><b>Not now, but soon</b></label>
+   </fieldset>
+   <fieldset id="routing-connection" class="options pills">
+    <legend>How do you reach worker A?</legend>
+    <label><input type="radio" name="routing-connection" id="routing-connection-direct" value="direct" checked><b>Directly</b></label>
+    <label><input type="radio" name="routing-connection" id="routing-connection-open" value="open"><b>Gateway, already connected</b></label>
+    <label><input type="radio" name="routing-connection" id="routing-connection-cold" value="cold"><b>Gateway, not connected yet</b></label>
+   </fieldset>
+   <fieldset id="routing-worker" class="options pills">
+    <legend>What does worker A do?</legend>
+    <label><input type="radio" name="routing-worker" id="routing-worker-ready" value="ready" checked><b>It works</b></label>
+    <label><input type="radio" name="routing-worker" id="routing-worker-offline" value="offline"><b>It does not answer</b></label>
+    <label><input type="radio" name="routing-worker" id="routing-worker-reject" value="reject"><b>Its file cannot be used</b></label>
+   </fieldset>
   </div>
-  <h2 id="routing-outcome" aria-live="polite"></h2>
-  <ol id="routing-path" aria-label="Select a step to see why it happens"></ol>
-  <div class="routing-playback">
-   <button id="routing-play">Play</button>
-   <button id="routing-back">Back</button>
-   <button id="routing-next">Next</button>
-   <button id="routing-all">Overview</button>
+ </details>
   </div>
-  <p id="routing-caption" role="status" aria-atomic="true"><span id="routing-current"></span> <span id="routing-why"></span></p>
-  <h3>Try this setting in your Zig project</h3>
-  <p class="routing-command"><code id="routing-command"></code></p>
-  <p class="note">Only the route setting changes the command. The other controls illustrate possible conditions. Look for these fields in the trace for this job.</p>
-  <p><code id="routing-trace"></code></p>
-  <p class="note">Animation speed is illustrative. <a href="?tab=sustained">Compare measured build times</a>.</p>
+  <div id="routing-run" class="routing-run">
+   <h2 id="routing-outcome" aria-live="polite"></h2>
+   <div class="playback" role="group" aria-label="Play the example">
+    <button id="routing-play" class="primary">Play</button><button id="routing-back">Back</button><button id="routing-step">Step</button><button id="routing-reset">Reset</button>
+   </div>
+   <div class="scene" aria-hidden="true">
+    <div id="routing-at-client" class="station client"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M2 3h20v13H2z M12 16v4 M7 20h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Your computer</b><small>needs <code>add.o</code></small><strong id="routing-state-client"></strong></div>
+    <div id="routing-lane-directory" class="lane"></div>
+    <div id="routing-at-directory" class="station directory"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><b>The list</b><small>who has which file</small><strong id="routing-state-directory"></strong></div>
+    <div id="routing-lane-worker" class="lane"></div>
+    <div id="routing-at-worker" class="station worker"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M3 3h18v7H3z M3 14h18v7H3z M7 6v1 M7 17v1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Worker A</b><small>another computer</small><strong id="routing-state-worker"></strong></div>
+   </div>
+   <ol id="routing-list" class="run-list" aria-label="What happens, step by step"></ol>
+  </div>
  </section>
+ <details id="routing-try">
+  <summary>Try this in your own project</summary>
+  <div class="inside">
+   <p>This command uses the setting you picked under “Who should compile?”.</p>
+   <p class="routing-command"><code id="routing-command"></code></p>
+   <p id="routing-alias" hidden><code>gust --local</code> and <code>GUST_WORKERS=off gust</code> do the same in this example.</p>
+   <p>In this situation, the trace for the file contains these fields:</p>
+   <p><code id="routing-trace"></code></p>
+   <p class="note">The situations are examples, and the animation does not show real speed. <a href="?tab=sustained">Compare measured build times</a>.</p>
+  </div>
+ </details>
  <details id="routing-caches">
   <summary>Which cache survives a clean build?</summary>
   <div class="inside">
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
-   <p>Try <b>Exact copy</b> with <b>Force remote</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Empty</b> and <b>No copy</b>.</p>
+   <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
   </div>
  </details>
  <details id="routing-directory">
   <summary>How does Gust find and verify a worker copy?</summary>
   <div class="inside">
-   <p>After a successful worker transfer, Gust records where it got the result. The private directory lives on the client for direct connections and on the gateway for shared connections. It stores locations. The object bytes stay in the caches.</p>
+   <p>After a successful worker transfer, Gust records where it got the result. This list, called the directory, lives on the client for direct connections and on the gateway for shared connections. It stores locations. The object bytes stay in the caches.</p>
    <p>A listing lets Gust ask an enrolled worker for the exact result by key. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
    <p>A confirmed missing or damaged copy lets Gust remove that version of the listing. A timeout or disconnect leaves it intact. Gust tries other known copies before scheduling a compile. A normal submission can still find an unlisted result on the selected worker.</p>
    <p>With multiple holders, Gust tries to leave scarce copies available. If both A and B have <code>add.o</code> and only B has <code>mul.o</code>, a batch requesting both can fetch addition from A and multiplication from B. <a href="?tab=cache#placement">See the measured placements</a>.</p>
@@ -651,7 +715,7 @@ footer p{margin:0 0 6px}
   <div class="inside">
    <p>A free slot means room for another local compiler. With a direct connection or an open gateway, Gust can find a worker copy even with a free slot. With a cold SSH gateway, a free client starts locally first. A short queue can wait up to one second before opening the gateway. A longer queue can start connecting immediately.</p>
    <p>When no copy is found, automatic mode takes a free local slot first. If they are all busy, a local slot can still open while workers connect. This example assumes the worker gets the job first. In a larger pool, Gust considers ready connections, load and input bytes already on each worker.</p>
-   <p>Choose <b>No copy</b> and <b>Free later</b> to see a second chance. After dispatch, an idle client can race a slow worker once queued jobs have priority. Here the client wins. A real worker can also win. The scheduler cannot know in advance which path will finish sooner.</p>
+   <p>Choose <b>Nobody has it, you get room later</b> to see a second chance. After dispatch, an idle client can race a slow worker once queued jobs have priority. Here the client wins. A real worker can also win. The scheduler cannot know in advance which path will finish sooner.</p>
   </div>
  </details>
  <details id="routing-modes">

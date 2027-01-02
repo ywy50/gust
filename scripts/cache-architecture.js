@@ -1,87 +1,96 @@
+// Playback shared by both guides. Movement fills each step, so nothing waits.
+// Position -1 shows the whole picture at rest.
+function player(id,draw){
+  const el=name=>byId(id+'-'+name);
+  const stepTime=1500;
+  let steps=[],at=-1,timer;
+  function go(next,playing=false){
+    clearTimeout(timer);
+    timer=undefined;
+    at=next;
+    const last=steps.length-1;
+    if(playing&&at<last) timer=setTimeout(()=>go(at+1,true),stepTime);
+    draw(at);
+    [...el('list').children].forEach((item,i)=>{
+      item.className=at<0?'':i<at?'done':i===at?'now':'next';
+      item.ariaCurrent=i===at?'step':null;
+    });
+    el('list').className='run-list'+(at<0?'':' started');
+    el('play').textContent=timer!==undefined?'Pause':at<0?'Play':at===last?'Play again':'Continue';
+    el('back').disabled=el('reset').disabled=at<0;
+    el('step').disabled=at===last;
+  }
+  el('play').onclick=()=>{
+    if(timer!==undefined) go(at);
+    else go(at===steps.length-1?0:at+1,true);
+  };
+  el('step').onclick=()=>go(at+1);
+  el('back').onclick=()=>go(at-1);
+  el('reset').onclick=()=>go(-1);
+  el('list').onclick=({target})=>{
+    const button=target.closest('button');
+    if(button) go(Number(button.value));
+  };
+  // Choosing an option plays its result, unless the reader prefers no motion.
+  return (list,play)=>{
+    steps=list;
+    el('list').innerHTML=steps.map(({title,text},i)=>
+      '<li><button value="'+i+'" data-number="'+(i+1)+'"><b>'+title+'</b><span>'+text+'</span></button></li>').join('');
+    const start=play&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    go(start?0:-1,start);
+  };
+}
+
 // Illustrate the two independent compiler calls in examples/zig-objects.
 if(page==='architecture'){
   const el=id=>byId('calc-'+id);
-  const play=el('play');
-  let step=0,timer,steps;
+  const load=player('calc',at=>{el('flow').dataset.step=at+1});
+  const here='Your computer';
+  const choice={route:'remote',code:'original'};
 
-  function path(part,kind,place){
+  function path(part,kind,place,action){
     el(part+'-site').dataset.kind=kind;
     el(part+'-place').textContent=place;
+    el(part+'-action').textContent=action;
     el(part+'-file').textContent={
-      worker:'Return object file',client:'Local object file',cache:'Reused object file'
+      worker:'sent back to you',client:'made on your computer',cache:'kept from the last build'
     }[kind];
   }
 
-  function configure(){
-    const route=el('route').value;
-    const remote=route==='remote',auto=route==='auto',edit=el('code').value==='edit';
-    const add=remote?'Worker A':'Client';
-    const mul=edit?'Client cache':remote?'Worker B':auto?'Worker A':'Client';
-    path('add',remote?'worker':'client',add);
-    path('mul',edit?'cache':route==='local'?'client':'worker',mul);
-    el('mul-action').textContent=edit?'Reuse multiplication':'Compile multiplication';
+  function configure(play){
+    const {route}=choice, edit=choice.code==='edit';
+    const remote=route==='remote',auto=route==='auto';
+    const add=remote?'Worker A':here;
+    const mul=edit?here:remote?'Worker B':auto?'Worker A':here;
+    path('add',remote?'worker':'client',add,'compiles addition');
+    path('mul',edit?'cache':route==='local'?'client':'worker',mul,edit?'already has this file':'compiles multiplication');
     el('result').textContent=edit?'49':'42';
-
-    const settings='GUST_ROUTE='+route+(remote?' GUST_WORKER_SLOTS=1':auto?' GUST_LOCAL_JOBS=1':'');
-    el('command').textContent=settings+' gust --trace=json zig build -j2 -Doptimize=small';
+    el('command').textContent='GUST_ROUTE='+route+(remote?' GUST_WORKER_SLOTS=1':auto?' GUST_LOCAL_JOBS=1':'')+
+      ' gust --trace=json zig build -j2 -Doptimize=small';
     el('change').textContent=edit?
-      'After the original build, change add.zig to return a + b + 1. Keep Gust’s cache and rebuild. Run ./zig-out/bin/calc to see 49.':
+      'After the first build, change add.zig to return a + b + 1. Keep Gust’s cache and rebuild. Run ./zig-out/bin/calc to see 49.':
       'Start with no copies of either result. After the build, run ./zig-out/bin/calc to see 42.';
-    const notes={
-      remote:edit?'A worker recompiles addition. The client already has multiplication.':
-        'This example requests workers first. Each compiles one uncached object.',
-      auto:edit?'The client has room to recompile addition and a saved copy of multiplication.':
-        'Automatic is the default. Here we allow one local job, so a ready worker can take the second.',
-      local:edit?'The client recompiles addition and keeps its copy of multiplication.':
-        'The client compiles both parts. Neither object is cached.'
-    };
-    el('example').textContent=settings+' · '+notes[route];
-    const compiling=edit?(remote?add:'The client')+' recompiles addition. The client restores multiplication from its own cache.':
-      route==='local'?'The client runs both compiler calls.':
-      (auto?'The client':add)+' compiles addition while '+mul+' compiles multiplication.';
-    const transfer=remote?(edit?'Worker A returns add.o. The client already has mul.o.':
-      'Worker A returns add.o and Worker B returns mul.o to the client.'):
-      auto&&!edit?'Worker A returns mul.o. The client produced add.o itself.':'Both object files are already on the client.';
-    steps=[
-      edit?'The edited function adds 1 to the sum. Only addition and the executable need rebuilding. The answer changes from 42 to (1 + 5 + 1) × 7 = 49.':
-        'Zig requests addition and multiplication separately. Each object file contains the machine code for one function. The finished program calculates (1 + 5) × 7 = 42.',
-      edit?'Only add.zig changed. Gust finds a verified local copy of mul.o.':
-        'Zig requests two independent objects. Gust finds no previous result for either one.',
-      compiling,transfer,
-      'The client checks the objects and inputs. Zig links both objects with main.zig into one executable, calc.',
-      edit?'Run calc separately on the client. Adding 1 to the sum changes the result from 42 to 49.':
-        'Run calc separately on the client. It calculates (1 + 5) × 7 and prints 42.'
-    ];
-    reset();
+
+    load([
+      edit?{title:'Zig asks for two files',text:'Only add.zig changed. Your computer still has a matching copy of mul.o.'}:
+        {title:'Zig asks for two files',text:'The calculator needs add.o and mul.o. Neither has to wait for the other.'},
+      edit?{title:'Only addition is compiled',text:add+' compiles the new add.zig. Nobody compiles multiplication again.'}:
+        route==='local'?{title:'Your computer compiles both',text:'No other computer is involved.'}:
+        {title:'Two computers work at once',text:auto?
+          'In this example your computer has room for one file. It compiles addition, and worker A takes multiplication.':
+          'Worker A compiles addition while worker B compiles multiplication.'},
+      remote?{title:'Results come back',text:edit?'Worker A returns add.o. mul.o is already on your computer.':
+          'Worker A returns add.o, and worker B returns mul.o.'}:
+        auto&&!edit?{title:'The result comes back',text:'Worker A returns mul.o. Your computer made add.o itself.'}:
+        {title:'Both files are ready',text:'Both are already on your computer.'},
+      {title:'Your computer makes the program',text:'Gust checks both files. Zig joins them with main.zig into one program, calc.'},
+      {title:'You run it',text:edit?'The new addition adds 1 to the sum: (1 + 5 + 1) × 7 = 49.':'(1 + 5) × 7 = 42.'}
+    ],play);
   }
 
-  function show(){
-    el('flow').dataset.step=step;
-    el('caption').textContent=(step?'Step '+step+' of '+(steps.length-1)+' · ':'')+steps[step];
-    play.textContent=timer?'Pause':step===steps.length-1?'Replay':step?'Resume':'Play';
-  }
-  function pause(){
-    clearInterval(timer);
-    timer=undefined;
-  }
-  function reset(){
-    pause();
-    step=0;
-    show();
-  }
-  function advance(){
-    step=step===steps.length-1?1:step+1;
-    if(step===steps.length-1)pause();
-    show();
-  }
-  play.onclick=()=>{
-    if(timer){pause();show();return}
-    timer=setInterval(advance,4500);
-    if(!step||step===steps.length-1)advance();
-    else show();
+  for(const name of ['route','code']) el(name).onchange=({target})=>{
+    choice[name]=target.value;
+    configure(true);
   };
-  el('step').onclick=()=>{pause();advance()};
-  el('reset').onclick=reset;
-  el('route').onchange=el('code').onchange=configure;
-  configure();
+  configure(false);
 }
