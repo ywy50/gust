@@ -333,6 +333,16 @@ func (p *Pool) submit(ctx context.Context, s *slot, inputs []store.File, submit 
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
+	// Inputs this build has not seen on the worker travel with the request.
+	p.mu.Lock()
+	offer := make([]store.File, 0, len(inputs))
+	for _, f := range inputs {
+		if _, known := s.host.blobs[f.Hash]; !known {
+			offer = append(offer, f)
+		}
+	}
+	p.mu.Unlock()
+	s.conn.conn.Offer(offer)
 	timeout := 20 * time.Minute
 	if p.hello.Compiler != "" {
 		for _, f := range inputs {

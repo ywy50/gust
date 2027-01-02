@@ -55,7 +55,7 @@ function zigPath({mode,client,connection,capacity,copy,worker}){
     const placement=auto?'Your computer is busy, so worker A gets the job. ':'You chose workers first, so worker A gets the job even if your computer has room. ';
     step('Worker A',cached?'Copy found':'Compile add.zig',placement+(cached?
       'It already has the file, although the list did not say so.':
-      'It has no copy, so it asks for the code it is missing and runs Zig.'));
+      'It has no copy. Small source files come with the job. It asks for anything else it is missing and runs Zig.'));
     if(auto&&capacity==='late')
       return local('Your computer gets room while worker A is still busy. In this example it compiles the file too, finishes first and uses its own result.',
         'Your computer overtakes worker A');

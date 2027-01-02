@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
+- Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
+
 ### Fixed
 
 - The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.

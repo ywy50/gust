@@ -49,6 +49,8 @@ For `command` equal to `translate-c`, expect a local translation or a client hit
 
 Linux Zig executables linked to project shared libraries can show `local` followed by `hit`, even with workers enabled. Changing `-rpath` or the library's bytes invalidates the link. Use the [shared library checks](../../docs/cookbook/verification.md#shared-library-consumers) to verify this path.
 
+For a slow Zig worker job with `--trace=json`, compare `compile_ms` with `duration_ms` and look for the rest in `schedule_ms`, `connect_ms`, `stage_ms`, `queue_ms` and `receive_ms`. `spare_sent_bytes` and `spare_received_bytes` count small files sent ahead that the other side already had.
+
 ## Edits and incremental compilation
 
 Do not tell users that incremental compilation works on workers. A worker compiles the whole file, crate or program that changed. Only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.

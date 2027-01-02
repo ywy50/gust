@@ -84,14 +84,14 @@ func TestGoWire(t *testing.T) {
 	serve(setup, &limit, io.ErrClosedPipe)
 	serve(setup, io.Discard, nil)
 	serve(append(setup, 0), io.Discard, io.ErrUnexpectedEOF)
-	serve(append(setup, packet(t, gocompile.Action{})...), io.Discard, nil)
+	serve(append(setup, request(t, gocompile.Action{}, extras{}, nil)...), io.Discard, nil)
 	src := artifact("src/test.go", "package demo")
 	action := gocompile.Action{ToolID: tools.Key(), Tool: "compile", GoVersion: "go1.27.5", AMD64: "v1", Package: "demo", Trim: "demo", Files: []store.File{src}}
-	serve(append(setup, packet(t, action)...), io.Discard, io.ErrUnexpectedEOF)
+	serve(append(setup, request(t, action, extras{}, nil)...), io.Discard, io.ErrUnexpectedEOF)
 	if err := s.Put(src, strings.NewReader("package demo")); err != nil {
 		t.Fatal(err)
 	}
-	serve(append(setup, packet(t, action)...), io.Discard, nil)
+	serve(append(setup, request(t, action, extras{}, nil)...), io.Discard, nil)
 	client := NewConn(bytes.NewReader(packet(t, answer{Error: "declined"})), io.Discard)
 	client.nativeID = tools.Key()
 	if _, err := client.SubmitGo(s, &gocompile.Tools{Bundle: tools}, &gocompile.Plan{Action: action, Local: action.Files}); !errors.Is(err, ErrAction) {
