@@ -7,6 +7,10 @@
 - Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
 - Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
 
+### Fixed
+
+- The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
+
 ## 0.10.4 - 2027-01-03
 
 ### Fixed
