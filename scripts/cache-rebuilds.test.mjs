@@ -67,11 +67,14 @@ test('the rebuild view shows two distinct cache states and exports every supplie
     URL:{createObjectURL(blob){csv=blob;return 'blob:test'},revokeObjectURL(){}},setTimeout:fn=>fn()
   },{timeout:6000});
   assert.equal(elements['rebuilds-view'].hidden,false);
-  assert.match(el('answer').textContent,/43 of 309.+43 of the 43.+43.37 s less.+339 ms/);
-  assert.match(el('hits').innerHTML,/Empty client.+43.+272.+13.65%.+Retained client.+315.+100%/);
+  // The answer and both sets of bars are visible without choosing a version.
+  assert.match(el('answer').innerHTML,/takes 339 ms instead of 225.86 s.+43 of 309 programs.+173.41 s/);
+  assert.match(el('bars').innerHTML,/Old version.+204.35 s.+356 ms.+New version.+173.41 s.+339 ms/);
+  assert.match(el('origin').textContent,/43 of 309.+43 of the 43.+43.37 s less/);
+  assert.match(el('hits').innerHTML,/starts empty.+43.+272.+13.65%.+kept its files.+315.+100%/);
   assert.match(el('machines').innerHTML,/Worker 1.+Worker 4/);
   assert.equal(el('pair').hidden,false);
-  assert.match(el('compare').innerHTML,/2 of 38.+43 of 43.+551,436 B.+603,816 B/);
+  assert.match(el('compare').innerHTML,/2 of 38.+43 of 43.+551,436 bytes.+603,816 bytes/);
   el('download').onclick();
   assert.equal(file,'gust-rebuild-7-candidate.csv');
   const rows=(await csv.text()).trim().split('\r\n').slice(1);
@@ -83,9 +86,8 @@ test('the rebuild view shows two distinct cache states and exports every supplie
     assert.equal(name,'part'+i);
     if(how==='Directory hit') assert.equal(first,again);
   }
-  el('version').value='baseline';
-  el('version').onchange();
+  el('version').onchange({target:{value:'baseline'}});
   assert.match(el('permalink').href,/version=baseline/);
-  assert.match(el('answer').textContent,/2 of 309.+2 of the 38.+356 ms/);
-  assert.match(el('hits').innerHTML,/Empty client.+2.+313.+0.63%/);
+  assert.match(el('origin').textContent,/2 of 309.+2 of the 38/);
+  assert.match(el('hits').innerHTML,/starts empty.+2.+313.+0.63%/);
 });

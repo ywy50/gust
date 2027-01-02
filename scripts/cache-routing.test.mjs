@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {build} from './cache-report.mjs';
+import {checkPlayback,openPage} from './cache-page.mjs';
 import routing from './cache-routing.js';
 
-const example={mode:'auto',client:'miss',connection:'direct',capacity:'busy',copy:'listed',worker:'ready'};
+const example={mode:'auto',...routing.ordinary};
 const path=changes=>routing.zigPath({...example,...changes});
 const labels=changes=>path(changes).steps.map(s=>s.label);
 const choices={
@@ -54,10 +54,10 @@ test('trace and placement invariants hold for every combination of example condi
     if(trace.event==='remote'){
       assert.equal(trace.cached,copy==='listed'||copy==='unlisted',job);
       assert.equal(Boolean(trace.discovered),copy==='listed',job);
-      assert.equal(steps.at(-1).label,'Verify add.o',job);
+      assert.equal(steps.at(-1).label,'Check add.o',job);
     }
     if(trace.event==='local'){
-      assert.deepEqual(steps.slice(-2).map(s=>s.label),['Run Zig','Use add.o'],job);
+      assert.deepEqual(steps.slice(-2).map(s=>s.label),['Compile add.zig','Use add.o'],job);
       assert.equal(trace.cached,false,job);
     }
   }
@@ -65,94 +65,106 @@ test('trace and placement invariants hold for every combination of example condi
 });
 
 test('a directory read can avoid a compile, decline it, or fail before normal placement',()=>{
-  assert.deepEqual(labels({capacity:'free'}),['Cache miss','Try worker A','Send copy','Verify add.o']);
-  assert.deepEqual(labels({capacity:'free',connection:'cold'}),['Cache miss','Run Zig','Use add.o']);
+  assert.deepEqual(labels({capacity:'free'}),['No copy here','Points to worker A','Send add.o','Check add.o']);
+  assert.deepEqual(labels({capacity:'free',connection:'cold'}),['No copy here','Compile add.zig','Use add.o']);
   assert.deepEqual(labels({mode:'remote',capacity:'free',connection:'cold'}),labels({}));
-  assert.deepEqual(labels({copy:'stale'}),['Cache miss','Try worker A','Copy gone','Run Zig','Verify add.o']);
-  assert.deepEqual(labels({copy:'unlisted'}),['Cache miss','No listing','Find copy','Verify add.o']);
-  assert.deepEqual(labels({worker:'offline'}),['Cache miss','Try worker A','Unreachable','Run Zig','Use add.o']);
-  assert.deepEqual(labels({mode:'remote',worker:'reject'}),['Cache miss','Try worker A','Send copy','Reject result','Run Zig','Use add.o']);
+  assert.deepEqual(labels({copy:'stale'}),['No copy here','Points to worker A','Copy gone','Compile add.zig','Check add.o']);
+  assert.deepEqual(labels({copy:'unlisted'}),['No copy here','No entry','Copy found','Check add.o']);
+  assert.deepEqual(labels({worker:'offline'}),['No copy here','Points to worker A','No answer','Compile add.zig','Use add.o']);
+  assert.deepEqual(labels({mode:'remote',worker:'reject'}),['No copy here','Points to worker A','Send add.o','File rejected','Compile add.zig','Use add.o']);
   assert.deepEqual(path({copy:'empty',capacity:'late'}).steps.slice(-3).map(s=>s.who),['Worker A','Client','Client']);
   assert.deepEqual(path({mode:'remote',copy:'empty',capacity:'late'}).trace,{event:'remote',cached:false});
 });
 
-test('the offline diagram changes command, path and active step together',()=>{
+test('files move only between the computers a step involves',()=>{
+  const moves=changes=>{
+    const {steps}=path(changes);
+    return steps.map((_,i)=>{
+      const m=routing.movement(steps,i);
+      return m?[m.lane,m.way,m.text].join(' '):'';
+    });
+  };
+  assert.deepEqual(moves({}),['','directory round add.o?','worker out add.o?','worker back add.o']);
+  assert.deepEqual(moves({copy:'empty'}),['','directory round add.o?','worker out job','worker back add.o']);
+  assert.deepEqual(moves({copy:'stale'}),['','directory round add.o?','worker out add.o?','worker out job','worker back add.o']);
+  assert.deepEqual(moves({copy:'empty',capacity:'late'}),['','directory round add.o?','worker out job','','']);
+  assert.deepEqual(moves({worker:'offline'}),['','directory round add.o?','worker out add.o?','','']);
+  assert.deepEqual(moves({client:'hit'}),['','']);
+});
+
+test('each situation is one visible choice that updates the command, picture and steps',()=>{
   const html=build();
+  const view=html.match(/<main id="routing-view"[\s\S]*?<\/main>/)[0];
   assert.match(html,/id="routing-link" href="\?tab=routing">Cache and scheduling/);
-  assert.match(html,/@media\(prefers-reduced-motion:no-preference\)[^}]+send-object/);
-  const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(m=>[m[1],{}]));
-  const ui=key=>elements['routing-'+key];
-  for(const [key,allowed] of Object.entries(choices)){
-    const select=html.split('<select id="routing-'+key+'">')[1].split('</select>')[0];
-    const values=[...select.matchAll(/value="(\w+)"/g)].map(m=>m[1]);
-    assert.deepEqual(values.slice().sort(),allowed.slice().sort());
-    assert.equal(values[0],example[key]);
-    ui(key).value=values[0];
+  assert.doesNotMatch(view,/<select/);
+  assert.doesNotMatch(view,/<details[^>]+ open/);
+  const values=group=>[...view.matchAll(new RegExp('name="routing-'+group+'" id="[^"]+" value="(\\w+)"','g'))].map(m=>m[1]);
+  assert.deepEqual(values('situation'),Object.keys(routing.situations));
+  for(const key of Object.keys(routing.ordinary)) assert.deepEqual(values(key).sort(),choices[key].slice().sort());
+  // The other two spellings behave like this setting, so they are named in the text.
+  assert.deepEqual(values('mode'),['auto','remote','local']);
+  assert.deepEqual(path({mode:'flag'}).steps,path({mode:'local'}).steps);
+  assert.deepEqual(path({mode:'off'}).steps,path({mode:'local'}).steps);
+
+  const page=openPage(html,'routing');
+  const ui=key=>page.elements['routing-'+key];
+  const shows=settings=>{
+    const expected=path(settings);
+    assert.equal(ui('command').textContent,expected.command);
+    assert.deepEqual(JSON.parse(ui('trace').textContent),expected.trace);
+    assert.equal(ui('outcome').textContent,expected.title);
+    assert.equal(ui('list').children.length,expected.steps.length);
+    for(const {label,why} of expected.steps){
+      assert.ok(ui('list').innerHTML.includes(label));
+      assert.ok(ui('list').innerHTML.includes(why));
+    }
+    const workers=expected.steps.some(s=>s.who==='Worker A');
+    assert.equal(ui('at-worker').className.includes('unused'),!workers);
+  };
+  shows({});
+  assert.equal(page.timers.size,0);
+  checkPlayback(page,'routing');
+  for(const mode of values('mode')){
+    page.choose('routing-mode',mode);
+    assert.equal(ui('alias').hidden,mode!=='local');
+    for(const [name,change] of Object.entries(routing.situations)){
+      page.choose('routing-situation',name);
+      shows({mode,...change});
+      assert.equal(page.timers.size,1,'a choice plays its result');
+      assert.ok(ui('situation-'+name).checked);
+      for(const [key,value] of Object.entries({...routing.ordinary,...change})) assert.ok(ui(key+'-'+value).checked);
+    }
   }
-  let nodes;
-  ui('path').querySelectorAll=selector=>{
-    assert.equal(selector,'button');
-    return nodes=[...ui('path').innerHTML.matchAll(/<button>/g)].map(()=>({}));
-  };
-  const document={getElementById:id=>elements[id],querySelectorAll:()=>[]};
-  const timers=new Map();
-  let serial=0;
-  const setTimeout=fn=>{timers.set(++serial,fn);return serial};
-  const clearTimeout=id=>timers.delete(id);
-  runInNewContext(html.split('<script>')[1].split('</script>')[0],{
-    document,location:{search:'?tab=routing',hash:''},URLSearchParams,setTimeout,clearTimeout
-  },{timeout:3000});
-  const change=(key,value)=>{ui(key).value=value;ui(key).onchange()};
-  const tick=()=>{
-    assert.equal(timers.size,1);
-    const [id,f]=[...timers][0];
-    timers.delete(id);
-    f();
-  };
-  assert.equal(ui('link').ariaCurrent,'page');
-  assert.equal(ui('view').hidden,false);
-  assert.equal(elements['cache-view'].hidden,true);
-  assert.equal(ui('command').textContent,path({}).command);
-  assert.deepEqual(JSON.parse(ui('trace').textContent),path({}).trace);
-  assert.equal(nodes.length,4);
-  assert.equal(timers.size,0);
-  ui('play').onclick();
-  tick();
-  assert.equal(nodes[1].ariaCurrent,'step');
-  change('capacity','free');
-  change('connection','cold');
+
+  page.choose('routing-mode','auto');
+  page.choose('routing-situation','free');
+  page.choose('routing-connection','cold');
+  shows({copy:'empty',capacity:'free',connection:'cold'});
+  for(const name of Object.keys(routing.situations)) assert.equal(ui('situation-'+name).checked,false);
   assert.equal(ui('copy').disabled,true);
-  assert.doesNotMatch(ui('path').innerHTML,/Worker A/);
-  assert.equal(nodes[0].ariaCurrent,'step');
-  tick();
-  assert.match(ui('why').textContent,/before opening/);
-  change('mode','remote');
+  page.choose('routing-mode','remote');
   assert.equal(ui('copy').disabled,false);
   assert.equal(ui('capacity').disabled,true);
-  assert.equal(ui('command').textContent,path({mode:'remote'}).command);
-  assert.match(ui('path').innerHTML,/Worker A/);
-  ui('play').onclick();
-  assert.equal(timers.size,0);
-  ui('next').onclick();
-  assert.match(ui('why').textContent,/Remote mode/);
-  ui('back').onclick();
-  assert.equal(nodes[0].ariaCurrent,'step');
-  nodes[2].onclick();
-  assert.equal(nodes[2].ariaCurrent,'step');
-  change('worker','reject');
-  assert.match(ui('path').innerHTML,/Reject result/);
-  ui('play').onclick();
-  for(let i=1;i<nodes.length;i++) tick();
-  assert.equal(timers.size,0);
-  assert.equal(ui('play').textContent,'Replay');
-  assert.equal(ui('next').disabled,true);
-  change('client','hit');
-  assert.equal(nodes.length,2);
+  page.choose('routing-situation','own');
   assert.equal(ui('connection').disabled,true);
-  assert.deepEqual(JSON.parse(ui('trace').textContent),{event:'hit',cached:true});
-  ui('play').onclick();
-  ui('all').onclick();
-  assert.equal(timers.size,0);
-  assert.ok(nodes.every(b=>b.ariaCurrent===null));
-  assert.match(ui('why').textContent,/forced remote/);
+
+  page.choose('routing-situation','shared');
+  ui('reset').onclick();
+  assert.equal(ui('lane-worker').innerHTML,'');
+  for(let i=0;i<3;i++) ui('step').onclick();
+  assert.equal(ui('lane-worker').className,'lane out');
+  assert.match(ui('at-worker').className,/ now/);
+  assert.equal(ui('state-worker').textContent,'Send add.o');
+  ui('step').onclick();
+  assert.equal(ui('lane-worker').className,'lane back');
+
+  const still=openPage(html,'routing',{reducedMotion:true});
+  still.choose('routing-situation','busy');
+  assert.equal(still.timers.size,0);
+
+  const phone=openPage(html,'routing',{narrow:true});
+  let seen=0;
+  phone.elements['routing-run'].scrollIntoView=()=>{seen++};
+  phone.choose('routing-situation','busy');
+  assert.equal(seen,1);
 });

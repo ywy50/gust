@@ -81,9 +81,13 @@ Expect two numbered SVGs per theme. Check that each has a title and description.
 
 ## Keep GitHub Pages current
 
+Explain the workload before its figures. State what one program does and which operation the clock measures. Define every unit where it first appears. Distinguish the number of independent jobs, source bytes and lines per file, the total measured source and the measured CPU cost. Give the compiler's optimization goal separately. Avoid size classes such as “large” or “extra large” without a published numerical definition. Keep headings and labels meaningful even when readers open a direct link.
+
 Put each tab in one labelled group. **Guides** comes first and explains current behavior, starting with the build overview and then cache and scheduling decisions. **Experiments** contains the results, individual studies and their limitations. Separate the groups with a vertical rule on wide screens and a horizontal rule when stacked. Preserve reading order for the keyboard and screen readers. Keep existing report links working.
 
-Update the explanation in the PR that changes the behavior. Put the answer at the top, let readers change the example and put the edge cases below it. A new flag needs a control when it changes the illustrated decision. Show how the command, path, output and trace change together.
+Update the explanation in the PR that changes the behavior. Put the answer at the top, let readers change the example and put the edge cases below it. A new flag needs a visible choice when it changes the illustrated decision. Name flags that do the same thing in the text. Show how the command, path, output and trace change together.
+
+Keep every tab, including the experiments, to one plain answer, one table that compares everything measured and closed sections for the rest. Add new results as rows. Name them in words and put exact parameters below the name. Use the `pills` helper, labeled radio buttons or a table with a button per row for choices. The tests reject dropdowns and any tab that shows too much text before a section is opened.
 
 | When changing | Check these views |
 | --- | --- |
@@ -112,7 +116,7 @@ scripts/headless.sh node --test scripts/cache-*.test.mjs &&
 scripts/headless.sh node scripts/cache-report.mjs .scratch/site
 ```
 
-In headless Chromium, load the generated `.scratch/site/index.html?tab=architecture` with networking disabled. Check 320, 375 and 1,280 px widths. Both object paths must stay readable without horizontal scrolling, even with details open. Use Tab, Space and Enter to play, pause, step and reset. Change the route and edit addition during playback. The old playback must stop, the changed program must print 49 and multiplication must come from the client cache. With reduced motion enabled, steps must still be readable without moving markers.
+In headless Chromium, load the generated `.scratch/site/index.html?tab=architecture` with networking disabled. Check 320, 375 and 1,280 px widths. Both object paths must stay readable without horizontal scrolling, even with details open. Use Tab, arrow keys, Space and Enter to choose, play, pause, step and reset. Change who compiles and what you build during playback. The new choice must play from its first step, the changed program must print 49 and multiplication must come from the client cache. With reduced motion enabled, steps must still be readable without moving markers.
 
 ## Publish it
 
