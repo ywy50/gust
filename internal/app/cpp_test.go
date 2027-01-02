@@ -12,7 +12,6 @@ import (
 
 	"gust/internal/cppcompile"
 	"gust/internal/fleet"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 )
 
@@ -56,18 +55,18 @@ func TestGCCIgnoresOldPCHEntry(t *testing.T) {
 	}
 	legacy := store.Sum(append([]byte("gust-cpp-gcc-v3\x00"), data...))
 	write("read.o", "legacy")
-	if err := b.remember(p, legacy, unchanged, rustcompile.Reply{}); err != nil {
+	if err := b.remember(p, legacy, unchanged, compilerReply{}); err != nil {
 		t.Fatal(err)
 	}
 	records, local := 0, 0
-	compile := func() *rustcompile.Reply {
+	compile := func() *compilerReply {
 		return b.compile(req, func(context.Context) (store.Result, error) {
 			local++
 			return store.Result{}, nil
-		}, func(context.Context) (*rustcompile.Reply, error) {
+		}, func(context.Context) (*compilerReply, error) {
 			records++
 			write("read.o", "text")
-			return &rustcompile.Reply{}, nil
+			return &compilerReply{}, nil
 		})
 	}
 	if compile() != nil || compile() == nil || records != 1 || local != 0 {

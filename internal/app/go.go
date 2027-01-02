@@ -18,7 +18,6 @@ import (
 	"gust/internal/fleet"
 	"gust/internal/gocompile"
 	"gust/internal/repro"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -159,7 +158,7 @@ type goBuild struct {
 	}
 }
 
-func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.Result, error), _ func(context.Context) (*rustcompile.Reply, error)) *rustcompile.Reply {
+func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.Result, error), _ func(context.Context) (*compilerReply, error)) *compilerReply {
 	start := time.Now()
 	tool := filepath.Base(req.Compiler)
 	e := event{Command: "go " + tool}
@@ -169,7 +168,7 @@ func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.
 		b.client.report(e)
 		return execute(ctx)
 	}
-	fallback := func(err error) *rustcompile.Reply {
+	fallback := func(err error) *compilerReply {
 		reason = err.Error()
 		_, _ = b.slots.Run(b.ctx, local)
 		return nil
@@ -211,5 +210,5 @@ func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.
 	e.Sent, e.Received, e.WireSent, e.WireReceived = done.Sent, done.Received, done.WireSent, done.WireReceived
 	e.Duration, e.rustRemoteMetrics = time.Since(start).Milliseconds(), nativeMetrics(done.Outcome)
 	b.client.report(e)
-	return &rustcompile.Reply{}
+	return &compilerReply{}
 }

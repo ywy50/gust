@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gust/internal/cppcompile"
+	"gust/internal/compiler"
 )
 
 // Only accept options whose argument boundaries we know. In particular an
@@ -27,7 +27,7 @@ type namedLibrary struct {
 }
 
 func eligible(args []string) string {
-	args, err := cppcompile.Expand(".", args)
+	args, err := compiler.Expand(".", args)
 	if err != nil {
 		return "unsupported response file"
 	}
@@ -162,7 +162,7 @@ func linkOptions(value string, whole *bool) bool {
 // Wild 0.11 weakens a strong undefined reference to a weak DSO definition.
 // Check input positions only. A -soname or -o lib.so creates a DSO.
 func wildRisk(args []string) string {
-	expanded, err := cppcompile.Expand(".", args)
+	expanded, err := compiler.Expand(".", args)
 	if err != nil {
 		return "unsupported response file"
 	}
@@ -185,7 +185,7 @@ func wildRisk(args []string) string {
 }
 
 func gcSections(args []string) bool {
-	expanded, _ := cppcompile.Expand(".", args)
+	expanded, _ := compiler.Expand(".", args)
 	for _, arg := range expanded {
 		if strings.Contains(arg, "--gc-sections") {
 			return true

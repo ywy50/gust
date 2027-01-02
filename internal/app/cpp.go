@@ -17,7 +17,6 @@ import (
 
 	"gust/internal/cppcompile"
 	"gust/internal/fleet"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -270,7 +269,7 @@ func (b *cppBuild) tool(exe, language string) (*cppTool, error) {
 	return load.(func() (*cppTool, error))()
 }
 
-func (b *cppBuild) compile(req rustRequest, executeLocal func(context.Context) (store.Result, error), record func(context.Context) (*rustcompile.Reply, error)) *rustcompile.Reply {
+func (b *cppBuild) compile(req rustRequest, executeLocal func(context.Context) (store.Result, error), record func(context.Context) (*compilerReply, error)) *compilerReply {
 	start := time.Now()
 	var p cppcompile.Invocation
 	var scan, scanWait int64
@@ -281,7 +280,7 @@ func (b *cppBuild) compile(req rustRequest, executeLocal func(context.Context) (
 		}
 		(&build{opts: b.opts}).report(e)
 	}
-	local := func(err error) *rustcompile.Reply {
+	local := func(err error) *compilerReply {
 		report(event{Event: "local", Reason: err.Error()})
 		_, _ = b.local.Run(b.ctx, executeLocal)
 		return nil
@@ -324,7 +323,7 @@ func (b *cppBuild) compile(req rustRequest, executeLocal func(context.Context) (
 	if err != nil {
 		return local(err)
 	}
-	run := func(ctx context.Context) (*rustcompile.Reply, error) {
+	run := func(ctx context.Context) (*compilerReply, error) {
 		if req.Terminal != nil {
 			// Recording needs a pipe, which would change the messages.
 			_, err := executeLocal(ctx)
@@ -344,7 +343,7 @@ func (b *cppBuild) compile(req rustRequest, executeLocal func(context.Context) (
 }
 
 // remember stores what the client compiled, for the next clean build.
-func (b *cppBuild) remember(p cppcompile.Invocation, key string, unchanged func() error, reply rustcompile.Reply) error {
+func (b *cppBuild) remember(p cppcompile.Invocation, key string, unchanged func() error, reply compilerReply) error {
 	result, err := p.Collect(b.cache, cppcompile.Reply{Stdout: reply.Stdout, Stderr: reply.Stderr})
 	if err == nil {
 		err = unchanged()
@@ -357,9 +356,9 @@ func (b *cppBuild) remember(p cppcompile.Invocation, key string, unchanged func(
 
 // produce restores or compiles one action (nil reply + nil err = ran original command locally).
 func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Action, unchanged func() error, start time.Time,
-	report func(event), run func(context.Context) (*rustcompile.Reply, error)) (*rustcompile.Reply, error) {
+	report func(event), run func(context.Context) (*compilerReply, error)) (*compilerReply, error) {
 	key := a.Key()
-	restore := func(result store.Result) (*rustcompile.Reply, error) {
+	restore := func(result store.Result) (*compilerReply, error) {
 		messages, err := p.CheckResult(result)
 		if err != nil {
 			return nil, err
@@ -372,7 +371,7 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 				return nil, err
 			}
 		}
-		return &rustcompile.Reply{Stdout: messages.Stdout, Stderr: messages.Stderr}, nil
+		return &compilerReply{Stdout: messages.Stdout, Stderr: messages.Stderr}, nil
 	}
 	if result, ok := b.cache.Lookup(key); ok {
 		if reply, err := restore(result); err == nil {
@@ -392,7 +391,7 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 	case "auto", "":
 		reason = "automatic route selected the client"
 	}
-	var recorded *rustcompile.Reply
+	var recorded *compilerReply
 	done, err := t.pool.DoCPP(t.Bundle, p, a, func(ctx context.Context) (store.Result, error) {
 		report(event{Event: "local", Reason: reason})
 		var err error

@@ -10,7 +10,6 @@ import (
 
 	"gust/internal/cppcompile"
 	"gust/internal/fleet"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -92,7 +91,7 @@ func TestTurboLocalDecision(t *testing.T) {
 		tool.pool = fleet.NewCPP(b.ctx, b.config, cache, tool.Bundle, b.local, &b.links)
 		var got event
 		_, err := b.produce(&tool, cppcompile.Invocation{}, cppcompile.Action{}, nil, time.Now(),
-			func(e event) { got = e }, func(context.Context) (*rustcompile.Reply, error) { return nil, nil })
+			func(e event) { got = e }, func(context.Context) (*compilerReply, error) { return nil, nil })
 		tool.pool.Close()
 		if err != nil || got.Event != "local" || got.Reason != tc.reason {
 			t.Fatalf("incorrect local decision: %+v %v", got, err)

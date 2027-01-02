@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"gust/internal/cppcompile"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -29,8 +28,14 @@ type rustRequest struct {
 	Terminal      *cppcompile.Terminal
 }
 
+// compilerReply is the shim's compiler stdout and stderr. Language packages
+// keep their own Reply types for cache records.
+type compilerReply struct {
+	Stdout, Stderr []byte
+}
+
 type rustResponse struct {
-	Reply *rustcompile.Reply
+	Reply *compilerReply
 	Local bool
 	// Record asks for the messages of a successful local compilation.
 	Record bool
@@ -86,7 +91,7 @@ func compilerShim(args []string, socket string) int {
 // recordRust runs rustc and reports output to coordinator (lease ends on store or exit).
 func recordRust(lease *os.File, exe string, args, env []string) int {
 	runtime.LockOSThread() // The compiler ends with this thread.
-	var reply rustcompile.Reply
+	var reply compilerReply
 	var stdout, stderr bytes.Buffer
 	cmd := &exec.Cmd{Path: exe, Args: args, Env: env, Stdin: os.Stdin, SysProcAttr: dieWithParent(),
 		Stdout: io.MultiWriter(os.Stdout, &stdout), Stderr: io.MultiWriter(os.Stderr, &stderr)}
@@ -113,7 +118,7 @@ func recordRust(lease *os.File, exe string, args, env []string) int {
 	return 0
 }
 
-func requestRust(addr string, req rustRequest) (*rustcompile.Reply, bool, *os.File, error) {
+func requestRust(addr string, req rustRequest) (*compilerReply, bool, *os.File, error) {
 	conn, err := net.DialTimeout("unix", addr, 2*time.Second)
 	if err != nil {
 		return nil, false, nil, err
@@ -146,7 +151,7 @@ func requestRust(addr string, req rustRequest) (*rustcompile.Reply, bool, *os.Fi
 	return nil, reply.Record, lease, nil
 }
 
-func handleCompiler(ctx context.Context, conn net.Conn, compile func(rustRequest, func(context.Context) (store.Result, error), func(context.Context) (*rustcompile.Reply, error)) *rustcompile.Reply) {
+func handleCompiler(ctx context.Context, conn net.Conn, compile func(rustRequest, func(context.Context) (store.Result, error), func(context.Context) (*compilerReply, error)) *compilerReply) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
@@ -164,11 +169,11 @@ func handleCompiler(ctx context.Context, conn net.Conn, compile func(rustRequest
 		_, err := io.Copy(io.Discard, conn)
 		return store.Result{}, err
 	}
-	record := func(context.Context) (*rustcompile.Reply, error) {
+	record := func(context.Context) (*compilerReply, error) {
 		if err := encoder.Encode(rustResponse{Local: true, Record: true}); err != nil {
 			return nil, err
 		}
-		var reply rustcompile.Reply
+		var reply compilerReply
 		if err := json.NewDecoder(io.LimitReader(conn, store.MaxRecord)).Decode(&reply); err != nil {
 			return nil, nil // It failed, and Cargo already has its messages.
 		}

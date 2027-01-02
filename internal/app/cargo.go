@@ -242,7 +242,7 @@ func nativeMetrics(out worker.Outcome) *rustRemoteMetrics {
 	}
 }
 
-func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) (store.Result, error), record func(context.Context) (*rustcompile.Reply, error)) *rustcompile.Reply {
+func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) (store.Result, error), record func(context.Context) (*compilerReply, error)) *compilerReply {
 	start := time.Now()
 	env := rustcompile.Environment(req.Env)
 	pkg := env["CARGO_PKG_NAME"]
@@ -256,7 +256,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		return nil
 	}
 	var scan, scanWait, probe int64
-	local := func(err error) *rustcompile.Reply {
+	local := func(err error) *compilerReply {
 		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: err.Error(), Scan: scan, ScanWait: scanWait, Probe: probe})
 		_, _ = b.localSlots.Run(b.Context, executeLocal)
 		return nil
@@ -319,13 +319,13 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		if reply, err := restore(result); err == nil {
 			b.report(event{Event: "hit", Key: key, Name: p.Name, Package: pkg, Cached: true, Duration: time.Since(start).Milliseconds(),
 				Scan: scan, ScanWait: scanWait, Probe: probe, IncrementalDisabled: removed})
-			return &reply
+			return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 		} else {
 			b.report(event{Event: "cache", Key: key, Name: p.Name, Package: pkg, Reason: "could not restore Rust result: " + err.Error()})
 		}
 	}
 	reason := rustLocalReason(b.cfg)
-	var recorded *rustcompile.Reply
+	var recorded *compilerReply
 	done, err := tools.pool.DoRust(a, func(ctx context.Context) (store.Result, error) {
 		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
 		// An incremental compilation has other arguments than the action.
@@ -347,7 +347,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	})
 	if done.Worker == "" {
 		if err == nil && recorded != nil {
-			b.remember(a, tools.tool, *recorded)
+			b.remember(a, tools.tool, rustcompile.Reply{Stdout: recorded.Stdout, Stderr: recorded.Stderr})
 		}
 		return nil
 	}
@@ -365,5 +365,5 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	b.report(event{Event: "remote", Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
 		Probe: probe, IncrementalDisabled: removed, rustRemoteMetrics: nativeMetrics(out)})
-	return &reply
+	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 }

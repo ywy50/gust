@@ -9,8 +9,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"gust/internal/rustcompile"
 )
 
 // "gust cargo run" may start a program that runs "gust cargo build".
@@ -50,7 +48,7 @@ func TestLocalCompileWaitsUntilStored(t *testing.T) {
 	var stored atomic.Bool
 	go func() {
 		defer coordinator.Close()
-		var reply rustcompile.Reply
+		var reply compilerReply
 		if json.NewDecoder(coordinator).Decode(&reply) != nil {
 			return
 		}

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"gust/internal/fleet"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 )
 
@@ -104,8 +103,8 @@ func TestHareRecovery(t *testing.T) {
 	}
 	var local, recorded int
 	execLocal := func(context.Context) (store.Result, error) { local++; return store.Result{}, nil }
-	record := func(context.Context) (*rustcompile.Reply, error) { recorded++; return &rustcompile.Reply{}, nil }
-	run := func(stage string, args ...string) *rustcompile.Reply {
+	record := func(context.Context) (*compilerReply, error) { recorded++; return &compilerReply{}, nil }
+	run := func(stage string, args ...string) *compilerReply {
 		return b.compile(rustRequest{Compiler: b.paths[stage], Args: args}, execLocal, record)
 	}
 	run("qbe", "unknown.ssa")

@@ -15,7 +15,6 @@ import (
 
 	"gust/internal/fleet"
 	"gust/internal/harecompile"
-	"gust/internal/rustcompile"
 	"gust/internal/store"
 	"gust/internal/traditional"
 )
@@ -159,7 +158,7 @@ func runHare(ctx context.Context, opts options, args []string) int {
 	return code
 }
 
-func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (store.Result, error), record func(context.Context) (*rustcompile.Reply, error)) *rustcompile.Reply {
+func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (store.Result, error), record func(context.Context) (*compilerReply, error)) *compilerReply {
 	start := time.Now()
 	stage := filepath.Base(req.Compiler)
 	e := event{Command: stage}
@@ -167,7 +166,7 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 		e.Event, e.Reason, e.Duration = kind, reason, time.Since(start).Milliseconds()
 		(&build{opts: b.opts}).report(e)
 	}
-	local := func(reason string) *rustcompile.Reply {
+	local := func(reason string) *compilerReply {
 		report("local", reason)
 		_, _ = b.local.Run(b.ctx, execute)
 		return nil
@@ -212,7 +211,7 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 			rememberSSA()
 			e.Cached = true
 			report("hit", "")
-			return &rustcompile.Reply{}
+			return &compilerReply{}
 		}
 		report("cache", "could not restore Hare result: "+err.Error())
 	}
@@ -253,5 +252,5 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 	e.WireSent, e.WireReceived = done.WireSent, done.WireReceived
 	e.rustRemoteMetrics = nativeMetrics(done.Outcome)
 	report("remote", "")
-	return &rustcompile.Reply{}
+	return &compilerReply{}
 }
