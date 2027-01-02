@@ -29,6 +29,7 @@ const link=arm=>'<a href="https://github.com/ywy50/gust/commit/'+data.revisions[
 byId('revisions').innerHTML=armNames.filter(arm=>data.revisions[arm]).map(link).join('');
 byId('pilot-revisions').innerHTML=byId('revisions').innerHTML;
 const pages={
+  rebuilds:['What happens when you rebuild?','We built the same Zig code with four workers and a new, empty Gust store on the client. Then we kept the local Gust results and deleted only the Zig project cache and installed files.'],
   architecture:['How Gust works','Your computer (the client) can reuse a result or send work to another computer (a worker). One Zig build can span machines. A single compiler call cannot.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
   sustained:['Do workers speed up a bigger build?','We compare many small programs and fewer large ones on a client with four workers.'],

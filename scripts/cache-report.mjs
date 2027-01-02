@@ -76,7 +76,7 @@ function machineSummary(r,size){
       ticks[i]+=s.Ticks+s.ExtraTicks;
       peaks[i]=Math.max(peaks[i],s.Peak);
     }
-    if(r.Phase!=='first'&&peak.slice(1).some(Boolean)) throw Error('Unexpected worker in local control');
+    if(!['first','fresh'].includes(r.Phase)&&peak.slice(1).some(Boolean)) throw Error('Unexpected worker in local control');
     if(peak.some(Boolean)){
       if(first<0) first=index;
       last=index;
@@ -98,9 +98,19 @@ function machineSummary(r,size){
     if(busy)overlap++;
     samples.push({active,extra,peak,bounded,busy});
   }
-  if(!seen[0].size || r.Windows.length<Math.floor(r.WallUS/1e6)) throw Error('Incomplete compiler trace');
-  const seconds=Math.max(0,Math.min(last+1,Math.floor(r.WallUS/1e6))-first);
+  if((!['fresh','clean'].includes(r.Phase)&&!seen[0].size)||r.Windows.length<Math.floor(r.WallUS/1e6)) throw Error('Incomplete compiler trace');
+  if(r.Phase==='clean'&&(seen.some(s=>s.size)||ticks.some(Boolean)||peaks.some(Boolean))) throw Error('Unexpected compiler during client restore');
+  const seconds=first<0?0:Math.max(0,Math.min(last+1,Math.floor(r.WallUS/1e6))-first);
   return {ticks,peaks,seen:seen.map(s=>s.size),seconds,overlap,allActive,late,clientBusy,allSlots,whileBusy,busyByWorker,samples};
+}
+
+function timingRow(r,phase,check,size){
+  if(!exactKeys(r,['Phase','Verified','Windows',...timingFields])||r.Phase!==phase||r.Verified!==false||
+    timingFields.some(k=>!count(r[k]))||!r.WallUS||!r.CPUUS||!r.PeakKiB) throw Error('Missing or invalid '+phase+' baseline');
+  if(check!==undefined&&(!exactKeys(check,['Verified'])||check.Verified!==phase||r.Exit!==0))
+    throw Error('Output verification is missing or out of order');
+  const {Windows,...timing}=r;
+  return {...timing,verified:!!check,...machineSummary(r,size)};
 }
 
 export function liveTimings(text,side,size,trial,workload='json'){
@@ -110,12 +120,7 @@ export function liveTimings(text,side,size,trial,workload='json'){
   const rows=[];
   for(let i=0;i<Math.min(8,events.length);i+=2){
     const r=events[i], phase=loadRoutes[i/2], check=events[i+1];
-    if(!exactKeys(r,['Phase','Verified','Windows',...timingFields])||r.Phase!==phase||r.Verified!==false||
-      timingFields.some(k=>!count(r[k]))||!r.WallUS||!r.CPUUS||!r.PeakKiB) throw Error('Missing or invalid '+phase+' baseline');
-    if(check!==undefined&&(!exactKeys(check,['Verified'])||check.Verified!==phase||r.Exit!==0))
-      throw Error('Output verification is missing or out of order');
-    const {Windows,...timing}=r;
-    rows.push({...timing,verified:!!check,...machineSummary(r,size)});
+    rows.push(timingRow(r,phase,check,size));
   }
   const run={side,size,trial,rows};
   if(events.length<9) return run;
@@ -134,9 +139,59 @@ export function liveTimings(text,side,size,trial,workload='json'){
   if(places[0]>o.LocalCompiles||places[0]<o.LocalOvertakes||
      vms.some((n,i)=>n>o.automatic.Compiles[i]||(n&&!auto.seen[i+1]))) throw Error('Inconsistent live placements');
   const passes=vms.every(n=>n>0)&&remote*4>=size&&auto.seconds>=30&&2*auto.overlap>=auto.seconds;
-  run.result={places,remote,passes,wins:o.Overtaken,hits:o.WorkerHits,misses:o.LocalCompiles+o.RemoteCompiles,
+  run.result={places,remote,passes,seed:o.Seed,origin:o.Placement,wins:o.Overtaken,hits:o.WorkerHits,misses:o.LocalCompiles+o.RemoteCompiles,
     action:o.WireSent+o.WireReceived,directory:o.directory_sent_bytes+o.directory_received_bytes};
   return run;
+}
+
+// A rebuild starts from exactly the same graph and seed. Count remote hits
+// independently of new compilations, including results that lost an earlier race.
+function reuse(o,row,run,workload){
+  const {size,side,trial,result}=run;
+  const clean=row.Phase==='clean';
+  if(!exactKeys(o,[...fields,'automatic','Placement','LocalOvertakes'])||invalidCounts(o,size,side)||
+    o.Phase!==row.Phase||o.Trial!==trial||o.Seed!==result.seed||o.Retries||o.Passes||
+    !validPlacement(o,side,size,true,'default',workload)||timingFields.slice(1).some(k=>o[k]!==row[k])||
+    !count(o.LocalOvertakes)||typeof o.Placement!=='string'||o.Placement.length!==size||
+    (clean ? o.ClientHits!==size+6||o.workers_requested||o.directory_requests||/[^H]/.test(o.Placement)
+           : /[^L1234a-dA-D]/.test(o.Placement))) throw Error('Invalid rebuild placement');
+  const workers=Array.from({length:4},()=>({compiled:0,hits:0,found:0,same:0,other:0,client:0}));
+  let local=0;
+  for(const [i,c] of Array.from(o.Placement).entries()){
+    if(c==='L'){local++;continue}
+    if(c==='H')continue;
+    if(c<='4'){workers[Number(c)-1].compiled++;continue}
+    const index='abcd'.indexOf(c.toLowerCase()),w=workers[index];
+    w.hits++;
+    if(c===c.toUpperCase()) w.found++;
+    const from=result.origin[i];
+    if(from==='L') w.client++;
+    else if(Number(from)===index+1) w.same++;
+    else w.other++;
+  }
+  const total=key=>workers.reduce((sum,w)=>sum+w[key],0);
+  const found=total('found'),hits=total('hits');
+  if(o.LocalOvertakes>local||local>o.LocalCompiles||local&&!row.seen[0]||found>o.result_hits||
+    hits-found>o.WorkerHits-o.result_hits||o.result_hits+o.result_misses>o.result_fetches||
+    workers.some((w,i)=>w.hits>o.automatic.Hits[i]||w.compiled>o.automatic.Compiles[i]||w.compiled&&!row.seen[i+1]))
+    throw Error('Numbered rebuilds disagree with worker counters');
+  return {outcomes:o.Placement,local,workers,hits,found,compiled:total('compiled'),same:total('same'),other:total('other'),
+    client:total('client'),overtakes:o.LocalOvertakes,allHits:o.ClientHits+o.WorkerHits,misses:o.LocalCompiles+o.RemoteCompiles,
+    activity:o.workers_requested,lookups:o.result_lookups,fetches:o.result_fetches,stale:o.result_misses,
+    reused:o.result_hits,action:o.WireSent+o.WireReceived,directory:o.directory_sent_bytes+o.directory_received_bytes};
+}
+
+export function rebuildTimings(text,run,workload){
+  if(!run?.result) throw Error('The original automatic build is required');
+  const events=text.trim().split('\n').map(line=>JSON.parse(line)),rows=[];
+  if(events.length>10) throw Error('Extra rebuild evidence');
+  for(const [i,phase] of [[0,'plain'],[2,'local'],[4,'fresh'],[7,'clean']]){
+    if(i>=events.length) break;
+    const row=timingRow(events[i],phase,events[i+(i<4?1:2)],run.size);
+    if(i>=4&&i+1<events.length) row.reuse=reuse(events[i+1],row,run,workload);
+    rows.push(row);
+  }
+  return rows;
 }
 
 // A new shape is declared before measurement. The journal itself can never
@@ -342,7 +397,7 @@ export function build() {
   if (!data.fleet.baseline) throw Error('No primary results');
   const pilot=root+'/sustained.jsonl';
   data.sustained=sustainedScreen(read(pilot));
-  const pending=new Set(readdirSync(root).filter(p=>/^observed-.*\.jsonl$/.test(p)));
+  const pending=new Set(readdirSync(root).filter(p=>/^(observed|replay)-.*\.jsonl$/.test(p)));
   data.loads=loadProfiles(read(root+'/workloads.jsonl')).map(profile=>{
     const {trial,size,workload,order}=profile;
     const runs=[];
@@ -352,6 +407,14 @@ export function build() {
       if(side!==order[0]&&!runs[0]?.result) throw Error('Missing earlier automatic build');
       runs.push(liveTimings(read(root+'/'+name),side,size,trial,workload));
     }
+    for(const side of [...order].reverse()){
+      const name='replay-'+trial+'-'+side+'.jsonl';
+      if(!pending.delete(name)) continue;
+      if(!runs[1]?.result||side===order[0]&&!runs[1].replay?.[3]?.verified)
+        throw Error('Earlier comparison is incomplete');
+      const run=runs.find(r=>r.side===side);
+      run.replay=rebuildTimings(read(root+'/'+name),run,workload);
+    }
     return {profile,runs};
   });
   if(!data.loads[0]?.runs[0]?.result||pending.size) throw Error('Missing baseline or unknown workload');
@@ -359,7 +422,7 @@ export function build() {
     .replace('<!--gust-->',()=>read('docs/assets/logo-dark.svg'))
     .replace('/*study*/',()=>read('scripts/cache-study.js'))
     .replace('/*routing*/',()=>read('scripts/cache-routing.js'))
-    .replace('/*render*/',()=>read('scripts/cache-render.js')+'\n'+read('scripts/cache-sustained.js')+'\n'+read('scripts/cache-architecture.js'))
+    .replace('/*render*/',()=>['render','sustained','architecture','rebuilds'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))
     .replace('/*observations*/',()=>JSON.stringify(data));
 }
 

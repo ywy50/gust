@@ -184,6 +184,29 @@ scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study
 scripts/headless.sh node --test scripts/cache-*.test.mjs
 ```
 
+### Rebuild the same inputs
+
+The [Rebuilds tab](https://ywy50.github.io/gust/?tab=rebuilds) compares retained worker results with retained client results. Choose a workload and a version. The bar lengths show elapsed time for each build. Open the supplier section to download the original and new source of every numbered program.
+
+First collect and import both initial builds for the selected workload. Keep the same worker stores and directory. The [rebuild runner](../../scripts/projectcheck/rebuild_test.go) checks the seed, graph, build status and verification markers from both original records. It runs the second version first on the repeat. It removes only the generated project's local Zig cache and installed files between the last two phases.
+
+This is the 309-program sequence. The first command reproduces the original comparison in a new study directory prepared with [both revisions and the historical binary](../designs/sustained-compilation.md#measure-the-follow-up). Skip that first build and import when replaying an existing comparison. Use the original client and worker configuration.
+
+```sh
+GUST_HEADLESS_MEMORY=26G GUST_HEADLESS_TASKS=3500 scripts/headless.sh go test -timeout 3h -count=1 -v -run '^TestInstrumentedLoad$' ./scripts/projectcheck -args -live-load="$PWD/.scratch/cache-study" -live-trial=7 -live-programs=309 -live-fields=256 -live-optimization=fast
+scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study 7
+```
+
+This follow-up measures plain Zig, local-only Gust, automatic scheduling with an empty client Gust store and a second automatic build retaining that store. Run the importer after each measurement. Check the generated page before publishing.
+
+```sh
+GUST_HEADLESS_MEMORY=26G GUST_HEADLESS_TASKS=3500 scripts/headless.sh go test -timeout 3h -count=1 -v -run '^TestInstrumentedLoad$' ./scripts/projectcheck -args -live-load="$PWD/.scratch/cache-study" -live-trial=7 -live-programs=309 -live-fields=256 -live-optimization=fast -repeat-cache
+scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study 7 --replay
+make pagescheck
+```
+
+Each position in `Placement` corresponds to the same numbered program on both builds. `L` means local compilation, `H` a client hit and digits 1 to 4 new worker results. Letters a through d mean an ordinary hit after submitting a job to workers 1 through 4 respectively. Uppercase A through D mean a directory lookup found the copy. The [report tests](../../scripts/cache-rebuilds.test.mjs) check counts, worker identities, command timings and the CSV against the journals.
+
 ### Original cache study
 
 Commit only complete, verified four-phase trials in [the public data directory](cache-discovery). The [Pages workflow](../../.github/workflows/pages.yml) rejects removal or replacement of prior observations and revision IDs. It [checks the pilot sequence, trial order, per-worker totals and actual distribution](../../scripts/cache-report.mjs) before building one self-contained page when report inputs land on main. Upload both arms in matching blocks of ten. The site keeps pilot data separate and labels fewer than 100 pairs as incomplete. Pull requests run the same checks without publishing. Only the finished HTML goes into the deployment. A failed check leaves the previous site online. Open the live site and compare the revision, trial counts and totals with Git after each deployment.

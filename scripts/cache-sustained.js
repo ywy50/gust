@@ -119,6 +119,8 @@ if(page==='sustained'){
   choice.onchange=()=>{
     const {profile,runs}=available.find(load=>load.profile.trial===Number(choice.value));
     byId('workload-link').href='?tab=sustained&trial='+profile.trial;
+    byId('load-rebuild').href='?tab=rebuilds&trial='+profile.trial;
+    byId('load-rebuild').hidden=!runs.some(r=>r.replay);
     byId('workload-note').textContent='Each program parses '+(profile.records>1?fmt(profile.records)+' records, each with ':'')+fmt(profile.extra+2)+' typed fields. Zig optimizes for '+
       (profile.optimization==='fast'?'execution speed.':'small output files.');
     showLiveLoad(runs);

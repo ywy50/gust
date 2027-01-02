@@ -28,6 +28,7 @@ var liveRecords = flag.Int("live-records", 1, "distinct typed JSON records in ea
 var liveOptimization = flag.String("live-optimization", "small", "Zig optimization for the whole measured comparison (small or fast)")
 var liveTrial = flag.Int("live-trial", 1, "new workload number for this pair")
 var probeOnly = flag.Bool("probe-only", false, "check the five observers without building")
+var repeatCache = flag.Bool("repeat-cache", false, "rebuild the original inputs with empty and retained client stores")
 
 type meter struct {
 	cmd    *exec.Cmd
@@ -48,6 +49,7 @@ type instrumented struct {
 	Windows   []interval
 	Controls  []control
 	journal   *os.File
+	replay    []workScreen
 }
 
 type control struct {
@@ -84,7 +86,14 @@ func (r *instrumented) complete() error {
 	if len(r.Controls) != 4 {
 		return fmt.Errorf("all four routes required")
 	}
-	for i, phase := range []string{"plain", "historical", "local", "first"} {
+	steps := []string{"plain", "historical", "local", "first"}
+	if r.replay != nil {
+		if len(r.replay) != 2 {
+			return fmt.Errorf("both rebuilds required")
+		}
+		steps = []string{"plain", "local", "fresh", "clean"}
+	}
+	for i, phase := range steps {
 		c := r.Controls[i]
 		if c.Phase != phase || !c.Verified || c.Exit != 0 || c.WallUS <= 0 || c.CPUUS <= 0 || len(c.Windows) == 0 {
 			return fmt.Errorf("missing verified baseline for %s", phase)
@@ -444,6 +453,13 @@ func TestInstrumentedLoad(t *testing.T) {
 	if c.Slots() != 32 || c.BuildCapacity(1024) != 36 || c.Sortie != "" && filepath.Base(c.Sortie) != "sortie" {
 		t.Fatal("expected 32 client slots, four Sortie workers and 36 graph jobs")
 	}
+	kind := "observed"
+	if *repeatCache {
+		kind = "replay"
+		if err := checkOriginalPair(*liveTrial, *liveSize, workloadLabel()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var m observers
 	m.open(t, root, c, *liveSize)
 	if *probeOnly {
@@ -456,27 +472,25 @@ func TestInstrumentedLoad(t *testing.T) {
 		}
 		return
 	}
-	path := filepath.Join(root, fmt.Sprintf("observed-%d.jsonl", *liveTrial))
+	path := filepath.Join(root, fmt.Sprintf("%s-%d.jsonl", kind, *liveTrial))
 	out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer out.Close()
 	for j := range 2 {
-		side := arms[(*liveTrial-1+j)%2]
-		workload := "json"
-		if *liveFields != 0 {
-			workload = fmt.Sprintf("json-%d", *liveFields)
+		order := j
+		if *repeatCache {
+			order = 1 - j
 		}
-		if *liveOptimization == "fast" {
-			workload += "-fast"
-		}
-		if *liveRecords > 1 {
-			workload += fmt.Sprintf("-x%d", *liveRecords)
-		}
+		side := arms[(*liveTrial-1+order)%2]
+		workload := workloadLabel()
 		e := automaticEvidence{Arm: side, Mode: "default", Programs: *liveSize, Workload: workload, Pilot: true}
-		seed := uint64(800000000 + 211*(*liveTrial-1) + 97*j)
+		seed := loadSeed(*liveTrial, order)
 		var r instrumented
+		if *repeatCache {
+			r.replay = make([]workScreen, 0, 2)
+		}
 		r.journal, err = os.OpenFile(path+"."+side+".timings", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
 			t.Fatal(err)
@@ -495,12 +509,20 @@ func TestInstrumentedLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.Windows = nil
-		if err := json.NewEncoder(out).Encode(r); err != nil {
+		var result any = r
+		if *repeatCache {
+			result = r.replay
+		}
+		if err := json.NewEncoder(out).Encode(result); err != nil {
 			t.Fatal(err)
 		}
 		if err := out.Sync(); err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("verified %s: %d programs, %d new worker results, local wins by worker %v", side, *liveSize, *liveSize-strings.Count(r.Placement, "L"), r.Overtaken)
+		if *repeatCache {
+			t.Logf("verified %s: %d worker hits on an empty client, %d local hits with Gust retained", side, r.replay[0].WorkerHits, r.replay[1].ClientHits)
+		} else {
+			t.Logf("verified %s: %d programs, %d new worker results, local wins by worker %v", side, *liveSize, *liveSize-strings.Count(r.Placement, "L"), r.Overtaken)
+		}
 	}
 }

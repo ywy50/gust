@@ -201,6 +201,15 @@ footer p{margin:0 0 6px}
  #calc-flow[data-step="4"] .calc-join+.calc-down:before{animation-delay:.95s;opacity:0}
  @keyframes calc-return{from{inset-inline-start:0}to{inset-inline-start:calc(50% - 5px);opacity:0}}
 }
+.rebuild-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:12px;line-height:1.4}
+.rebuild-line strong{white-space:nowrap}
+#rebuilds-view select{max-width:100%}
+#rebuilds-view .bar{height:13px;margin:5px 0 16px}
+#rebuilds-view .bar span{background:var(--client)}
+#rebuilds-view .bar .worker{background:var(--worker)}
+#rebuilds-view .bar .restore{background:#6145a5}
+#rebuilds-view .pickers label{min-width:0}
+#rebuilds-view .pickers select{display:block;margin-top:4px}
 @media(max-width:1060px){
  .page-groups{order:1;width:100%}
  .top nav{padding-top:3px}
@@ -250,6 +259,7 @@ footer p{margin:0 0 6px}
     <span id="experiments-label">Experiments</span>
     <a id="cache-link" href="?tab=cache">Results</a>
     <a id="sustained-link" href="?tab=sustained">Bigger builds</a>
+    <a id="rebuilds-link" href="?tab=rebuilds">Rebuilds</a>
     <a id="caveats-link" href="?tab=caveats">Costs and limits</a>
    </nav>
   </div>
@@ -270,6 +280,7 @@ footer p{margin:0 0 6px}
   <div class="scroll" tabindex="0" role="region" aria-label="Elapsed time including baselines"><table id="load-times"></table></div>
   <p class="note">Each column uses new inputs. The old and new Gust versions differ in how they find cached results on workers. A dash means the measurement is pending. We compare times only after the outputs match plain Zig.</p>
   <div id="load-outcomes"></div>
+  <p><a id="load-rebuild" href="?tab=rebuilds">See what happened when we built the same code again</a></p>
   <details id="similar-work" hidden>
    <summary>Compare 309 large programs with 8,192 small ones</summary>
    <div class="inside">
@@ -389,6 +400,60 @@ footer p{margin:0 0 6px}
  </footer>
 </main>
 
+<main id="rebuilds-view" class="wrap" hidden>
+ <section>
+  <div class="pickers">
+   <label>Project<select id="rebuild-project"></select></label>
+   <label>Gust version<select id="rebuild-version"><option value="candidate">With discovery</option><option value="baseline">Before discovery</option></select></label>
+  </div>
+  <p id="rebuild-answer" class="answer" role="status"></p>
+  <div id="rebuild-bars"></div>
+  <p class="note">Elapsed seconds for each build. Shorter is faster. The project starts with no installed files each time. Zig’s global toolchain cache and the four worker stores stay in place.</p>
+  <p><a id="rebuild-first" href="?tab=sustained">First build and historical timing</a> · <a id="rebuild-permalink" href="?tab=rebuilds">Link to this comparison</a></p>
+ </section>
+ <section id="rebuild-pair" hidden>
+  <h2>Did discovery find more copies?</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison of both versions"><table id="rebuild-compare" class="plain"></table></div>
+  <p class="note">Each version rebuilt the code from its own first build. These are single observations. Reusing a result saves compilation work, while finding and transferring that result has a cost.</p>
+ </section>
+ <section id="rebuild-details" hidden>
+  <h2>Where did the programs come from?</h2>
+  <p id="rebuild-origin"></p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Numbered programs on each worker"><table id="rebuild-machines"></table></div>
+  <p class="note">A worker can save a copy even if the client finished first. A worker may also have a result that the directory does not list. <a href="?tab=routing">Try each path</a>.</p>
+  <details>
+   <summary>Cache hits and misses including supporting jobs</summary>
+   <div class="inside">
+    <p id="rebuild-stores"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="All cache hits and compilations"><table id="rebuild-hits"></table></div>
+   </div>
+  </details>
+  <details>
+   <summary>Who supplied each program the first time?</summary>
+   <div class="inside">
+    <p id="rebuild-sources"></p>
+    <button id="rebuild-download">Download the program list as CSV</button>
+   </div>
+  </details>
+  <details>
+   <summary>Processor use and network traffic</summary>
+   <div class="inside">
+    <p id="rebuild-wire"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Resource use by build"><table id="rebuild-cpu"></table></div>
+    <p class="note">Client CPU includes build processes. Worker CPU covers sampled compilers for numbered programs. Transfer counts cover accepted actions and directory messages. They omit connection setup and losing races.</p>
+   </div>
+  </details>
+  <details>
+   <summary>How to interpret these comparisons</summary>
+   <div class="inside">
+    <p>Each version uses its own original source inputs. We repeated those inputs on all four routes and checked the installed bytes and exit values against plain Zig. Workers kept the results they stored naturally. We never placed results on them for this test.</p>
+    <p>One run per condition cannot isolate the effect of discovery. Elapsed time includes scheduling, transfers and local work. A cache hit avoids a compile. Fetching it still takes time. These runs are separate from the 100 pairs on the Results page.</p>
+    <p id="rebuild-evidence"></p>
+   </div>
+  </details>
+ </section>
+</main>
+
 <main id="architecture-view" class="wrap" hidden>
  <section aria-label="Build one calculator">
   <div class="calc-controls">
@@ -481,6 +546,7 @@ footer p{margin:0 0 6px}
 
 <main id="caveats-view" class="wrap" hidden>
  <div id="study-costs"></div>
+ <section><h2>Finding files on a rebuild also uses the network</h2><p id="rebuild-cost"></p><a href="?tab=rebuilds">Compare worker hits and rebuild times</a></section>
  <section><h2>When the client and workers race</h2><p id="screen-cost"></p><p id="screen-directory"></p><a href="?tab=sustained#pilot-details">See the bigger builds and results from each worker</a></section>
  <section>
   <h2>Costs found in earlier tests</h2>
