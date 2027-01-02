@@ -33,11 +33,13 @@ go run ./scripts/walkthrough --list
 
 To change a command, edit the page. Add an expectation to [pages.go](../../scripts/walkthrough/pages.go) when the result needs more than exit status 0.
 
-Pull requests and release builds run the walkthrough on the packaged files. After publishing, a job with read access repeats it with the public installer, GitHub and the new release:
+Pull requests and release builds run the walkthrough on the packaged files. After publishing, a job with read access repeats it with the public installer, GitHub and the new release. Run it from a checkout of the latest release tag, because newer pages can name commands that the release lacks:
 
 ```sh
-scripts/headless.sh go run ./scripts/walkthrough --published v0.10.1
+scripts/headless.sh go run ./scripts/walkthrough --published "v$(cat VERSION)"
 ```
+
+On 2027-01-03 this mode refused v0.10.1, which lacks the documented `gust upgrade` and `gust uninstall`. With both removed from a temporary copy of the README, the remaining README commands passed against GitHub. The skill stopped at `gust emerge`, which v0.10.1 lacks too. A complete published run needs the next release.
 
 Not covered: macOS, Linux ARM64, real workers, and the replacement of an older version by `gust update`.
 
