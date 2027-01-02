@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 
-export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
+export function openPage(html,tab,{search='?tab='+tab,reducedMotion=false,narrow=false}={}){
   const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(([,id])=>{
     let markup='';
     return [id,{
-      dataset:{},children:[],
+      dataset:{},children:[],style:{},
       get innerHTML(){return markup},
       set innerHTML(value){
         markup=value;
@@ -15,10 +15,11 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
     }];
   }));
   const timers=new Map();
-  let serial=0;
+  let serial=0,address=search;
   runInNewContext(html.split('<script>')[1].split('</script>')[0],{
     document:{getElementById:id=>elements[id],querySelectorAll:()=>[]},
-    location:{search:'?tab='+tab,hash:''},URLSearchParams,
+    location:{search,hash:''},URLSearchParams,
+    history:{replaceState(_,__,url){address=url}},
     matchMedia:query=>({matches:query.includes('reduced-motion')?reducedMotion:narrow}),
     setTimeout(run,delay){timers.set(++serial,{run,delay});return serial},
     clearTimeout:id=>timers.delete(id)
@@ -28,7 +29,7 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
   }
   assert.equal(elements[tab+'-link'].ariaCurrent,'page');
   return {
-    elements,timers,
+    elements,timers,address:()=>address,
     choose(group,value){
       assert.ok(html.includes('name="'+group+'" id="'+group+'-'+value+'" value="'+value+'"'),group+' '+value);
       elements[group].onchange({target:{value}});
@@ -42,7 +43,7 @@ export function openPage(html,tab,{reducedMotion=false,narrow=false}={}){
   };
 }
 
-// Both guides share these playback rules.
+// The guides with a list of steps share these playback rules.
 export function checkPlayback({elements,timers,tick},id){
   const ui=name=>elements[id+'-'+name];
   const current=()=>ui('list').children.findIndex(item=>item.ariaCurrent==='step');

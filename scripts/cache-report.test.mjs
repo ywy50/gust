@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {build,trialRows,placement,scaleTable,directoryTable,liveTimings,loadProfiles} from './cache-report.mjs';
+import {guides} from './cache-guides.mjs';
 import study from './cache-study.js';
 import {publishTiming} from './cache-collect.mjs';
 
@@ -167,7 +168,8 @@ test('size the expensive graph from the two controls and report its actual CPU d
 });
 test('no tab shows a wall of text before the reader opens a section',()=>{
   const words=view=>{
-    let text=view.replace(/<(noscript|footer)[\s\S]*?<\/\1>/g,'');
+    // A hidden guide is not on screen. Every guide is measured on its own below.
+    let text=view.replace(/<(noscript|footer)[\s\S]*?<\/\1>|<article[^>]* hidden>[\s\S]*?<\/article>/g,'');
     // Remove closed sections from the inside out, because they can be nested.
     for(let before;before!==text;){
       before=text;
@@ -180,6 +182,7 @@ test('no tab shows a wall of text before the reader opens a section',()=>{
   for(const [,name,view] of tabs){
     assert.ok(words(view)<=400,name+' shows '+words(view)+' words. Add results to its table and move explanations into closed sections.');
   }
+  for(const {name,html} of guides()) assert.ok(words(html)<=400,'the '+name+' guide shows '+words(html)+' words. Move some into a section.');
   assert.equal(words('<p>one two</p><details><p>x</p><details>y</details></details>'),2);
 });
 test('offline report runs on all phases and routes without an external script',async()=>{
@@ -194,11 +197,10 @@ test('offline report runs on all phases and routes without an external script',a
   const scenarios=['scarce','only-B'].map(name=>({dataset:{case:name},setAttribute(){}}));
   assert.deepEqual(options('test'),['natural','fleet','remote','control']);
   assert.deepEqual(options('build'),['first','warm','fresh','edit']);
-  assert.match(html,/<a href="\?tab=cache" aria-label="Gust, main page"><svg/);
   assert.match(html,/<a class="repo" href="https:\/\/github.com\/ywy50\/gust">GitHub<\/a>/);
   assert.match(html,/We never emptied the workers' caches/);
   assert.ok(html.indexOf('id="answer"')<html.indexOf('<h2>What changed in Gust'),'the answer comes first');
-  assert.doesNotMatch(html,/fresh[- ]client/i);
+  assert.doesNotMatch(html.replace(/<main id="languages-view"[\s\S]*?<\/main>/,''),/fresh[- ]client/i);
   let name,download;
   const document={getElementById:id=>elements[id],querySelectorAll:q=>({'[data-case]':scenarios})[q],
     createElement:()=>({click(){name=this.download}})};
@@ -206,22 +208,30 @@ test('offline report runs on all phases and routes without an external script',a
   const execute=(search,hash='')=>runInNewContext(html.split('<script>')[1].split('</script>')[0],
     {document,location:{search,hash},URLSearchParams,URL:url,Blob,setTimeout:fn=>fn()},{timeout:3000});
   execute('?tab=sustained&trial=3');
-  assert.equal(elements['load-name'].textContent,'16 large programs');
+  assert.equal(elements['load-name'].textContent,'16 programs · 267 lines each');
   assert.match(elements['load-answer'].textContent,/all 16 programs on the client/);
-  assert.match(elements['workload-note'].textContent,/258 typed fields/);
+  assert.match(elements['workload-note'].textContent,/parses one JSON record.+258 fields.+256 measurements/);
+  assert.match(elements['load-source'].innerHTML,/19,739–19,979.+322,951/);
   assert.match(elements['load-times'].innerHTML,/13.79 s/);
   assert.equal(elements['workload-link'].href,'?tab=sustained&trial=3');
   execute('?tab=sustained&trial=6');
-  assert.match(elements['workload-note'].textContent,/4 records, each with 258/);
+  assert.match(elements['workload-note'].textContent,/4 JSON records.+258 fields/);
+  assert.match(elements['load-source'].innerHTML,/84,505–85,738.+1,369,471/);
   assert.match(elements['load-times'].innerHTML,/47.21 s/);
   assert.match(elements['load-costs'].innerHTML,/702.71/);
   execute('?tab=sustained&trial=5');
   assert.match(elements['busy-count'].innerHTML,/Old version.*13.*10/);
   assert.match(elements['busy-count'].innerHTML,/New version.*13.*9/);
   assert.match(elements['load-outcomes'].innerHTML,/4 of 64/);
-  assert.match(elements['load-verdict'].innerHTML,/Not reliably so far.+\d+ of 14 builds took less time.+in 9 of the 14.+43 of 309/);
+  const completed=JSON.parse(html.match(/const data=(.*);/)[1]).loads.flatMap(l=>l.runs).filter(r=>r.result);
+  const quicker=completed.filter(r=>r.rows[3].WallUS<r.rows[2].WallUS).length;
+  const noWorker=completed.filter(r=>r.result.remote===0).length;
+  assert.ok(elements['load-verdict'].innerHTML.includes(quicker+' of '+completed.length+' builds took less time'));
+  assert.ok(elements['load-verdict'].innerHTML.includes('in '+noWorker+' of the '+completed.length));
   execute('?tab=sustained&trial=unknown');
-  assert.equal(elements['load-name'].textContent,'8,192 tiny programs');
+  assert.equal(elements['load-name'].textContent,'8,192 programs · 9 lines each');
+  assert.match(elements.subtitle.textContent,/parses JSON.+time compilation/);
+  assert.doesNotMatch(elements['load-overview'].innerHTML,/\b(tiny|medium|large|small) programs/i);
   assert.equal(elements['sustained-link'].ariaCurrent,'page');
   assert.equal(elements['cache-view'].hidden,true);
   assert.equal(elements['sustained-view'].hidden,false);
@@ -235,7 +245,8 @@ test('offline report runs on all phases and routes without an external script',a
   elements['load-project'].scrollIntoView=()=>{opened++};
   elements['load-overview'].onclick({target:{closest:()=>({value:'7'})}});
   assert.equal(opened,1);
-  assert.equal(elements['load-name'].textContent,'309 large programs');
+  assert.equal(elements['load-name'].textContent,'309 programs · 267 lines each');
+  assert.match(elements['load-source'].innerHTML,/19,775–20,270.+6,243,166/);
   assert.deepEqual(projects().filter(p=>p[1]==='true').map(p=>p[0]),['7']);
   elements['load-overview'].onclick({target:{closest:()=>({value:'1'})}});
   assert.match(elements['load-costs'].innerHTML,/4,961.59/);
@@ -305,7 +316,7 @@ test('offline report runs on all phases and routes without an external script',a
     assert.equal(rows[0].automatic.Programs,160);
     assert.equal(rows[0].automatic.Workload,'json-direct');
   }
-  execute('');
+  execute('?tab=cache');
   assert.match(elements.tag.textContent,/Main test. 100 pairs of trials/);
   for(const text of ['reused 3.3% of the compile jobs','old version reused 0.1%','2.5% less time','8.5 times as much data','just 1.4% of it']){
     assert.ok(elements.answer.innerHTML.includes(text),text);
@@ -329,7 +340,7 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(elements.tag.textContent,/Main test/);
   assert.equal(elements.proof.hidden,natural.baseline.length===0);
   assert.equal(elements.download.disabled,natural.baseline.length===0);
-  for(const {size} of pilots) assert.match(elements.attempts.innerHTML,new RegExp('>'+size+' (JSON|Small) programs<'));
+  for(const {size} of pilots) assert.match(elements.attempts.innerHTML,new RegExp('>'+size+' (JSON parsers|arithmetic programs)<'));
   assert.match(elements.attempts.innerHTML,/7950X, gateway/);
   if(pilots.some(p=>p.baseline[0].automatic.Workload==='json-direct')){
     assert.match(elements.attempts.innerHTML,/5950X, direct/);

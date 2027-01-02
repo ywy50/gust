@@ -120,7 +120,11 @@ Test the built offline page against the sources, placement check and route setti
 
 ### Interactive routing guide
 
-[Cache and scheduling](https://ywy50.github.io/gust/?tab=routing) follows an eligible `add.zig` call through to its `add.o` object. The [model](../../scripts/cache-routing.js) assumes an empty Zig project cache, one enrolled worker and the [scheduler’s decision order](../research/zig-and-scheduling.md#which-choice-sends-a-zig-job-to-a-worker). Only the [route setting](../contracts/configuration.md) changes the trace command. Load, cache contents, connection state and race winners illustrate possible conditions. See [measured builds](../reports/worker-cache-discovery.md) for actual placement and timing.
+Two tabs answer two questions. **Caching** asks whether somebody already has a file. **Scheduling** shows who compiles the files nobody has.
+
+[Scheduling](https://ywy50.github.io/gust/?tab=scheduling) plays a whole build on a timeline with four local places and up to four workers. Its [model](../../scripts/cache-scheduling.js) applies the rules under [Routes](#routes), including second attempts and the number of files Zig asks for at once. [TestPagesScheduling](../../internal/fleet/pages_schedule_test.go) runs the same builds through `Pool.do` on a simulated clock and compares every start and winner. Lengths are examples and never measurements. The short wait before opening a cold gateway is explained in the text.
+
+[Caching](https://ywy50.github.io/gust/?tab=routing) follows an eligible `add.zig` call through to its `add.o` object. The [model](../../scripts/cache-routing.js) assumes an empty Zig project cache, one enrolled worker and the [scheduler’s decision order](../research/zig-and-scheduling.md#which-choice-sends-a-zig-job-to-a-worker). Only the [route setting](../contracts/configuration.md) changes the trace command. Load, cache contents, connection state and race winners illustrate possible conditions. See [measured builds](../reports/worker-cache-discovery.md) for actual placement and timing.
 
 Rebuild the offline page and check the [1,080 combinations and playback controls](../../scripts/cache-routing.test.mjs) with the Pages tests.
 
@@ -129,9 +133,9 @@ scripts/headless.sh node --test scripts/cache-*.test.mjs
 scripts/headless.sh node scripts/cache-report.mjs .scratch/site
 ```
 
-Readers pick one of eight named situations and who should compile. **Mix your own situation** exposes every condition. `--local` and `GUST_WORKERS=off` follow the same path as `GUST_ROUTE=local`, so the page names them in the text instead of offering them as choices. Picking an option plays its path. With reduced motion the picture changes without playback.
+On Caching, readers pick one of seven named situations and who should compile. **Mix your own situation** exposes every condition. `--local` and `GUST_WORKERS=off` follow the same path as `GUST_ROUTE=local`, so the page names them in the text instead of offering them as choices. Picking an option plays its path. With reduced motion the picture changes without playback.
 
-Open `.scratch/site/index.html?tab=routing` offline in headless Chromium. Pick **The worker lost the file**, then under **Mix your own situation** let worker A's file be unusable. The new path starts at step one, rejects the result and compiles locally. Check keyboard selection with the arrow keys, pause and resume, 320 px and desktop widths, and a client copy combined with **Workers first**.
+Open `.scratch/site/index.html?tab=routing` offline in headless Chromium. Pick **The worker deleted it**, then under **Mix your own situation** let worker A's file be unusable. The new path starts at step one, rejects the result and compiles locally. Check keyboard selection with the arrow keys, pause and resume, 320 px and desktop widths, and a client copy combined with **Workers first**.
 
 ### Cancellation after dispatch
 

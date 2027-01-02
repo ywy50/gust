@@ -5,7 +5,7 @@ audience: users, contributors
 date: 2027-01-02
 ---
 
-# Did workers speed up the 8,192-program build?
+# Did workers speed up the build of 8,192 two-field JSON parsers?
 
 **Both automatic builds finished sooner in this pair. We cannot credit that difference to the workers.** Of 16,384 new programs across the two builds, workers supplied just one. The client finished first in 169 recorded races. The newer version also reused four supporting jobs from workers.
 
@@ -14,6 +14,8 @@ The client is the computer that starts the build. We measured it and all four wo
 [Interactive measurements](https://ywy50.github.io/gust/?tab=sustained#measured-load) · [Old version observations](cache-discovery/observed-1-baseline.jsonl) · [New version observations](cache-discovery/observed-1-candidate.jsonl)
 
 ## Results
+
+Each [numbered program](zig-workloads.md) is one Zig executable. When run, it parses an embedded JSON object with two named values, a seed and a program number. Its source is nine lines, 449 to 557 bytes. We time the whole build, then check the files and run the programs separately.
 
 The old version predates the worker cache directory. The new version can find which worker has a matching result. Each column had its own inputs. Each row used a new checkout and an empty client result cache. Within a column the inputs were identical.
 

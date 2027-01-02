@@ -29,6 +29,22 @@ done
 jq -Res 'split("\n") | any(.[] | fromjson?; .command == "rustc" and .event == "hit")' "$check/warm.trace"
 ```
 
+## Anneal tests and Lean checks on Sortie
+
+On 2027-01-02, a dedicated Linux x86-64 Sortie session checked out public Anneal `67c96c4` and ran the library tests through Gust 0.10.1 with Rust 1.101.0 and Lean 4.35.0. All 34 `anneal-audit` and 497 `cargo-anneal` tests passed with four test threads. Both setup tests that had failed in the earlier local comparisons passed. A separate run passed the pinned Lean proof check, with one test executed and no skip reported.
+
+Sortie ran the entire Cargo command on the remote machine through Gust, with Gust's compiler worker pool disabled. The client submitted the command and collected its output and exit status.
+
+On the allocated worker, install the pinned tools, enter the pinned checkout, and set `ANNEAL_LEAN` to the actual Lean executable. Run the library suite after fetching the locked Cargo dependencies. The focused proof check compares the pinned Lean and `leanexport` paths. Its output must report one passed test and contain no `SKIP` line.
+
+```sh
+cargo fetch --locked
+GUST_WORKERS=off gust cargo test --locked --offline --release \
+  -p cargo-anneal -p anneal-audit --lib -- --test-threads=4
+GUST_WORKERS=off gust cargo test --locked --offline --release -p cargo-anneal --lib \
+  target::tests::pinned_dual_engine_matches_leanexport_dfs_order -- --exact --nocapture
+```
+
 ## Private macro inputs
 
 On 2027-01-01 a Rust procedural macro using an inherited value [changed program output](../research/rust.md#unreported-procedural-macro-inputs) under forced distribution. The worker compiled its default value of 1 instead of the client's 2. A clean replay also returned 1. The worker had no access to the private value.

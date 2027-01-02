@@ -1,15 +1,17 @@
 ---
 kind: report
-topic: fewer large Zig programs and automatic allocation
+topic: automatic allocation of Zig programs that parse JSON
 audience: users, contributors
 date: 2027-01-02
 ---
 
-# Do larger programs use more workers?
+# Do more expensive JSON parsers use more workers?
 
 **All four workers contributed at 309 programs.** They supplied 38 programs before discovery and 43 with discovery. Both builds finished sooner than their local-only controls. Neither reached 25% worker participation. No cache hit contributed to either timing.
 
-At 64 large programs, each version used four worker results. Neither version used any at 16 or 32 programs. With 16 programs, changing the code raised average plain Zig cost from 23.28 to 183.45 and then 702.71 CPU seconds. It kept each compiler busy longer without making more independent jobs ready.
+One build produces separate Zig executables. Each parses an embedded JSON record and checks its values when run. A field is one named value. We time compilation and then run the executables to verify them. See [the source sizes and hypotheses](zig-workloads.md) for all eight workloads.
+
+With 64 programs parsing 258 fields each, both versions used four worker results. Neither version used any at 16 or 32 programs. At 16 programs, moving from 66 fields to 258 and then to four records of 258 fields each raised average plain Zig cost from 23.28 to 183.45 and then 702.71 CPU seconds. It kept each compiler busy longer without making more independent jobs ready.
 
 ## Results
 
@@ -52,14 +54,14 @@ The old and new versions had 7 and 16 late or partial samples respectively. Neit
 
 ## Similar total compiler work
 
-[Compare the two workloads](https://ywy50.github.io/gust/?tab=sustained&trial=7#similar-work). Mean plain Zig CPU time was 4,913.77 seconds for 309 large programs and 4,961.59 for 8,192 small ones. The larger jobs cost 26.26 times as much per program, with 0.96% less CPU time overall. Both the code and optimization mode changed. This compares workloads, without isolating the effect of either change.
+[Compare the two workloads](https://ywy50.github.io/gust/?tab=sustained&trial=7#similar-work). Mean plain Zig CPU time was 4,913.77 seconds for 309 programs parsing 258 fields each and 4,961.59 for 8,192 parsing two fields each. The 258-field programs cost 26.26 times as much per program, with 0.96% less CPU time overall. Both the code and optimization mode changed. This compares workloads, without isolating the effect of either change.
 
-| Version | Worker results used on small programs | Worker results used on large programs | Seconds saved against workers off on large programs |
+| Version | Worker results with 2 fields | Worker results with 258 fields | Seconds saved with workers on the 258-field build |
 | --- | ---: | ---: | ---: |
 | Old | 1 of 8,192 | 38 of 309 (12.30%) | 37.77 |
 | New | 0 of 8,192 | 43 of 309 (13.92%) | 28.61 |
 
-On the large programs, workers 1 through 4 supplied 13, 13, 7 and 5 results on the old build and 14, 13, 9 and 7 on the new one. The client won another five races on each. All 315 actions missed the cache on each version. These individual timings cannot establish a speedup from discovery.
+On the 309-program build, workers 1 through 4 supplied 13, 13, 7 and 5 results on the old build and 14, 13, 9 and 7 on the new one. The client won another five races on each. All 315 actions missed the cache on each version. These individual timings cannot establish a speedup from discovery.
 
 | Version | Full seconds | Client at 85% or more | CPU activity on all four VMs | All five CPU thresholds met | Late or incomplete samples |
 | --- | ---: | ---: | ---: | ---: | ---: |

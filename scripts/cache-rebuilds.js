@@ -24,10 +24,11 @@ if(page==='rebuilds'){
   const load=available.find(l=>l.profile.trial===Number(query.get('trial')))??available[0];
   let trial=load.profile.trial,version=query.get('version')==='baseline'?'baseline':'candidate';
   const duration=us=>us<1e6?fmt(Math.round(us/1000))+' ms':fmt(us/1e6)+' s';
-  const title=({size,extra,records})=>fmt(size)+' programs with '+fmt((extra+2)*records)+' fields each';
+  const title=parserTitle;
 
   function display(){
-    const {profile:{size},runs}=available.find(l=>l.profile.trial===trial);
+    const {profile,runs}=available.find(l=>l.profile.trial===trial);
+    const {size}=profile;
     const {side,result,replay=[]}=runs.find(r=>r.side===version);
     const pair=rebuildPair(runs);
     el('pair').hidden=!pair.length;
@@ -45,7 +46,9 @@ if(page==='rebuilds'){
     const [,local,fresh,clean]=replay;
     // One scale for both versions, so the bars can be compared.
     const max=Math.max(1,...runs.flatMap(r=>(r.replay??[]).filter(row=>row.verified).map(row=>row.WallUS)));
-    el('name').textContent=title(available.find(l=>l.profile.trial===trial).profile);
+    el('name').textContent=title(profile);
+    el('task').textContent=parserTask(profile);
+    el('source').innerHTML=parserSources(profile);
     el('bars').innerHTML=armNames.map(arm=>{
       const rows=runs.find(r=>r.side===arm)?.replay??[];
       return '<div><h3>'+labels[arm]+'</h3>'+phases.map((name,i)=>{

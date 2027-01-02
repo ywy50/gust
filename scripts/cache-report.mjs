@@ -1,6 +1,7 @@
 import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {guides,languageTab} from './cache-guides.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 const root = 'docs/reports/cache-discovery';
@@ -442,10 +443,11 @@ export function build() {
   if(!data.loads[0]?.runs[0]?.result||pending.size) throw Error('Missing baseline or unknown workload');
   return read('docs/assets/cache-report.html')
     .replace('<!--gust-->',()=>read('docs/assets/logo-dark.svg'))
+    .replace('<!--languages-->',()=>languageTab())
     .replace('/*study*/',()=>read('scripts/cache-study.js'))
     .replace('/*routing*/',()=>read('scripts/cache-routing.js'))
-    .replace('/*render*/',()=>['render','sustained','architecture','rebuilds'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))
-    .replace('/*observations*/',()=>JSON.stringify(data));
+    .replace('/*render*/',()=>['render','sustained','architecture','scheduling','rebuilds','languages'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))
+    .replace('/*observations*/',()=>JSON.stringify({...data,languages:guides().map(g=>g.name)}));
 }
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

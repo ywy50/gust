@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {affected,missing,views} from './cache-freshness.mjs';
+import {affected,generated,missing,views} from './cache-freshness.mjs';
 import {readFileSync} from 'node:fs';
 
 const original=readFileSync('docs/assets/cache-report.html','utf8');
@@ -17,7 +17,7 @@ test('the two navigation landmarks cover every page exactly once, guides first',
       return id;
     });
   });
-  assert.deepEqual(guides,views);
+  assert.deepEqual(guides,[...views,...generated]);
   assert.equal(experiments[0],'cache');
   assert.equal(experiments.at(-1),'caveats');
   const tabs=[...guides,...experiments];
@@ -31,8 +31,14 @@ test('a new source file inherits the obligations of its package',()=>{
     assert.deepEqual(affected('internal/'+path),['routing']);
   for(const path of ['examples/zig-objects/build.zig','internal/shim/shim.zig','internal/zig/plan.go'])
     assert.deepEqual(affected(path),['architecture']);
-  for(const path of ['internal/app/app.go','internal/fleet/config.go','internal/worker/server.go','internal/store/restore.go','docs/contracts/configuration.md'])
+  for(const path of ['internal/worker/server.go','internal/store/restore.go'])
     assert.deepEqual(affected(path),['architecture','routing']);
+  for(const path of ['internal/app/app.go','internal/fleet/config.go','docs/contracts/configuration.md'])
+    assert.deepEqual(affected(path),views);
+  for(const path of ['internal/fleet/route.go','internal/fleet/schedule.go','internal/fleet/gateway_queue.go','docs/designs/worker-slots.md'])
+    assert.deepEqual(affected(path),['scheduling']);
+  for(const path of ['internal/fleet/pool.go','docs/designs/scheduling.md'])
+    assert.deepEqual(affected(path),['routing','scheduling']);
   for(const path of ['docs/reports/cache-discovery/revisions.json','internal/worker/cache_test.go','internal/zig/testdata/fixture.zig'])
     assert.deepEqual(affected(path),[]);
 });
@@ -42,7 +48,7 @@ test('editing a different view or a measurement cannot silently satisfy a change
   assert.match(missing(inputs,original,changed('architecture'))[0],/routing covers internal\/fleet\/new.go/);
   assert.deepEqual(missing(inputs,original,changed('routing')),[]);
   assert.deepEqual(missing([...inputs,'scripts/cache-routing.test.mjs'],original,original),[]);
-  assert.deepEqual(missing(['internal/fleet/config.go'],original,original).length,2);
-  assert.deepEqual(missing(['internal/fleet/config.go','scripts/cache-routing.js'],original,changed('architecture')),[]);
+  assert.deepEqual(missing(['internal/fleet/config.go'],original,original).length,3);
+  assert.deepEqual(missing(['internal/fleet/config.go','scripts/cache-routing.js','scripts/cache-scheduling.js'],original,changed('architecture')),[]);
   assert.deepEqual(missing(['internal/fleet/route.go'],original,original.replace(/\n/g,'\n ')).length,1);
 });
