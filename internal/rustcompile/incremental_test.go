@@ -86,3 +86,30 @@ func TestIncrementalState(t *testing.T) {
 		}
 	}
 }
+
+func TestTemporaryFilesOfAStoppedCompiler(t *testing.T) {
+	for base, rmeta := range map[string]bool{"out": false, "deps": true} {
+		dir := filepath.Join(t.TempDir(), base)
+		p := Invocation{Name: "leaf", suffix: "-abc", OutDir: dir}
+		if err := os.MkdirAll(filepath.Join(dir, "rmetaAb3dEf"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		own := "leaf-abc.leaf.1a2b-cgu.0.rcgu.o"
+		keep := []string{"libleaf-abc.rlib", "leaf-abc.d", "leaf-abcd.leaf.1a2b-cgu.0.rcgu.o", "other-abc.other.1a2b-cgu.0.rcgu.o"}
+		for _, name := range append([]string{own}, keep...) {
+			if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		p.RemoveTemporary()
+		exists := func(name string) bool { _, err := os.Lstat(filepath.Join(dir, name)); return err == nil }
+		if exists(own) || exists("rmetaAb3dEf") != rmeta {
+			t.Errorf("%s: kept the object %t and the folder %t", base, exists(own), exists("rmetaAb3dEf"))
+		}
+		for _, name := range keep {
+			if !exists(name) {
+				t.Errorf("%s: deleted %s", base, name)
+			}
+		}
+	}
+}
