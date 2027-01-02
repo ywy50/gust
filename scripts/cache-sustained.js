@@ -212,6 +212,13 @@ if(page==='sustained'){
   }
 }
 if(page==='caveats'){
+  const wide=data.loads.find(l=>l.profile.trial===8);
+  const [old,current]=armNames.map(side=>wide.runs.find(r=>r.side===side).result);
+  const bytes=r=>r.action+r.directory;
+  byId('parser-cost').textContent='Building 8,192 new Zig programs that each parse a 66-field JSON record used '+
+    fmt(bytes(old))+' bytes before discovery and '+fmt(bytes(current))+' bytes with it ('+fmt(bytes(current)/bytes(old))+
+    '×). Directory messages alone used '+fmt(current.directory)+' bytes. All '+fmt(current.hits)+
+    ' hits were supporting jobs.';
   const defaults=data.sustained.builds.filter(r=>r.automatic.Mode==='default');
   const wins=defaults.reduce((n,r)=>n+r.LocalOvertakes,0);
   const [before,after]=armNames.map(arm=>summary(defaults.filter(r=>r.automatic.Arm===arm)));

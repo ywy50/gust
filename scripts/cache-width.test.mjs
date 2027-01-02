@@ -30,11 +30,21 @@ test('every reported build duration has a verified command on the correct input'
   assert.equal(times.length,4);
   times.forEach((line,i)=>{
     const recorded=line.split('|').slice(2,4).map(s=>s.trim());
-    assert.deepEqual(recorded,[old,current].map(r=>r.rows[i]?.verified?(r.rows[i].WallUS/1e6).toFixed(3):'Pending'));
+    assert.deepEqual(recorded,[old,current].map(r=>{
+      assert.ok(r.rows[i].verified);
+      return (r.rows[i].WallUS/1e6).toFixed(3);
+    }));
   });
 });
 
 test('a program running on both sides contributes one accepted result',()=>{
+  assert.deepEqual(old.rows[3].seen,[8192,77,57,43,20]);
+  assert.deepEqual(old.result.places,[8115,32,20,18,7]);
+  assert.deepEqual(old.result.wins,[45,37,25,13]);
+  assert.equal(old.result.remote,77);
+  assert.equal(old.result.passes,false);
+  assert.equal(old.rows[3].overlap,0);
+  assert.equal(old.rows[3].seconds,463);
   const auto=current.rows[3],result=current.result;
   assert.deepEqual(auto.seen,[8192,86,60,43,27]);
   assert.deepEqual(result.places,[8122,26,19,15,10]);
@@ -42,5 +52,8 @@ test('a program running on both sides contributes one accepted result',()=>{
   assert.deepEqual([result.remote,result.hits,result.misses,result.action,result.directory],[70,4,8194,368807,1808522]);
   assert.deepEqual([auto.overlap,auto.seconds,auto.clientBusy,auto.allActive,auto.late],[1,448,17,33,25]);
   assert.equal(result.passes,false);
-  for(let i=1;i<=4;i++)assert.equal(result.places[i]+result.wins[i-1],auto.seen[i]);
+  for(const run of [old,current]){
+    for(let i=1;i<=4;i++)assert.equal(run.result.places[i]+run.result.wins[i-1],run.rows[3].seen[i]);
+  }
+  assert.equal(((result.action+result.directory)/(old.result.action+old.result.directory)).toFixed(2),'5.56');
 });
