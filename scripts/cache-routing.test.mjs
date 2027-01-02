@@ -95,7 +95,7 @@ test('files move only between the computers a step involves',()=>{
 test('each situation is one visible choice that updates the command, picture and steps',()=>{
   const html=build();
   const view=html.match(/<main id="routing-view"[\s\S]*?<\/main>/)[0];
-  assert.match(html,/id="routing-link" href="\?tab=routing">Cache and scheduling/);
+  assert.match(html,/id="routing-link" href="\?tab=routing">Caching/);
   assert.doesNotMatch(view,/<select/);
   assert.doesNotMatch(view,/<details[^>]+ open/);
   const values=group=>[...view.matchAll(new RegExp('name="routing-'+group+'" id="[^"]+" value="(\\w+)"','g'))].map(m=>m[1]);
@@ -137,7 +137,8 @@ test('each situation is one visible choice that updates the command, picture and
   }
 
   page.choose('routing-mode','auto');
-  page.choose('routing-situation','free');
+  page.choose('routing-situation','nobody');
+  page.choose('routing-capacity','free');
   page.choose('routing-connection','cold');
   shows({copy:'empty',capacity:'free',connection:'cold'});
   for(const name of Object.keys(routing.situations)) assert.equal(ui('situation-'+name).checked,false);
@@ -159,12 +160,12 @@ test('each situation is one visible choice that updates the command, picture and
   assert.equal(ui('lane-worker').className,'lane back');
 
   const still=openPage(html,'routing',{reducedMotion:true});
-  still.choose('routing-situation','busy');
+  still.choose('routing-situation','nobody');
   assert.equal(still.timers.size,0);
 
   const phone=openPage(html,'routing',{narrow:true});
   let seen=0;
   phone.elements['routing-run'].scrollIntoView=()=>{seen++};
-  phone.choose('routing-situation','busy');
+  phone.choose('routing-situation','nobody');
   assert.equal(seen,1);
 });

@@ -1,6 +1,6 @@
 // Playback shared by both guides. Movement fills each step, so nothing waits.
 // Position -1 shows the whole picture at rest.
-function player(id,draw){
+function player(id,draw,{list=true}={}){
   const el=name=>byId(id+'-'+name);
   const stepTime=1500;
   let steps=[],at=-1,timer;
@@ -9,13 +9,15 @@ function player(id,draw){
     timer=undefined;
     at=next;
     const last=steps.length-1;
-    if(playing&&at<last) timer=setTimeout(()=>go(at+1,true),stepTime);
+    if(playing&&at<last) timer=setTimeout(()=>go(at+1,true),steps[at].ms??stepTime);
     draw(at);
-    [...el('list').children].forEach((item,i)=>{
-      item.className=at<0?'':i<at?'done':i===at?'now':'next';
-      item.ariaCurrent=i===at?'step':null;
-    });
-    el('list').className='run-list'+(at<0?'':' started');
+    if(list){
+      [...el('list').children].forEach((item,i)=>{
+        item.className=at<0?'':i<at?'done':i===at?'now':'next';
+        item.ariaCurrent=i===at?'step':null;
+      });
+      el('list').className='run-list'+(at<0?'':' started');
+    }
     el('play').textContent=timer!==undefined?'Pause':at<0?'Play':at===last?'Play again':'Continue';
     el('back').disabled=el('reset').disabled=at<0;
     el('step').disabled=at===last;
@@ -27,14 +29,14 @@ function player(id,draw){
   el('step').onclick=()=>go(at+1);
   el('back').onclick=()=>go(at-1);
   el('reset').onclick=()=>go(-1);
-  el('list').onclick=({target})=>{
+  if(list) el('list').onclick=({target})=>{
     const button=target.closest('button');
     if(button) go(Number(button.value));
   };
   // Choosing an option plays its result, unless the reader prefers no motion.
-  return (list,play)=>{
-    steps=list;
-    el('list').innerHTML=steps.map(({title,text},i)=>
+  return (next,play)=>{
+    steps=next;
+    if(list) el('list').innerHTML=steps.map(({title,text},i)=>
       '<li><button value="'+i+'" data-number="'+(i+1)+'"><b>'+title+'</b><span>'+text+'</span></button></li>').join('');
     const start=play&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     go(start?0:-1,start);

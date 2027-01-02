@@ -3,19 +3,22 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-export const views=['architecture','routing'];
+export const views=['architecture','routing','scheduling'];
 const template='docs/assets/cache-report.html';
 
 // Return every view affected by a source change, including deletions.
 export function affected(file){
   if(/(_test\.go$|\/testdata\/)/.test(file)) return [];
   if(/^(examples\/zig-objects\/|docs\/(guides\/zig|architecture\/build)\.md$)/.test(file)) return ['architecture'];
-  if(/^docs\/designs\/(scheduling|large-fleets|result-index|worker-cache|worker-slots|providers|sessions)\.md$/.test(file)) return ['routing'];
+  if(/^(internal\/fleet\/(route|schedule|gateway_queue)\.go|docs\/designs\/(worker-slots|large-fleets)\.md)$/.test(file)) return ['scheduling'];
+  if(/^(internal\/fleet\/pool\.go|docs\/designs\/scheduling\.md)$/.test(file)) return ['routing','scheduling'];
+  if(/^docs\/designs\/(result-index|worker-cache|providers|sessions)\.md$/.test(file)) return ['routing'];
   if(/^docs\/(designs\/zig-workers|contracts\/(configuration|cli))\.md$/.test(file)) return views;
   if(!/\.(go|zig)$/.test(file)) return [];
   if(/^internal\/(shim|zig|compiler)\//.test(file)) return ['architecture'];
-  if(/^internal\/(fleet\/config|app\/(app|shim)|worker\/(result|server|cache))\.go$/.test(file)
-     ||/^(cmd\/gust|internal\/store)\//.test(file)) return views;
+  if(/^internal\/(fleet\/config|app\/app)\.go$/.test(file)) return views;
+  if(/^internal\/(app\/shim|worker\/(result|server|cache))\.go$/.test(file)
+     ||/^(cmd\/gust|internal\/store)\//.test(file)) return ['architecture','routing'];
   if(/^internal\/(fleet|worker|relay|resultindex)\//.test(file)
      ||/^internal\/app\/(trace|workers|cache|commands|schema|execution_client)\.go$/.test(file)) return ['routing'];
   return [];

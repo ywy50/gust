@@ -194,7 +194,6 @@ test('offline report runs on all phases and routes without an external script',a
   const scenarios=['scarce','only-B'].map(name=>({dataset:{case:name},setAttribute(){}}));
   assert.deepEqual(options('test'),['natural','fleet','remote','control']);
   assert.deepEqual(options('build'),['first','warm','fresh','edit']);
-  assert.match(html,/<a href="\?tab=cache" aria-label="Gust, main page"><svg/);
   assert.match(html,/<a class="repo" href="https:\/\/github.com\/ywy50\/gust">GitHub<\/a>/);
   assert.match(html,/We never emptied the workers' caches/);
   assert.ok(html.indexOf('id="answer"')<html.indexOf('<h2>What changed in Gust'),'the answer comes first');
@@ -314,7 +313,7 @@ test('offline report runs on all phases and routes without an external script',a
     assert.equal(rows[0].automatic.Programs,160);
     assert.equal(rows[0].automatic.Workload,'json-direct');
   }
-  execute('');
+  execute('?tab=cache');
   assert.match(elements.tag.textContent,/Main test. 100 pairs of trials/);
   for(const text of ['reused 3.3% of the compile jobs','old version reused 0.1%','2.5% less time','8.5 times as much data','just 1.4% of it']){
     assert.ok(elements.answer.innerHTML.includes(text),text);

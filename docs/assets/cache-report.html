@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Can a build reuse what other machines already compiled? We built the same Zig project with two versions of Gust, 100 times each, and compared them.">
-<title>Does Gust reuse work from other machines?</title>
+<meta name="description" content="Gust shares a build between your computer and others, and keeps finished files so nobody compiles them twice. See how it works and what we measured.">
+<title>How Gust works</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1d2b33;--muted:#566670;--line:#dde4e8;--soft:#f5f8f9;--link:#0b5c8a;--client:#3f74c4;--worker:#0a8a74;--miss:#d9dfe3;--bad:#a24412}
@@ -178,10 +178,36 @@ footer p{margin:0 0 6px}
 #calc-flow[data-step="3"] .calc-box[data-at="3"],#calc-flow[data-step="4"] .calc-box[data-at="4"],
 #calc-flow[data-step="5"] .calc-box[data-at="5"]{box-shadow:0 0 0 4px #0b5c8a2b}
 
+.scene-box{padding:16px;background:var(--soft);border-radius:10px;margin-bottom:12px}
+.board{display:grid;grid-template-columns:8.2rem 1fr;position:relative}
+.board>*{grid-row:1/-1}
+#scheduling-labels div{display:flex;flex-direction:column;justify-content:center;line-height:1.25;font-size:.92rem}
+#scheduling-labels small{color:var(--muted)}
+#scheduling-blocks,.board-time{grid-column:2;position:relative}
+#scheduling-blocks{background:repeating-linear-gradient(#fff 0 32px,transparent 32px 34px);overflow:hidden;border-radius:6px}
+.board-time{pointer-events:none;overflow:hidden}
+.cover{position:absolute;inset:0;background:#f5f8f9f2;border-left:2px solid var(--ink)}
+.cover.done{display:none}
+.block{position:absolute;height:28px;overflow:hidden;border-radius:5px;border:1px solid #fff;background:var(--client);color:#fff;font:600 .85rem/26px system-ui,sans-serif;text-align:center}
+.block.worker{background:var(--worker)}
+.block.copy,.key.second{background:repeating-linear-gradient(-45deg,#bcd0f0 0 6px,#dbe6f8 6px 12px);color:#183f72}
+.block.idle{background:repeating-linear-gradient(-45deg,#e3eaee 0 5px,#f2f5f7 5px 10px);color:var(--muted);font-weight:500}
+.block i{position:absolute;inset:0;background:#aebcc4}
+.block em{position:absolute;right:5px;top:0;font-style:normal;font-size:.72rem}
+.queue{margin:12px 0 0;font-size:.92rem;min-height:1.9em}
+.queue span{margin:0 14px 0 4px}
+.queue b{display:inline-block;min-width:25px;margin:0 2px;padding:1px 4px;border-radius:5px;background:var(--ink);color:#fff;text-align:center;font-size:.82rem}
+.queue .later b{background:#dfe6ea;color:var(--muted)}
+.key.connecting{background:repeating-linear-gradient(-45deg,#cdd7dd 0 3px,#eef2f4 3px 6px)}
+#scheduling-now{min-height:3.3em}
+.rules{margin:0 0 14px;padding:0;list-style-position:inside}
+.rules li{padding:7px 10px;border-radius:8px}
+.rules .now{background:#e8f2fa}
+
 /* The guides use the full header width, so options sit beside the picture. */
-header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title,#routing-view,#architecture-view{width:min(1080px,100% - 40px)}
-header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:30px 0 12px}
-:is(#routing-view,#architecture-view) .inside{max-width:820px}
+header:has(~:is(#routing-view,#scheduling-view,#architecture-view):not([hidden])) .title,#routing-view,#scheduling-view,#architecture-view{width:min(1080px,100% - 40px)}
+header:has(~:is(#routing-view,#scheduling-view,#architecture-view):not([hidden])) .title{padding:30px 0 12px}
+:is(#routing-view,#scheduling-view,#architecture-view) .inside{max-width:820px}
 #routing-view code{overflow-wrap:anywhere}
 .routing-grid{display:grid;grid-template-columns:20rem 1fr;gap:36px;align-items:start}
 .routing-choices{display:grid;gap:22px}
@@ -240,6 +266,11 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
  .playback button{flex:1;padding-inline:4px}
  .primary{min-width:6.4em}
  .scene{padding:12px 8px}
+ .scene-box{padding:10px 8px}
+ .block em{display:none}
+ .block.lost{text-decoration:line-through}
+ .board{grid-template-columns:5.6rem 1fr}
+ #scheduling-labels div{font-size:.84rem}
  .station{padding:10px 3px}
  .station strong{padding:2px 7px;font-size:.84rem}
  .calc-run{grid-template-columns:1fr;gap:12px}
@@ -290,12 +321,13 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 
 <header>
  <div class="top"><div class="wrap">
-  <a href="?tab=cache" aria-label="Gust, main page"><!--gust--></a>
+  <a href="?tab=architecture" aria-label="Gust, main page"><!--gust--></a>
   <div class="page-groups">
    <nav aria-labelledby="guides-label">
     <span id="guides-label">Guides</span>
     <a id="architecture-link" href="?tab=architecture">How Gust works</a>
-    <a id="routing-link" href="?tab=routing">Cache and scheduling</a>
+    <a id="routing-link" href="?tab=routing">Caching</a>
+    <a id="scheduling-link" href="?tab=scheduling">Scheduling</a>
    </nav>
    <nav aria-labelledby="experiments-label">
     <span id="experiments-label">Experiments</span>
@@ -308,8 +340,8 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   <a class="repo" href="https://github.com/ywy50/gust">GitHub</a>
  </div></div>
  <div class="wrap title">
-  <h1 id="page-title">Does Gust reuse work from other machines?</h1>
-  <p id="subtitle">Our main test builds 160 Zig programs. Each parses a JSON record with a seed and a program number. We timed rebuilding the same code to see how often four workers could send back a saved result.</p>
+  <h1 id="page-title">How Gust works</h1>
+  <p id="subtitle">Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.</p>
  </div>
 </header>
 
@@ -638,18 +670,17 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 </main>
 
 <main id="routing-view" class="wrap" hidden>
- <section class="routing-grid" aria-label="Interactive routing example">
+ <section class="routing-grid" aria-label="Follow one file">
   <div class="routing-choices">
    <fieldset id="routing-situation" class="options list">
-    <legend>What is the situation?</legend>
-    <label><input type="radio" name="routing-situation" id="routing-situation-shared" value="shared" checked><b>A worker has the file</b><span>It compiled the same code before</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-own" value="own"><b>You have the file</b><span>You built the same code before</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-busy" value="busy"><b>Nobody has it, you are busy</b><span>Your computer has no room for another job</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-free" value="free"><b>Nobody has it, you have room</b><span>Your computer can start right away</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-race" value="race"><b>Nobody has it, you get room later</b><span>A worker has already started</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-gone" value="gone"><b>The worker lost the file</b><span>Gust still expects a copy there</span></label>
+    <legend>Who has the file?</legend>
+    <label><input type="radio" name="routing-situation" id="routing-situation-shared" value="shared" checked><b>A worker has it</b><span>It compiled the same code before</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-own" value="own"><b>Your computer has it</b><span>You built the same code before</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-nobody" value="nobody"><b>Nobody has it</b><span>The code is new, so it has to be compiled</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-unlisted" value="unlisted"><b>A worker has it, but Gust does not know</b><span>The file is missing from the list</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-gone" value="gone"><b>The worker deleted it</b><span>The list still says it is there</span></label>
     <label><input type="radio" name="routing-situation" id="routing-situation-offline" value="offline"><b>The worker is offline</b><span>Gust expects a copy but cannot connect</span></label>
-    <label><input type="radio" name="routing-situation" id="routing-situation-damaged" value="damaged"><b>The file cannot be used</b><span>The worker sends it, but it fails the check</span></label>
+    <label><input type="radio" name="routing-situation" id="routing-situation-damaged" value="damaged"><b>The copy cannot be used</b><span>The worker sends it, but it fails the check</span></label>
    </fieldset>
    <fieldset id="routing-mode" class="options list">
     <legend>Who should compile?</legend>
@@ -707,6 +738,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
     <div id="routing-at-worker" class="station worker"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M3 3h18v7H3z M3 14h18v7H3z M7 6v1 M7 17v1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Worker A</b><small>another computer</small><strong id="routing-state-worker"></strong></div>
    </div>
    <ol id="routing-list" class="run-list" aria-label="What happens, step by step"></ol>
+   <p class="note">If nobody has the file, someone must compile it. <a href="?tab=scheduling">See how Gust decides who</a>.</p>
   </div>
  </section>
  <details id="routing-try">
@@ -737,25 +769,93 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
    <p>With multiple holders, Gust tries to leave scarce copies available. If both A and B have <code>add.o</code> and only B has <code>mul.o</code>, a batch requesting both can fetch addition from A and multiplication from B. <a href="?tab=cache#placement">See the measured placements</a>.</p>
   </div>
  </details>
- <details id="routing-placement">
-  <summary>When does automatic mode send work away?</summary>
+ <footer>
+  <p><a href="https://github.com/ywy50/gust/tree/main/examples/zig-objects">Calculator project</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/designs/scheduling.md">Scheduling rules</a> · <a href="https://github.com/ywy50/gust/blob/main/internal/fleet/discovery.go">Worker lookup code</a></p>
+  <p><a href="index.html" download="gust-worker-cache.html">Save the site for offline use</a></p>
+ </footer>
+</main>
+<main id="scheduling-view" class="wrap" hidden>
+ <section class="routing-grid" aria-label="Follow a whole build">
+  <div class="routing-choices">
+   <fieldset id="scheduling-build" class="options list">
+    <legend>What are you building?</legend>
+    <label><input type="radio" name="scheduling-build" id="scheduling-build-big" value="big" checked><b>A big project</b><span>16 files and two workers</span></label>
+    <label><input type="radio" name="scheduling-build" id="scheduling-build-small" value="small"><b>A small project</b><span>Four files fit on your computer</span></label>
+    <label><input type="radio" name="scheduling-build" id="scheduling-build-slow" value="slow"><b>One worker is slow</b><span>Worker B needs about three times as long</span></label>
+    <label><input type="radio" name="scheduling-build" id="scheduling-build-offline" value="offline"><b>One worker is offline</b><span>Gust cannot connect to worker B</span></label>
+    <label><input type="radio" name="scheduling-build" id="scheduling-build-more" value="more"><b>More workers</b><span>24 files and four workers</span></label>
+   </fieldset>
+   <fieldset id="scheduling-mode" class="options list">
+    <legend>Who should compile?</legend>
+    <label><input type="radio" name="scheduling-mode" id="scheduling-mode-auto" value="auto" checked><b>Automatic</b><span>Your computer first, workers help. This is the default</span></label>
+    <label><input type="radio" name="scheduling-mode" id="scheduling-mode-remote" value="remote"><b>Workers first</b><span>Every file goes to a worker</span></label>
+    <label><input type="radio" name="scheduling-mode" id="scheduling-mode-local" value="local"><b>Only your computer</b><span>Never ask a worker</span></label>
+   </fieldset>
+  </div>
+  <div id="scheduling-run" class="routing-run">
+   <h2 id="scheduling-outcome" aria-live="polite"></h2>
+   <div class="playback" role="group" aria-label="Play the example">
+    <button id="scheduling-play" class="primary">Play</button><button id="scheduling-back">Back</button><button id="scheduling-step">Step</button><button id="scheduling-reset">Reset</button>
+   </div>
+   <div class="scene-box">
+    <div id="scheduling-board" class="board" aria-hidden="true"><div id="scheduling-labels"></div><div id="scheduling-blocks"></div><div class="board-time"><div id="scheduling-cover"></div></div></div>
+    <p id="scheduling-queue" class="queue" aria-hidden="true">Waiting for a place <span id="scheduling-waiting"></span> Zig has not asked yet <span id="scheduling-later" class="later"></span></p>
+   </div>
+   <p id="scheduling-now"></p>
+   <div class="legend"><span><i class="key client"></i>Your computer</span><span><i class="key worker"></i>A worker</span><span><i class="key second"></i>Second try of a worker’s file</span><span><i class="key connecting"></i>Connecting</span><span>✕ Result not needed</span></div>
+   <p id="scheduling-simple" hidden></p>
+   <div id="scheduling-rules">
+   <h3>Three rules decide who gets a file</h3>
+   <ol class="rules">
+    <li id="scheduling-rule-client"><b>Your computer goes first.</b> If it has a free place, it takes the next file.</li>
+    <li id="scheduling-rule-worker"><b>Workers take what is left.</b> If your computer is full, the next file goes to whoever is free first.</li>
+    <li id="scheduling-rule-second"><b>No place stays empty.</b> If your computer has a free place and nothing new to start, it also tries the file a worker has had longest. The first result counts.</li>
+   </ol>
+   </div>
+   <p class="note">Only files that nobody has finished before get here. <a href="?tab=routing">See how Gust finds a finished copy</a>. Lengths are made up and do not show real speed.</p>
+  </div>
+ </section>
+ <details id="scheduling-limit">
+  <summary>Why does Zig not ask for all files at once?</summary>
   <div class="inside">
-   <p>A free slot means room for another local compiler. With a direct connection or an open gateway, Gust can find a worker copy even with a free slot. With a cold SSH gateway, a free client starts locally first. A short queue can wait up to one second before opening the gateway. A longer queue can start connecting immediately.</p>
-   <p>When no copy is found, automatic mode takes a free local slot first. If they are all busy, a local slot can still open while workers connect. This example assumes the worker gets the job first. In a larger pool, Gust considers ready connections, load and input bytes already on each worker.</p>
-   <p>Choose <b>Nobody has it, you get room later</b> to see a second chance. After dispatch, an idle client can race a slow worker once queued jobs have priority. Here the client wins. A real worker can also win. The scheduler cannot know in advance which path will finish sooner.</p>
+   <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
+   <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
+   <p>A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>
- <details id="routing-modes">
-  <summary>What does forcing a route actually guarantee?</summary>
+ <details id="scheduling-copies">
+  <summary>Why compile the same file twice?</summary>
+  <div class="inside">
+   <p>Gust cannot know whether a worker is about to finish or has become slow. A free place would otherwise do nothing, so your computer tries the file too. The first result counts. If the worker wins, your computer stops its attempt. If your computer wins, the worker finishes its attempt and Gust ignores it.</p>
+   <p>This keeps a slow worker from holding up the build. It also means that workers sometimes work for nothing. <a href="?tab=sustained">See how often that happened in real builds</a>.</p>
+  </div>
+ </details>
+ <details id="scheduling-worker">
+  <summary>Which worker gets the file?</summary>
+  <div class="inside">
+   <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
+   <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
+   <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
+  </div>
+ </details>
+ <details id="scheduling-modes">
+  <summary>What does each setting guarantee?</summary>
   <div class="inside">
    <p><code>GUST_ROUTE=remote</code> offers eligible misses to workers without competing for a local slot. A worker can return a verified copy or request missing inputs and compile. No enrolled workers, a failed worker or a failed restore can still lead to local work.</p>
    <p><code>GUST_ROUTE=local</code>, <code>gust --local</code> and <code>GUST_WORKERS=off</code> skip workers here. All keep the client’s Gust cache. <code>gust --no-cache</code> bypasses Gust entirely for this build. Zig’s own caches still apply.</p>
    <p>Look for <code>event</code> in the JSON trace. A <code>hit</code> uses the client cache. A <code>local</code> result runs Zig here. For <code>remote</code>, <code>cached</code> tells you whether the worker reused the result. <code>discovered</code> appears for a successful directory fetch.</p>
   </div>
  </details>
+ <details id="scheduling-try">
+  <summary>Try this in your own project</summary>
+  <div class="inside">
+   <p>This command uses the setting you picked under “Who should compile?”.</p>
+   <p class="routing-command"><code id="scheduling-command"></code></p>
+   <p>Add <code>GUST_LOCAL_JOBS=4</code> to give your computer four places, as in this example. Without it, Gust counts your processors and free memory.</p>
+  </div>
+ </details>
  <footer>
-  <p><a href="https://github.com/ywy50/gust/tree/main/examples/zig-objects">Calculator project</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/designs/scheduling.md">Scheduling rules</a> · <a href="https://github.com/ywy50/gust/blob/main/internal/fleet/discovery.go">Worker lookup code</a> · <a href="https://github.com/ywy50/gust/blob/main/internal/fleet/route.go">Placement code</a></p>
-  <p><a href="index.html" download="gust-worker-cache.html">Save the site for offline use</a></p>
+  <p><a href="https://github.com/ywy50/gust/blob/main/docs/designs/scheduling.md">Scheduling rules</a> · <a href="https://github.com/ywy50/gust/blob/main/internal/fleet/route.go">Code that picks a computer</a> · <a href="https://github.com/ywy50/gust/blob/main/internal/fleet/pages_schedule_test.go">Check against the real scheduler</a></p>
  </footer>
 </main>
 
