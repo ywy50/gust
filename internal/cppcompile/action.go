@@ -33,6 +33,21 @@ func within(path, dir string) bool {
 	return dir != "" && (path == dir || strings.HasPrefix(path, dir+"/"))
 }
 
+// privateInput reports credential-like path components that must not leave the client.
+func privateInput(path string) bool {
+	for part := range strings.SplitSeq(path, "/") {
+		switch part {
+		case ".git", ".hg", ".svn", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".env",
+			"id_rsa", "id_ed25519", "id_ecdsa", "id_ecdsa_sk", "id_dsa":
+			return true
+		}
+		if strings.HasPrefix(part, ".env.") || strings.HasSuffix(part, ".pem") || strings.HasSuffix(part, ".key") {
+			return true
+		}
+	}
+	return false
+}
+
 func resolve(dir, path string) string {
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
@@ -390,7 +405,7 @@ func (a Action) Validate(b Bundle) (Invocation, error) {
 	outputs := p.outputs()
 	for _, f := range a.Files {
 		path := "/" + f.Path
-		if !absolute(path) || f.Exec || slices.Contains(outputs, path) {
+		if !absolute(path) || f.Exec || slices.Contains(outputs, path) || privateInput(path) {
 			return p, errors.New("invalid GCC input path")
 		}
 	}

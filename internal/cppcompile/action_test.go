@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestPrivateInput(t *testing.T) {
+	for _, path := range []string{"/home/u/.ssh/id_rsa", "/proj/id_ecdsa", "/proj/secret.key", "/proj/.env"} {
+		if !privateInput(path) {
+			t.Errorf("accepted %s", path)
+		}
+	}
+	for _, path := range []string{"/usr/include/stdio.h", "/proj/src/main.c", "/proj/include/openssl/ssl.h"} {
+		if privateInput(path) {
+			t.Errorf("rejected %s", path)
+		}
+	}
+}
+
 func TestParse(t *testing.T) {
 	for _, c := range []struct {
 		args, object, dep, dwo, language string

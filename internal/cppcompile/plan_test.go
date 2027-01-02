@@ -134,6 +134,31 @@ int v;
 	}
 }
 
+func TestPlanPrivateInput(t *testing.T) {
+	tool := gcc(t)
+	dir := fixture(t, map[string]string{
+		"id_rsa": "secret\n",
+		"leak.c": "#include \"id_rsa\"\nint x;\n",
+		"ok.c":   "int x;\n",
+	})
+	plan := func(source string) error {
+		args := []string{"-c", source, "-o", source + ".o"}
+		p, err := Parse(dir, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pl Planner
+		_, _, err = pl.Plan(context.Background(), tool, dir, args, []string{"LC_ALL=C"}, p)
+		return err
+	}
+	if err := plan("ok.c"); err != nil {
+		t.Fatal(err)
+	}
+	if err := plan("leak.c"); err == nil || !strings.Contains(err.Error(), "private compiler input") {
+		t.Fatalf("private include: %v", err)
+	}
+}
+
 func TestPlanLocal(t *testing.T) {
 	tool := gcc(t)
 	dir := fixture(t, map[string]string{

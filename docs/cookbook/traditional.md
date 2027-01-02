@@ -354,6 +354,7 @@ Kept local (with trace reason):
 - non-default GCC `PATH` assemblers and external Clang assemblers
 - compiler overrides such as `GCC_EXEC_PREFIX` or `COMPILER_PATH`
 - unverified targets, unknown flags such as `-ObjC`, localized diagnostics and assembly outside the [supported CMake route](#preprocessed-assembly)
+- inputs whose path contains a credential name such as `.ssh`, `id_rsa` or `*.pem`
 
 Eligible GCC compiles accept `-gsplit-dwarf` and `-gsplit-dwarf=split` and restore the `.dwo` file with the object. Clang accepts `-gsplit-dwarf`. Clang `-gsplit-dwarf=` forms stay local.
 

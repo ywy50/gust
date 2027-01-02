@@ -23,7 +23,7 @@ Measure a stock Linux x86-64 build using an isolated local worker. Compare the a
 
 The Linux 6.19 x86 headers mention assembler directives in explanatory comments. Recognize only unambiguous block comments when checking for hidden reads. Keep actual assembler directives and ambiguous cases local.
 
-Reuse the Zig worker's connection, cache and safety checks. Add an adapter that understands C compiler commands.
+Reuse the Zig worker's connection, cache and safety checks. Add an adapter that understands C compiler commands. Keep a compile on the client when a reported input path contains a credential name such as `.ssh`, `id_rsa` or `*.pem`.
 
 ### AArch64 GCC on x86-64 workers
 

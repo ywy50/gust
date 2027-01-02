@@ -313,6 +313,9 @@ func (pl *Planner) fact(path string) (fact, error) {
 	if !info.Mode().IsRegular() || info.Size() > 256<<20 {
 		return fact{}, errIrregular
 	}
+	if privateInput(path) {
+		return fact{}, errors.New("private compiler input")
+	}
 	stamp := store.StampOf(info)
 	pl.mu.Lock()
 	known, ok := pl.facts[path]

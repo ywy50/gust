@@ -43,7 +43,8 @@ func safePath(path string) bool {
 	}
 	for part := range strings.SplitSeq(path, "/") {
 		switch part {
-		case ".git", ".hg", ".svn", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".env", "id_rsa", "id_ed25519":
+		case ".git", ".hg", ".svn", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".env",
+			"id_rsa", "id_ed25519", "id_ecdsa", "id_ecdsa_sk", "id_dsa":
 			return false
 		}
 		if strings.HasPrefix(part, ".env.") || strings.HasSuffix(part, ".pem") || strings.HasSuffix(part, ".key") {

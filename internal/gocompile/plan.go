@@ -28,9 +28,23 @@ type Plan struct {
 	Output, Header string
 }
 
+func privateInput(path string) bool {
+	for part := range strings.SplitSeq(path, "/") {
+		switch part {
+		case ".git", ".hg", ".svn", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".env",
+			"id_rsa", "id_ed25519", "id_ecdsa", "id_ecdsa_sk", "id_dsa":
+			return true
+		}
+		if strings.HasPrefix(part, ".env.") || strings.HasSuffix(part, ".pem") || strings.HasSuffix(part, ".key") {
+			return true
+		}
+	}
+	return false
+}
+
 func (p *Plan) add(path, name string) error {
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || !filepath.IsAbs(path) || filepath.Clean(path) != path {
+	if err != nil || !info.Mode().IsRegular() || !filepath.IsAbs(path) || filepath.Clean(path) != path || privateInput(path) {
 		return ErrLocal
 	}
 	f, err := store.Describe(path, name)

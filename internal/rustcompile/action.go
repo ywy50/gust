@@ -62,6 +62,20 @@ func sandboxPath(path string) bool {
 	return true
 }
 
+func privateInput(path string) bool {
+	for part := range strings.SplitSeq(path, "/") {
+		switch part {
+		case ".git", ".hg", ".svn", ".ssh", ".aws", ".gnupg", ".netrc", ".npmrc", ".env",
+			"id_rsa", "id_ed25519", "id_ecdsa", "id_ecdsa_sk", "id_dsa":
+			return true
+		}
+		if strings.HasPrefix(part, ".env.") || strings.HasSuffix(part, ".pem") || strings.HasSuffix(part, ".key") {
+			return true
+		}
+	}
+	return false
+}
+
 // Parse accepts Cargo's supported compiler invocations. Reject
 // unknown options so a new flag cannot silently add an undeclared input.
 func Parse(args []string) (Invocation, error) {
@@ -391,6 +405,9 @@ func (a Action) Validate() (Invocation, error) {
 	hasSource := sources[source]
 	for _, f := range a.Files {
 		path := "/" + f.Path
+		if privateInput(path) {
+			return p, errors.New("private Rust input")
+		}
 		switch {
 		case sources[path] || packageFiles[path]:
 			delete(sources, path)

@@ -103,7 +103,8 @@ func TestLocalOnly(t *testing.T) {
 	if err := os.Symlink("raw", filepath.Join(dir, "link")); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{`@embedFile("link")`, `@embedFile("secret.key")`, `@import("../outside.zig")`, `@embedFile(prefix++"x")`, `@cImport({})`, `@embedFile("a" ++ suffix)`, `@embedFile("/etc/issue")`} {
+	put(t, dir, "id_ecdsa", "not a source")
+	for _, text := range []string{`@embedFile("link")`, `@embedFile("secret.key")`, `@embedFile("id_ecdsa")`, `@import("../outside.zig")`, `@embedFile(prefix++"x")`, `@cImport({})`, `@embedFile("a" ++ suffix)`, `@embedFile("/etc/issue")`} {
 		put(t, dir, "a.zig", text)
 		if _, err := PlanCompile(Tool{}, "zig", dir, []string{"test", "a.zig"}, false); err == nil {
 			t.Fatalf("accepted %s", text)
