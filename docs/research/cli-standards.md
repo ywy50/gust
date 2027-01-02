@@ -40,7 +40,34 @@ Read 2026-12-31: [cli-anything](https://github.com/maci0/cli-anything) (`6b8dcbd
 
 ## Not verified
 
-- CLI Spec 0.2 text; `clispec` checker compatibility (tracked in [cli.md](../designs/cli.md)).
+- CLI Spec 0.2 text.
+- The separate runtime scorer `clispec score`. It was not installed or run.
+- Parts of CLI Spec 0.3 that a program cannot judge from outside: whether each command's `effects` value is truthful, and whether every failure path uses the declared error kind.
+
+## CLI Spec 0.3 check
+
+Checked 2027-01-03 with the spec's [document checker](https://github.com/rvben/clispec) at `1856182`. It accepts only documents that claim version 0.3, so the input was `gust schema` from `3872b4c` plus `"clispec": "0.3"`. It rejected the document. Every error belongs to one of the four schema rows marked *checker* below.
+
+[clispec.go](../../scripts/walkthrough/clispec.go) repeats the document rules offline on the installed program and observes its behavior. It runs inside [`make walkthrough`](../cookbook/verification.md#follow-the-readme-as-a-new-user) and fails when a difference appears or disappears.
+
+Behavior it checks:
+
+- `gust schema` works in an empty environment without a home or a network.
+- Each command with `--json` refuses an unknown option with the declared status, an empty stdout and one JSON error as the last stderr line, without a terminal.
+- Each read-only command with `--json` prints plain text without color codes when piped, and JSON with exactly the described fields.
+
+Known differences:
+
+| Difference | Found by | Why it remains |
+| --- | --- | --- |
+| no clispec version field | Gust's check | The candidate asks tools not to claim it yet |
+| no media_type on opaque commands | *checker* | The wrapped build tool decides what it prints |
+| no cardinality on data commands | *checker* | Each result is one object. Add the field together with the version field |
+| items of an array are a list, not an object | *checker* | Changing the shape breaks readers of `schema_version` 1 |
+| no output description for schema | *checker* | The document describes itself through `schema_version` |
+| --json is a switch, not a format with the default auto | Gust's check | Gust keeps text when piped and declares that in `output` |
+| exit status 1 means both an error and a reported problem | Gust's check | An error object on stderr tells them apart with `--json`. Separate codes would change existing scripts |
+| non_idempotent data commands name no idempotency key | Gust's check | Applies to `gust uninstall`. A repeated removal fails safely because the program is gone |
 
 ## Offline status at 0a1055b
 

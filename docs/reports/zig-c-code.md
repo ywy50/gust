@@ -29,6 +29,32 @@ Three gaps found and fixed with tests:
 - Module-level macros arrived outside C flags (also destabilizing downstream cache dirs until the static lib itself cached).
 - Linked static libraries appeared in Zig's read list and failed header scanning.
 
+## Header rules that real packages need
+
+On 2027-01-03 a clean build of four public packages restored 5 of 34 C steps with Gust 0.10.2. It restores all 34 with the [generated header fix](../designs/zig-c-code.md#generated-headers) and the [new header rules](../designs/zig-c-code.md#include-macros-with-several-or-no-definitions).
+
+Each cell shows restored steps of all C steps. "Native" builds for this computer in ReleaseFast. "musl" builds for `x86_64-linux-musl` in ReleaseSmall.
+
+| Package | Build | Before | With generated headers | With the new header rules too |
+| --- | --- | ---: | ---: | ---: |
+| [libpng](https://github.com/allyourcodebase/libpng/tree/a87c4b6284a826d53b0db5b52373edfdbce46639) | Native | 1 of 2 | 1 of 2 | **2 of 2** |
+| [libpng](https://github.com/allyourcodebase/libpng/tree/a87c4b6284a826d53b0db5b52373edfdbce46639) | musl | 1 of 2 | 1 of 2 | **2 of 2** |
+| [libxml2](https://github.com/allyourcodebase/libxml2/tree/5df5e2832f9427aa3e587247fc9b1891549e8022) | Native | 0 of 3 | **3 of 3** | **3 of 3** |
+| [libxml2](https://github.com/allyourcodebase/libxml2/tree/5df5e2832f9427aa3e587247fc9b1891549e8022) | musl | 3 of 3 | 3 of 3 | 3 of 3 |
+| [mbedTLS](https://github.com/allyourcodebase/mbedtls/tree/55f2af148634945e9508a3a50de2ccfe65eb971f) | Native | 0 of 2 | 0 of 2 | **2 of 2** |
+| [mbedTLS](https://github.com/allyourcodebase/mbedtls/tree/55f2af148634945e9508a3a50de2ccfe65eb971f) | musl | 0 of 2 | 0 of 2 | **2 of 2** |
+| [zstd](https://github.com/allyourcodebase/zstd/tree/4ccb01e6fceae86fb9fe36c60b8a103cdc058155) | Native | 0 of 10 | 0 of 10 | **10 of 10** |
+| [zstd](https://github.com/allyourcodebase/zstd/tree/4ccb01e6fceae86fb9fe36c60b8a103cdc058155) | musl | 0 of 10 | 0 of 10 | **10 of 10** |
+
+What stopped each package:
+
+- **mbedTLS** includes `MBEDTLS_CONFIG_FILE`, which nobody has to define. Its conditions also paste names with `##`.
+- **zstd** calls `__has_include` through its own macro. Only the library itself was refused. Its nine example programs compiled again because Zig puts a recompiled library into a new directory.
+- **libpng** links zlib, whose installed headers Gust took for a concurrent edit. Its conditions also paste names.
+- **libxml2** generates a header in a subdirectory.
+
+The [survey tool](../cookbook/verification.md#survey-public-zig-projects) built each package with plain Zig, then with an empty Gust cache, then again after deleting Zig's outputs and project cache. All 180 installed paths per target had the same contents as with plain Zig. One sample per cell, Zig 0.16.0, Linux x86-64, four jobs, no workers. "Before" is revision `7e37337`, whose C caching equals 0.10.2. I chose these four packages because their failures were known or expected, so the counts do not predict other projects.
+
 ## Header paths and file identity
 
 On 2027-01-01, [four stale replays](../research/zig-c-inputs.md#header-paths-and-file-identity) reproduced on Linux x86-64 with Zig 0.16.0 and 0.17.1 at `0a1055b`. The [regression fixture](../../internal/app/cobject_test.go) at `98dd171` matched fresh plain ReleaseSmall objects before and after each edit on both versions. Every comparison used a new Zig project cache and retained Gust's store.

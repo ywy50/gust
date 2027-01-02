@@ -117,6 +117,8 @@ For portable Zig, a `remote` event with `discovered=true` identifies a verified 
 
 `key` identifies the action. `remote` events include `worker`, `cached`, `sent_bytes`, `received_bytes` (uncompressed), `wire_sent_bytes`, `wire_received_bytes` (actual stream bytes), and `duration_ms` (empty fields omitted).
 
+Small files [travel before the other side asks](../designs/hot-path.md#round-trips-per-job). `sent_bytes` counts only inputs the worker lacked. `spare_sent_bytes` counts inputs it already had and `spare_received_bytes` outputs the client already had, both uncompressed. The `wire_*` fields include all of them. Zig `remote` events also report where the time went, like Rust: `schedule_ms`, `connect_ms`, `send_ms`, `stage_ms`, `queue_ms`, `compile_ms` and `receive_ms`.
+
 For Zig steps with C code or native libraries, `client_only` says why a worker cannot compile the step, for example `native target uses this computer's headers and libraries`. It appears on `hit` and `local` events and never names a path. A step without the field can run on a worker.
 
 For remote GCC, Clang and Fil-C actions, `input_bytes` and `output_bytes` sum the sizes of all files in the action and result manifests, including headers already available to the worker. A header used by two actions counts once for each action. These fields exclude compiler setup and protocol messages. Clang and Clang++ worker events use `command` equal to `clang`. Fil-C events use `filc` for all four driver aliases. See [kernel wire measurements](../reports/wire.md#kernel-build) for how to count the complete streams.
@@ -148,7 +150,7 @@ Workers also accept [selected stripped release-mode C objects](../designs/zig-wo
 
 For those objects, [project include directories](../designs/zig-workers.md#project-include-directories) can use top-level `-I dir` or `-Idir` before the module boundary. Use clean project subdirectories and literal quoted or angle-bracket `.h` names. All headers must resolve in the project when using `-I`. Mixed bundled and project searches, external paths, per-file include flags and unresolved names keep the original local route.
 
-For local C compilation on Linux, Gust tracks [quoted include macros](../designs/zig-c-code.md#header-operands) defined in source or with `-D`. Adding a file beside the including source or in an earlier search directory invalidates a hit. A path used only as a string creates no dependency. Unresolved names, conflicting definitions and computed operands produce a `local` event with a reason and leave the result uncached.
+For local C compilation on Linux, Gust tracks [include macros](../designs/zig-c-code.md#include-macros-with-several-or-no-definitions) defined in source or with `-D`. With several definitions it watches every header they name. Adding a file beside the including source or in an earlier search directory invalidates a hit. A path used only as a string creates no dependency. Computed operands produce a `local` event with a reason and leave the result uncached.
 
 Gust [tracks header aliases](../designs/zig-c-code.md#header-paths-and-aliases) because `#pragma once` can process two identical copies differently from two names for one file. Leading parents such as `../config.h` require the actual lookup to agree with the cleaned path for each file found. Interior parents such as `sub/../config.h` leave the compilation uncached. Explicit C inputs and search directories with `..` pass through to Zig. Runtime paths such as `$ORIGIN/../lib` keep their original spelling and eligibility.
 

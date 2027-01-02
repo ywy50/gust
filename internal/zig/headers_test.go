@@ -124,6 +124,9 @@ func TestForeignNotesKeyMigration(t *testing.T) {
 	if old := store.Sum(append([]byte("gust-zig-foreign-v4\x00"), payload...)); p.Key() == old {
 		t.Fatal("old results can name a private cache")
 	}
+	if old := store.Sum(append([]byte("gust-zig-foreign-v5\x00"), payload...)); p.Key() == old {
+		t.Fatal("old notes knew one definition per include macro")
+	}
 	p.Foreign = nil
 	if p.Key() != p.Action.Key() {
 		t.Fatal("unrelated key changed")
@@ -208,7 +211,7 @@ func TestHeaderOperands(t *testing.T) {
 }
 
 func TestHeaderDirectives(t *testing.T) {
-	o := observer{names: map[string]map[string]bool{}, macros: map[string]string{}}
+	o := observer{names: map[string]map[string]bool{}, macros: map[string][]string{}}
 	source := "\xef\xbb\xbf#/*x*/include_next <next.h>\r\n#import \"import.h\"\n#embed \"resource.bin\"\n" +
 		"/* ignored */ # include /*multi\nline*/ \"real.h\"\n" +
 		"#if 1 < 2 && 3 > 2\n#endif\n" +
@@ -239,12 +242,30 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"#include \"sub/../a.h\"",
 		"#if __has_include(<sub/../a.h>)",
 		"#define H \"sub/../a.h\"\n#include H",
-		"#include UNKNOWN",
-		"#define CMD \"other.h\"\n#include CMD",
-		"#define PATH <file.h>\n#include PATH",
+		"#include __FILE__",
+		"#define PATH <linux/file.h>\n#include PATH",
+		"#define part other\n#define PATH <part/file.h>\n#include PATH",
+		"#define PATH < file.h >\n#include PATH",
+		"#define PATH <__x/file.h>\n#include PATH",
+		"#define CMD 1\n#include CMD",
+		"#define ALIAS FULL\n#define FULL(x) <x>\n#include ALIAS",
+		"#define PATH \"a\\\"b.h\"\n#include PATH",
 		"#define NAME(x) #x\n#include NAME(test.h)",
 		"#define NAME \"a\" \"b\"\n#include NAME",
-		"#define ALIAS __has_include\n#if ALIAS(\"file\")",
+		"#define ALIAS __has_include\n#if ALIAS(CMD)",
+		"#define ALIAS __has_include\n#if ALIAS(<a b.h>)",
+		"#define ALIAS __has_include\n#define OTHER ALIAS\n#if OTHER(\"file.h\")",
+		"#define HAS(x) __has_include(y)\n#if HAS(\"file.h\")",
+		"#define HAS(x) (__has_include(x) && 1)\n#if HAS(\"file.h\")",
+		"#define ALIAS __has_include\n#define CAT(a) ALI##a\n#if CAT(AS)(\"file.h\")",
+		"#define CAT(a) __has_##a\n#if CAT(include)(\"file.h\")",
+		"#define CAT(a) a##_include\n#if CAT(__has)(\"file.h\")",
+		"#define CAT(a,b) a##_##b\n#if CAT(_,has_include)(\"file.h\")",
+		"#define CAT(a) a##e\n#if CAT(__has_includ)(\"file.h\")",
+		"#define CAT(a) _##a\n#if CAT(_has_include)(\"file.h\")",
+		"#define CAT(a) + _##a\n#if CAT(_has_include)(\"file.h\")",
+		"#define CAT(a,b) x##a##b\n#if CAT(y __has_,include)(\"file.h\")",
+		"#define ONE(a) TW##a\n#define TWO(a,b) a##b\n#if ONE(O)(__has_,include)(\"file.h\")",
 		"#define CALL(op) op\n#if CALL(__has_include)(\"maybe.h\")",
 		"#define CAT(a,b) a ## b\n#if CAT(__has_,include)(\"probe.h\")\n#endif",
 		"#define CAT(a,b) a%:%:b\n#define ALIAS CAT\n#elif ALIAS(__has_,embed)(\"probe.bin\")",
@@ -259,10 +280,84 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"??=include \"trigraph.h\"",
 		"%:include \"digraph.h\"",
 		"const char *raw = R\"(unparsed)\";",
+		"const char *raw = u8R\"(unparsed)\";",
 	} {
 		put(t, dir, "a.c", source)
 		if _, err := observed(t, p, "", "a.c"); err == nil {
 			t.Errorf("trusted %q", source)
+		}
+	}
+}
+
+// Every definition of an include macro can become the active one, and an
+// undefined macro can only be in a branch that the compiler skipped.
+func TestIncludeMacroCandidates(t *testing.T) {
+	dir := scratch(t)
+	p, err := foreignPlan(t, dir, "build-obj", "-Ione", "-cflags", "-DCMD=\"flag.h\"", "--", "a.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Foreign.Search = p.Foreign.Search[:1]
+	put(t, dir, "a.c", "#ifdef ABSENT\n#include ABSENT\n#endif\n#ifdef X\n#define CMD \"other.h\"\n#define ALIAS <x/angle.h>\n#else\n#define ALIAS CMD\n#endif\n"+
+		"#define LOOP LOOP2\n#define LOOP2 LOOP\n#ifdef LOOP3\n#include LOOP\n#endif\n#include ALIAS\n")
+	facts, err := observed(t, p, "", "a.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Remember(s, facts, store.Result{Files: []store.File{{Path: "test.o", Hash: store.Sum(nil)}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"flag.h", "one/flag.h", "other.h", "one/other.h", "x/angle.h", "one/x/angle.h"} {
+		if _, hit := p.Recall(s); !hit {
+			t.Fatalf("unexpected miss before adding %s", name)
+		}
+		put(t, dir, name, "")
+		if _, hit := p.Recall(s); hit {
+			t.Errorf("missed new header %s", name)
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Real packages wrap __has_include, and paste names in conditions that
+// cannot turn into a header probe.
+func TestRenamedHeaderProbes(t *testing.T) {
+	dir := scratch(t)
+	p, err := foreignPlan(t, dir, "build-obj", "a.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Foreign.Search = nil
+	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1) && LONG(2)\n#endif\n"+
+		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n#define LONG(x) x##L\n#define ALLOW(a,b) a##b\n#define SEPARATOR \"/\"\nconst char *s = \"a\"SEPARATOR\"b\";\n")
+	put(t, dir, "sub/b.h", "#ifdef __has_include\n#define HAS __has_include\n#define WRAP(x) __has_include(x)\n#else\n#define HAS(x) 0\n#define WRAP(x) 0\n#endif\n#if HAS(\"three.h\")\n#endif\n")
+	facts, err := observed(t, p, "", "a.c", "sub/b.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Remember(s, facts, store.Result{Files: []store.File{{Path: "test.o", Hash: store.Sum(nil)}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one.h", "two.h", "sub/three.h"} {
+		if _, hit := p.Recall(s); !hit {
+			t.Fatalf("unexpected miss before adding %s", name)
+		}
+		put(t, dir, name, "")
+		if _, hit := p.Recall(s); hit {
+			t.Errorf("missed new header %s", name)
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
@@ -298,7 +393,7 @@ func TestHeaderParentResolution(t *testing.T) {
 }
 
 func TestMacroBudget(t *testing.T) {
-	o := observer{definitions: maxFacts - 1, macros: map[string]string{}}
+	o := observer{definitions: maxFacts - 1, macros: map[string][]string{}}
 	if err := o.directives([]byte("#define SAME 1\n#define SAME 1\n"), "src", false); err == nil {
 		t.Fatal("accepted too many macros")
 	}
@@ -309,7 +404,7 @@ func TestMacroBudget(t *testing.T) {
 }
 
 func TestConditionExpansions(t *testing.T) {
-	o := observer{macros: map[string]string{}}
+	o := observer{macros: map[string][]string{}}
 	if err := o.directives([]byte("#if A && B || C\n#endif"), "src", false); err != nil {
 		t.Fatal(err)
 	}

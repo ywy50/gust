@@ -185,7 +185,9 @@ func (f *flow) Read(p []byte) (int, error) {
 	f.held -= n
 	f.consumed += n
 	give := 0
-	if f.consumed >= window/2 && f.err == nil {
+	// Reads rarely end on a boundary. With half a window here, the other half
+	// went unacknowledged and the sender waited with half its window unused.
+	if f.consumed >= window/8 && f.err == nil {
 		give, f.consumed = f.consumed, 0
 	}
 	f.mu.Unlock()

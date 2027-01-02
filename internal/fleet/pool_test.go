@@ -134,6 +134,15 @@ func fixtureWorker(ctx context.Context, name string, in io.Reader, out io.Writer
 		if err := read(&action); err != nil {
 			return nil
 		}
+		var sent struct {
+			Length int64 `json:"l"`
+		}
+		if err := read(&sent); err != nil {
+			return err
+		}
+		if _, err := io.CopyN(io.Discard, in, sent.Length); err != nil {
+			return err
+		}
 		if name == "gust-stuck" {
 			<-ctx.Done() // Never answer. The client has to close the stream.
 			return nil

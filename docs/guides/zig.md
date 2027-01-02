@@ -93,7 +93,7 @@ jq -se -f placement.jq zig-out/trace.jsonl
 
 **In your own trace**, find the `build-obj` or `build-lib` rows for your components. Look for `remote`, `cached=false`, distinct worker names and no retries. A client `hit` or a `remote` event with `cached=true` means previous work was reused. To exercise both compiles again, make a fresh harmless edit to both sources before repeating the comparison. Deleting `zig-out` leaves both caches available.
 
-Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile.
+Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile. Compare finished programs byte for byte, not objects or static libraries. Those [can differ between two builds with plain Zig](../cookbook/reproducible-builds.md#known-upstream-compiler-limitations), for example with another number of threads.
 
 ## Limits
 

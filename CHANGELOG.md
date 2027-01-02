@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- On Linux, more Zig projects with C code are restored after a clean build, for example mbedTLS, zstd and libpng. Gust now understands [includes through a macro](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions) that is undefined, has several definitions or uses angle brackets, `__has_include` under another name, and conditions that paste names with `##`. It watches every header such code could name. Existing Linux C and system-library cache entries rebuild once.
+- Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
+- Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
+
+### Fixed
+
+- The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
+- The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
+- The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
+
 ### Added
 
 - JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.

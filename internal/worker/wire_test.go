@@ -372,7 +372,7 @@ func TestRejectAmbiguousWorkerRequestBeforeUpload(t *testing.T) {
 			var sent bytes.Buffer
 			c := NewConn(bytes.NewReader(packet(t, a)), &sent)
 			out, err := c.Submit(s, p)
-			if err == nil || errors.Is(err, ErrAction) || out.Sent != 0 || !bytes.Equal(sent.Bytes(), packet(t, p.Action)) || c.out.Buffered() != 0 {
+			if err == nil || errors.Is(err, ErrAction) || out.Sent != 0 || !bytes.Equal(sent.Bytes(), append(packet(t, p.Action), packet(t, extras{})...)) || c.out.Buffered() != 0 {
 				t.Fatalf("malformed request accepted or source bytes sent: %+v, %v", out, err)
 			}
 		})
@@ -412,7 +412,7 @@ func TestStaleAndEscapingSourcesNeverUpload(t *testing.T) {
 			var sent bytes.Buffer
 			c := NewConn(bytes.NewReader(packet(t, answer{Need: []string{p.Files[0].Hash}})), &sent)
 			out, err := c.Submit(s, p)
-			if err == nil || out.Sent != 0 || sent.Len() > len(packet(t, p.Action)) || c.out.Buffered() != 0 {
+			if err == nil || out.Sent != 0 || sent.Len() > len(packet(t, p.Action))+len(packet(t, extras{})) || c.out.Buffered() != 0 {
 				t.Fatalf("stale input uploaded: %+v %v", out, err)
 			}
 		})

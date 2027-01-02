@@ -155,7 +155,7 @@ exec env -i PATH=/bin:/usr/bin HOME="$C3_WORK/worker" sh -c "$4"
 		var e event
 		var events []string
 		for line := range strings.Lines(diag) {
-			e = event{rustRemoteMetrics: &rustRemoteMetrics{}}
+			e = event{}
 			if err := json.Unmarshal([]byte(line), &e); err != nil {
 				t.Fatal(diag)
 			}

@@ -70,28 +70,40 @@ pub fn main() void {
 `,
 	"src/add.c": `#include <config.h>
 #include ADD_HEADER
+#include ANGLE_HEADER
+#ifdef NEVER_DEFINED
+#include NEVER_DEFINED
+#endif
 #include <generated/level.h>
 #include <dep/dep.h>
 #include <stdio.h>
 #define OPTIONAL "optional.h"
-#if __has_include("optional.h")
+#ifdef __has_include
+#define HAS_HEADER __has_include
+#else
+#define HAS_HEADER(x) 0
+#endif
+#define FEATURE(n) FEATURE_##n
+#define FEATURE_1 1
+#if FEATURE(1) && HAS_HEADER("optional.h")
 #include OPTIONAL
 #endif
 #ifndef EXTRA
 #define EXTRA 0
 #endif
-int add(int a, int b) { if (a == 12345) puts("never"); return (a + b) * SCALE + ADD_MORE + EXTRA + LEVEL + DEP + dep(); }
+int add(int a, int b) { if (a == 12345) puts("never"); return (a + b) * SCALE + ADD_MORE + ANGLE + EXTRA + LEVEL + DEP + dep(); }
 `,
-	"src/mul.c":          "#include \"local.h\"\n#include <math.h>\nint mul(int a, int b) { return a * b + LOCAL; }\n",
-	"src/half.S":         "#include \"half.h\"\n.data\n.globl half\nhalf: .long HALF\n",
-	"src/half.h":         "#define HALF 7\n",
-	"dep/dep.c":          "int dep(void) { return 0; }\n",
-	"dep/dep.h":          "#include \"more.h\"\nint dep(void);\n",
-	"dep/more.h":         "#define DEP 0\n",
-	"src/local.h":        "#define LOCAL 1\n",
-	"second/add.h":       "#define ADD_MORE 0\n",
-	"include/config.h":   "#define ADD_HEADER \"add.h\"\n#define ORDINARY_LOG \"status.log\"\n",
-	"include/status.log": "unrelated\n",
+	"src/mul.c":            "#include \"local.h\"\n#include <math.h>\nint mul(int a, int b) { return a * b + LOCAL; }\n",
+	"src/half.S":           "#include \"half.h\"\n.data\n.globl half\nhalf: .long HALF\n",
+	"src/half.h":           "#define HALF 7\n",
+	"src/local.h":          "#define LOCAL 1\n",
+	"second/add.h":         "#define ADD_MORE 0\n",
+	"include/config.h":     "#define ADD_HEADER \"add.h\"\n#define ORDINARY_LOG \"status.log\"\n#ifdef OTHER_SYSTEM\n#define ANGLE_HEADER \"other.h\"\n#else\n#define ANGLE_ALIAS <parts/angle.h>\n#define ANGLE_HEADER ANGLE_ALIAS\n#endif\n",
+	"second/parts/angle.h": "#define ANGLE 0\n",
+	"include/status.log":   "unrelated\n",
+	"dep/dep.c":            "int dep(void) { return 0; }\n",
+	"dep/dep.h":            "#include \"more.h\"\nint dep(void);\n",
+	"dep/more.h":           "#define DEP 0\n",
 }
 
 type check struct {
@@ -290,6 +302,8 @@ func (c *check) run() error {
 		{"edit a macro-included header", "second/add.h", "#define ADD_MORE 5\n", "add=14 mul=13 ext=40 half=7"},
 		{"shadow it in an earlier directory", "include/add.h", "#define ADD_MORE 100\n", "add=109 mul=13 ext=40 half=7"},
 		{"shadow it beside the include", "src/add.h", "#define ADD_MORE 200\n", "add=209 mul=13 ext=40 half=7"},
+		{"edit a header named in angle brackets", "second/parts/angle.h", "#define ANGLE 3\n", "add=12 mul=13 ext=40 half=7"},
+		{"shadow that header", "include/parts/angle.h", "#define ANGLE 30\n", "add=39 mul=13 ext=40 half=7"},
 		{"edit an installed header", "dep/more.h", "#define DEP 6\n", "add=15 mul=13 ext=40 half=7"},
 		{"edit a path used only as a string", "include/status.log", "changed\n", "hit"},
 		{"add an optional header", "include/optional.h", "#define EXTRA 1000\n", "add=1009 mul=13 ext=40 half=7"},

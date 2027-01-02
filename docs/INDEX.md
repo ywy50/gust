@@ -76,6 +76,7 @@ audience: users, operators, contributors
 | How to verify automatic distribution | [100 paired results](reports/worker-cache-discovery.md#automatic-distribution-under-load) · [Selection checks](https://ywy50.github.io/gust/?route=natural#pilots) · [Measured work per VM](https://ywy50.github.io/gust/?route=natural#proof) · [Participation during measurement](reports/worker-cache-discovery.md#participation-during-measurement) |
 | Can four VMs keep compiling alongside a busy client? | [Bigger builds](https://ywy50.github.io/gust/?tab=sustained) · [Pilot protocol](designs/sustained-compilation.md) · [Costs and limits](https://ywy50.github.io/gust/?tab=caveats) |
 | What the location index costs | [Compare routes](https://ywy50.github.io/gust/#routes) · [Object placement](https://ywy50.github.io/gust/#placement) · [Scale](https://ywy50.github.io/gust/#scale) · [Directory measurements](reports/routing.md#reading-actual-directory-records) |
+| How often a worker job waits for the network | [Round trips per worker job](reports/worker-round-trips.md) |
 | Shared relay vs per-stream SSH | [Relay measurements](reports/relay.md) |
 | Cached builds vs plain Zig | [Warm build measurements](reports/warm-builds.md) |
 | Generated Zig builds and uncached actions | [Project coverage](reports/project-coverage.md) |
@@ -114,6 +115,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | --- | --- |
 | [Compile Zig on Gust workers](designs/zig-workers.md) | In progress |
 | [Selective rebuilds and incremental compilation](designs/incremental-builds.md) | In progress |
+| [Fast Zig edits without watch mode](designs/zig-fast-edits.md) | In progress |
 | [Find an existing worker result](designs/result-index.md) | Implemented |
 | [Cache Zig programs that use C](designs/zig-c-code.md) | In progress |
 | [One connection for any number of machines](designs/large-fleets.md) | In progress |
