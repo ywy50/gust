@@ -974,6 +974,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
    <p>Rust crates that use a <b>procedural macro</b>, such as <code>serde</code>’s derive, compile on your computer. A macro can read files that Gust does not know about. If you know that yours do not, <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#procedural-macro-inputs">allow the crate by name</a>.</p>
    <p>Rust builds without <code>--release</code> have a similar case. Once your computer has compiled one of your crates, it keeps its work and rebuilds only what you changed. The trace shows <code>local</code> with the reason <code>local incremental state</code>. <a href="?tab=languages&amp;language=rust">See the Rust guide</a>.</p>
+   <p>Common options in <code>RUSTFLAGS</code>, such as <code>-Cdebuginfo=2</code>, do not matter. An option that Gust does not support, such as <code>-C target-cpu=native</code>, keeps every crate on your computer. <a href="https://github.com/ywy50/gust/blob/main/docs/guides/rust.md#limits">See the supported options</a>.</p>
   </div>
  </details>
  <details id="routing-directory">
