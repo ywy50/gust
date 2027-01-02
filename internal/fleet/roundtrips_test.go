@@ -75,13 +75,14 @@ func (p *slowPipe) Close() error {
 // It runs on the fake clock of testing/synctest, which stands still while a
 // process or file is busy. Elapsed time therefore counts round trips exactly.
 type farWorker struct {
-	t      *testing.T
-	pool   *Pool
-	server *store.Store
-	tool   string // directory of the fixture compiler
-	dir    string // the client's project
-	plan   zig.Plan
-	trip   time.Duration
+	t        *testing.T
+	pool     *Pool
+	server   *store.Store
+	tool     string // directory of the fixture compiler
+	compiler zig.Tool
+	dir      string // the client's project
+	plan     zig.Plan
+	trip     time.Duration
 }
 
 func (f *farWorker) connect(delay time.Duration, serve func(in io.Reader, out io.Writer) error) *relay.Client {
@@ -90,7 +91,11 @@ func (f *farWorker) connect(delay time.Duration, serve func(in io.Reader, out io
 	f.trip += 2 * delay
 	served := make(chan struct{})
 	go func() { defer close(served); _ = serve(up, down); down.Close() }()
-	f.t.Cleanup(func() { up.Close(); <-served })
+	f.t.Cleanup(func() {
+		up.Close()
+		<-served
+		time.Sleep(time.Second) // Let the client's reader see the end.
+	})
 	if _, err := up.Write(relay.Hello()); err != nil {
 		f.t.Fatal(err)
 	}
@@ -142,7 +147,12 @@ func (f *farWorker) outputs(files map[string][]byte) {
 
 func (f *farWorker) compile() worker.Outcome {
 	f.t.Helper()
-	out, _, err := f.pool.Compile(f.plan)
+	// The worker plans the action again and rejects a different manifest.
+	plan, err := zig.PlanWorker(f.compiler, f.plan.Action, f.dir)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	out, _, err := f.pool.Compile(plan)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -231,7 +241,7 @@ func far(t *testing.T, test func(t *testing.T, f *farWorker)) {
 			dir, tool, id := fixtureCompiler(t, server)
 			project := t.TempDir()
 			synctest.Test(t, func(t *testing.T) {
-				f := &farWorker{t: t, server: server, tool: dir, dir: project}
+				f := &farWorker{t: t, server: server, tool: dir, compiler: tool, dir: project}
 				f.plan = zig.Plan{Dir: project, Cache: filepath.Join(project, ".zig-cache"), Action: zig.Action{
 					ToolID: id, Version: tool.Version, Args: []string{"build-obj", "-target", "x86_64-linux-musl", "-mcpu", "baseline", "main.zig"},
 				}}
@@ -239,8 +249,8 @@ func far(t *testing.T, test func(t *testing.T, f *farWorker)) {
 				f.outputs(map[string][]byte{"unit.o": []byte("object")})
 
 				serve := func(in io.Reader, out io.Writer) error {
-					return relay.Serve(t.Context(), in, out, func(relay.Request) (*relay.Command, error) {
-						return relay.Conversation(t.Context(), func(ctx context.Context, in io.Reader, out io.Writer) error {
+					return relay.Serve(context.Background(), in, out, func(relay.Request) (*relay.Command, error) {
+						return relay.Conversation(context.Background(), func(ctx context.Context, in io.Reader, out io.Writer) error {
 							return worker.Serve(ctx, server, in, out)
 						}), nil
 					})
@@ -263,7 +273,7 @@ func far(t *testing.T, test func(t *testing.T, f *farWorker)) {
 					hop := 17 * time.Millisecond
 					f.trip += 2 * hop
 					f.pool.gateway.client = f.connect(100*time.Millisecond, func(in io.Reader, out io.Writer) error {
-						return relay.Serve(t.Context(), in, out, func(relay.Request) (*relay.Command, error) {
+						return relay.Serve(context.Background(), in, out, func(relay.Request) (*relay.Command, error) {
 							up, down := newSlowPipe(hop), newSlowPipe(hop)
 							stop := func() { up.Close(); down.Close() }
 							served := make(chan struct{})
@@ -338,7 +348,11 @@ func TestWorkerRoundTrips(t *testing.T) {
 		for i := range 40 {
 			f.write(fmt.Sprintf("part%d.bin", i), string(noise(uint64(10+i), 10<<10)))
 		}
-		f.write("main.zig", strings.Repeat("//", 1))
+		var source strings.Builder
+		for i := range 40 {
+			fmt.Fprintf(&source, "const part%d = @embedFile(\"part%d.bin\");\n", i, i)
+		}
+		f.write("main.zig", source.String())
 		f.outputs(map[string][]byte{"unit.o": []byte("object 4")})
 		want("more new input than the limit", 2, job)
 		f.write("part7.bin", "edited")
