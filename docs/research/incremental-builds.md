@@ -36,6 +36,7 @@ Zig is not removing incremental compilation or `--watch`.
 | --- | --- |
 | Edited C sources are ignored without an error | [Issue 32081](https://codeberg.org/ziglang/zig/issues/32081), **tested** |
 | On tmpfs, the installed program can stay old | [Issue 35365](https://codeberg.org/ziglang/zig/issues/35365), **tested**. The same project rebuilt correctly on Btrfs |
+| An edit can stay unnoticed if it lands after a rebuild has read the file and before Zig watches it. Saving the file again brings it in | **Tested** with 0.17.1. Zig opens its file watch only after installing the program, and opens a new one after each change that `build.zig` depends on. With that system call delayed by three seconds, plain Zig and Gust each missed 3 of 3 edits made in between, and none of 4 made afterwards |
 | A generated module whose path changes stays old | [Issue 35797](https://codeberg.org/ziglang/zig/issues/35797) |
 | A kept compiler can block another Zig process | [Issue 30127](https://codeberg.org/ziglang/zig/issues/30127) |
 | Output differs from an ordinary build and depends on the edit history | **Tested**. `-fincremental` also selects another linker |
