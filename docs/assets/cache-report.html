@@ -763,6 +763,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p><b>Zig decides when a job is ready.</b> In <a href="https://github.com/ywy50/gust/blob/main/examples/zig-objects/build.zig">build.zig</a>, each <code>b.addObject</code> creates a separate compiler call. Neither needs the other's output. The executable depends on both. Adding imports inside one compiler call cannot spread it across machines.</p>
     <p><b>Gust decides where a job runs.</b> A small Zig program called a shim forwards each compiler call to a Go coordinator on the client. Both ship in one executable. The coordinator checks the inputs and cache, chooses a machine if compilation is needed and returns a verified result to Zig.</p>
+    <p><b>Programs with hundreds of modules work the same way.</b> Zig puts a very long compiler command in a file. Gust checks that Zig wrote the file, reads the command from it and continues as usual.</p>
     <p>Zig controls installation and runs any tests or programs on the client. Gust never replays test results. <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/build.md">Follow a compiler call through the code</a>.</p>
    </div>
   </details>
@@ -926,6 +927,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>By default, clearing <code>.zig-cache</code> removes Zig’s project cache. The example starts there. A separate Gust store on the client can restore the object even with no workers. That is what the <a href="https://github.com/ywy50/gust/blob/main/docs/reports/warm-builds.md">README measurement</a> shows.</p>
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
+   <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
   </div>
  </details>
  <details id="routing-directory">
@@ -988,7 +990,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
-   <p>A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
+   <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>
  <details id="scheduling-copies">

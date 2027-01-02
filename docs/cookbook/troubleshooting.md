@@ -32,6 +32,7 @@ Common `pass` reasons (safe fallback to normal Zig; see [eligibility](../contrac
 | `computed import or embedded file` | Use a literal path or, for `@embedFile`, [plain strings joined with `++`](../designs/zig-workers.md#concatenated-embed-paths). Other expressions stay with Zig |
 | `C import requires the local include environment` | Uses `@cImport` |
 | `external or private source dependency` | Source outside project or in private dir |
+| `argument file …` | A long command's [argument file](../designs/incremental-builds.md#1-long-zig-commands) is missing, changed, not written by Zig, or has a `'` or a backslash that Zig reads differently |
 | `symlink input` | Input traversed through a symlink |
 | `unsupported argument` | Flag effect unknown to Gust |
 | `input changed during compilation` | Mid-build file edit |
