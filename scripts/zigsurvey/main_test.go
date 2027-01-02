@@ -32,7 +32,7 @@ func TestOptions(t *testing.T) {
 	if entry(nil, io.Discard, io.Discard) != 1 || entry([]string{"--help"}, io.Discard, io.Discard) != 0 {
 		t.Fatal("unexpected command exit status")
 	}
-	for _, args := range [][]string{nil, {"--project", "x", "--public"}, {"--public", "--", "-Dfoo"}, {"--public", "--timeout=0"}, {"--project", "x", "--samples=-1"}, {"--project", "x", "--jobs=0"}, {"--bogus"}} {
+	for _, args := range [][]string{nil, {"--project", "x", "--public"}, {"--public-c", "--public"}, {"--public-c", "x"}, {"--public-c", "--check-shared"}, {"--public", "--", "-Dfoo"}, {"--public", "--timeout=0"}, {"--project", "x", "--samples=-1"}, {"--project", "x", "--jobs=0"}, {"--bogus"}} {
 		if _, _, err := parse(args, io.Discard); err == nil {
 			t.Fatal(args)
 		}
@@ -217,6 +217,20 @@ printf data >"$2"
 			t.Fatal("accepted corrupt pin")
 		}
 	}
+	oldC := cPins
+	defer func() { cPins = oldC }()
+	cPins = []pin{{name: "fixture", revision: "revision", buildSHA: sha, version: "0.16.0"}}
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"--gust", "gust", "--public-c"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "2  computed\n") || !strings.Contains(out.String(), "fixture cross/tool") {
+		t.Fatal(out.String())
+	}
+	cPins[0].buildSHA = "incorrect"
+	if err := run(t.Context(), []string{"--gust", "gust", "--public-c"}, io.Discard); err == nil {
+		t.Fatal("accepted corrupt C pin")
+	}
 	if _, err := fetchCommand(t.Context(), dir, "gust"); err == nil {
 		t.Fatal("accepted failed command")
 	}
@@ -281,7 +295,7 @@ func TestStorageFailure(t *testing.T) {
 	src := fixture(t, fakeBuild)
 	invalid := filepath.Join(src, "build.zig")
 	o := options{samples: 1}
-	if err := o.measure(t.Context(), project{name: "x", dir: src, zig: "zig"}, invalid, ranking{}, io.Discard); err == nil {
+	if err := o.measure(t.Context(), project{name: "x", dir: src, zig: "zig"}, invalid, ranking{}, coverage{counts{}, counts{}}, io.Discard); err == nil {
 		t.Fatal("accepted invalid work directory")
 	}
 	t.Setenv("TMPDIR", invalid)
@@ -307,7 +321,7 @@ func TestReadOnlyWorkDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = os.Chmod(work, 0700) })
-		err := (options{samples: 1}).measure(t.Context(), project{dir: src, zig: "zig"}, work, ranking{}, io.Discard)
+		err := (options{samples: 1}).measure(t.Context(), project{dir: src, zig: "zig"}, work, ranking{}, coverage{counts{}, counts{}}, io.Discard)
 		if !errors.Is(err, os.ErrPermission) {
 			t.Fatalf("expected permission error, got %v", err)
 		}

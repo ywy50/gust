@@ -37,6 +37,7 @@ type event struct {
 	Probe               int64  `json:"probe_ms,omitempty"`
 	IncrementalDisabled bool   `json:"incremental_disabled,omitempty"`
 	Reason              string `json:"reason,omitempty"`
+	ClientOnly          string `json:"client_only,omitempty"`
 	Hits                int64  `json:"hits,omitempty"`
 	Local               int64  `json:"local,omitempty"`
 	Remote              int64  `json:"remote,omitempty"`
@@ -129,7 +130,7 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 	case "remote":
 		b.remote.Add(1)
 	}
-	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, ClientOnly: p.ClientOnly, Duration: time.Since(start).Milliseconds()})
 }
 
 // Planning can stop before the build runner's --name option. Report only

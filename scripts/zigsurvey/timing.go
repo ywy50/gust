@@ -73,6 +73,63 @@ func (r ranking) add(project string, tr zigcheck.Trace, stderr []byte) error {
 	return nil
 }
 
+// counts ranks reasons by the number of steps that stated them.
+type counts map[string]map[string]bool
+
+// Names of files, macros and directories differ between steps.
+var specifics = []struct {
+	pattern *regexp.Regexp
+	general string
+}{
+	{regexp.MustCompile(`^not cached: \S+\.\S+: `), "not cached: "},
+	{regexp.MustCompile(`^not cached: \S+ changed`), "not cached: a file changed"},
+	{regexp.MustCompile(`include macro \S+`), "include macro"},
+	{regexp.MustCompile(`"[^"]*/[^"]*"`), "PATH"},
+}
+
+func (c counts) add(reason, step string) {
+	for _, s := range specifics {
+		reason = s.pattern.ReplaceAllString(reason, s.general)
+	}
+	if c[reason] == nil {
+		c[reason] = map[string]bool{}
+	}
+	c[reason][step] = true
+}
+
+func (c counts) print(w io.Writer, title string) {
+	fmt.Fprintf(w, "\n%s\n%7s  %s\n", title, "STEPS", "REASON")
+	if len(c) == 0 {
+		fmt.Fprintln(w, "      0  none")
+	}
+	reasons := slices.Sorted(maps.Keys(c))
+	slices.SortStableFunc(reasons, func(a, b string) int { return cmp.Compare(len(c[b]), len(c[a])) })
+	for _, reason := range reasons {
+		fmt.Fprintf(w, "%7d  %s\n", len(c[reason]), reason)
+		for _, step := range slices.Sorted(maps.Keys(c[reason])) {
+			fmt.Fprintf(w, "         %s\n", step)
+		}
+	}
+}
+
+// coverage separates the two questions about a step: does a clean build
+// restore it, and may a worker compile it.
+type coverage struct{ uncached, client counts }
+
+func (c coverage) collect(project string, tr zigcheck.Trace) {
+	for _, p := range tr.Passes {
+		c.uncached.add(p.Reason, project+"/"+cmp.Or(p.Name, "(unnamed)"))
+	}
+	for name, a := range tr.Actions {
+		if a.Event == "local" {
+			c.uncached.add(cmp.Or(a.Reason, "no reason reported"), project+"/"+name)
+		}
+		if a.ClientOnly != "" {
+			c.client.add(a.ClientOnly, project+"/"+name)
+		}
+	}
+}
+
 func (r ranking) print(w io.Writer) {
 	fmt.Fprintln(w, "\nCLEAN REBUILD PASSES   Summed Zig step durations across samples, upper bound excluded")
 	if len(r) == 0 {

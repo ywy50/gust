@@ -49,11 +49,17 @@ var (
 
 // tryCObject promotes only a self-contained invocation. All other actions keep
 // their original args, foreign cache and local compiler.
-func (p *Plan) tryCObject(id string, src *sources) {
+func (p *Plan) tryCObject(id string, src *sources) error {
 	f := p.Foreign
-	if p.Args[0] != "build-obj" || f.native || !f.whole || len(f.Inputs) == 0 ||
-		len(f.Search) > 64 || len(f.LibDir) != 0 {
-		return
+	switch {
+	case f.native:
+		return errors.New("native target uses this computer's headers and libraries")
+	case p.Args[0] != "build-obj":
+		return fmt.Errorf("%s with C code or libraries links on the client", p.Args[0])
+	case !f.whole || len(f.Inputs) == 0 || len(f.LibDir) != 0:
+		return errors.New("no C source files")
+	case len(f.Search) > 64:
+		return errors.New("too many include directories")
 	}
 	args := slices.Clone(p.Args)
 	var search cSearch
@@ -64,30 +70,30 @@ func (p *Plan) tryCObject(id string, src *sources) {
 		// -M consumes the module flags. In particular a later -fstrip
 		// leaves this object's debug paths intact.
 		if moduleEnded && arg != "--name" && arg != "-lc" {
-			return
+			return fmt.Errorf("%s after the module", option(arg))
 		}
 		switch arg {
 		case "--name":
 			i++
 			if i == len(args) || strings.HasPrefix(args[i], "@") || strings.HasPrefix(args[i], "-") {
-				return
+				return errors.New("unsupported output name")
 			}
 		case "-target":
 			i++
 			targets++
 			if i == len(args) || (args[i] != "x86_64-linux-musl" && args[i] != "aarch64-linux-musl") {
-				return
+				return errors.New("target other than x86_64-linux-musl or aarch64-linux-musl")
 			}
 		case "-mcpu":
 			i++
 			if i == len(args) || args[i] != "baseline" {
-				return
+				return errors.New("CPU other than baseline")
 			}
 		case "-cflags":
 			i++
 			for ; i < len(args) && args[i] != "--"; i++ {
 				if !cDefine.MatchString(args[i]) && args[i] != "-std=c11" && args[i] != "-std=c17" {
-					return
+					return fmt.Errorf("C flag %s", option(args[i]))
 				}
 			}
 		case "-fstrip":
@@ -102,13 +108,13 @@ func (p *Plan) tryCObject(id string, src *sources) {
 				if value == "" {
 					i++
 					if i == len(args) {
-						return
+						return errors.New("missing include directory")
 					}
 					value, prefix = args[i], ""
 				}
 				name, err := src.local(value)
 				if err != nil || filepath.Clean(value) != value || !cIncludeDir.MatchString(name) || !includeDir(p.Dir, name) {
-					return
+					return errors.New("include directory outside the project or behind a link")
 				}
 				args[i] = prefix + name
 				search.dirs = append(search.dirs, name)
@@ -119,41 +125,62 @@ func (p *Plan) tryCObject(id string, src *sources) {
 			case !strings.HasPrefix(arg, "-") && strings.HasSuffix(arg, ".c"):
 				name, err := src.local(arg)
 				if err != nil || filepath.Clean(arg) != arg || strings.HasPrefix(name, "-") || strings.HasPrefix(name, "@") {
-					return
+					return errors.New("C file outside the project")
 				}
 				args[i] = name
 				files++
 			default:
-				return
+				return fmt.Errorf("argument %s", option(arg))
 			}
 		}
 	}
 	// Even stripped debug-mode C can embed absolute sanitizer source paths.
-	if strips != 1 || releases != 1 || targets != 1 || modules > 1 || files != len(f.Inputs) || len(search.dirs) != len(f.Search) {
-		return
+	switch {
+	case releases != 1:
+		return errors.New("debug build")
+	case strips != 1:
+		return errors.New("debug information names this computer's directories")
+	case targets != 1 || modules > 1 || files != len(f.Inputs) || len(search.dirs) != len(f.Search):
+		return errors.New("several modules, or inputs outside them")
 	}
 	seen := map[string]bool{}
 	budget := int64(64 << 20)
 	root, err := os.OpenRoot(p.Dir)
 	if err != nil {
-		return
+		return err
 	}
 	defer root.Close()
 	for _, path := range f.Inputs {
 		name, err := src.local(path)
-		if err != nil || !src.addC(root, name, seen, &budget, 0, &search) {
-			return
+		if err == nil {
+			err = src.addC(root, name, seen, &budget, 0, &search)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	if len(search.dirs) != 0 && len(search.lookups) == 0 {
-		return
+		return errors.New("unused include directories")
 	}
 	manifest, err := src.manifest()
 	if err != nil {
-		return
+		return err
 	}
 	p.CLibrary, p.ToolID, p.Args, p.Files, p.Foreign = p.ToolID, id, args, manifest, nil
 	p.cLookups = search.lookups
+	return nil
+}
+
+// option names a flag in a trace without its value, which can hold a path.
+func option(arg string) string {
+	if !strings.HasPrefix(arg, "-") {
+		return "input " + filepath.Ext(arg)
+	}
+	if len(arg) > 2 && strings.ContainsRune("DUIL", rune(arg[1])) {
+		return arg[:2]
+	}
+	name, _, _ := strings.Cut(arg, "=")
+	return name
 }
 
 type cLookup struct {
@@ -232,36 +259,36 @@ func (search *cSearch) resolve(dir, source, header string, quoted bool) string {
 	return ""
 }
 
-func (s *sources) addC(root *os.Root, name string, seen map[string]bool, budget *int64, depth int, search *cSearch) bool {
+func (s *sources) addC(root *os.Root, name string, seen map[string]bool, budget *int64, depth int, search *cSearch) error {
 	if seen[name] {
-		return true
+		return nil
 	}
 	if depth >= 128 || !safePath(name) || len(s.files) >= store.MaxFiles {
-		return false
+		return errors.New("too many or unsafe C inputs")
 	}
 	full := filepath.Join(s.dir, name)
 	actual, err := filepath.EvalSymlinks(full)
 	if err != nil || actual != full {
-		return false
+		return errors.New("missing or linked C input")
 	}
 	info, err := root.Lstat(name)
 	// Clang can treat hard-linked headers as one file under #pragma once.
 	if err != nil || !info.Mode().IsRegular() || info.Size() > *budget || info.Sys().(*syscall.Stat_t).Nlink != 1 {
-		return false
+		return errors.New("linked or oversized C input")
 	}
 	text, ok := readC(root, name, info)
 	if !ok {
-		return false
+		return errors.New("C input changed")
 	}
 	*budget -= info.Size()
 	for _, marker := range cSensitive {
 		if bytes.Contains(text, []byte(marker)) {
-			return false
+			return fmt.Errorf("C source contains %q", marker)
 		}
 	}
 	file := store.File{Path: name, Hash: store.Sum(text), Size: info.Size(), Exec: info.Mode()&0111 != 0}
 	if prior, ok := s.files[name]; ok && prior.Hash != file.Hash {
-		return false
+		return errors.New("C input changed")
 	}
 	s.files[name] = file
 	seen[name] = true
@@ -277,18 +304,22 @@ func (s *sources) addC(root *os.Root, name string, seen map[string]bool, budget 
 		}
 		m := cInclude.FindSubmatch(line)
 		if m == nil {
-			return false
+			kind, _ := identifier(bytes.TrimSpace(line[bytes.IndexByte(line, '#')+1:]))
+			return fmt.Errorf("C directive #%.20s", kind)
 		}
 		header := string(m[2]) + string(m[3])
 		if !safePath(header) {
-			return false
+			return errors.New("unsafe header name")
 		}
 		selected := search.resolve(s.dir, name, header, len(m[2]) != 0)
-		if selected == "" || !s.addC(root, selected, seen, budget, depth+1, search) {
-			return false
+		if selected == "" {
+			return errors.New("header outside the project")
+		}
+		if err := s.addC(root, selected, seen, budget, depth+1, search); err != nil {
+			return err
 		}
 	}
-	return true
+	return nil
 }
 
 // Read through the project root and reject replacements or writes between

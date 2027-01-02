@@ -254,7 +254,7 @@ func TestCInputChangesAndLimits(t *testing.T) {
 	budget := int64(1000)
 	p := Plan{Action: Action{Args: []string{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall"}}, Dir: dir, Foreign: &Foreign{whole: true, Inputs: []string{filepath.Join(dir, "unit.c")}}}
 	p.Dir = filepath.Join(dir, "missing")
-	p.tryCObject("zig", src)
+	_ = p.tryCObject("zig", src)
 	if !p.Local() {
 		t.Fatal("accepted missing project root")
 	}
@@ -267,13 +267,13 @@ func TestCInputChangesAndLimits(t *testing.T) {
 		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "-I"},
 	} {
 		truncated := Plan{Action: Action{Args: args}, Dir: dir, Foreign: &Foreign{whole: true, Inputs: []string{filepath.Join(dir, "unit.c")}}}
-		truncated.tryCObject("zig", src)
+		_ = truncated.tryCObject("zig", src)
 		if !truncated.Local() || truncated.CLibrary != "" {
 			t.Fatalf("accepted truncated flags %v: %+v", args, truncated)
 		}
 	}
 	src.files["bad"] = store.File{Path: ".."}
-	p.tryCObject("zig", src)
+	_ = p.tryCObject("zig", src)
 	if !p.Local() {
 		t.Fatal("accepted incomplete manifest")
 	}
@@ -287,7 +287,7 @@ func TestCInputChangesAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if src.addC(root, name, map[string]bool{}, &budget, 128, &cSearch{}) {
+	if src.addC(root, name, map[string]bool{}, &budget, 128, &cSearch{}) == nil {
 		t.Fatal("accepted deep header chain")
 	}
 	if err := os.Remove(filepath.Join(dir, name)); err != nil {
@@ -300,14 +300,14 @@ func TestCInputChangesAndLimits(t *testing.T) {
 	if _, ok := readC(root, name, info); ok {
 		t.Fatal("accepted replacement")
 	}
-	if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) {
+	if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) == nil {
 		t.Fatal("accepted a different version of a previous input")
 	}
 	if os.Geteuid() != 0 {
 		if err := os.Chmod(filepath.Join(dir, name), 0); err != nil {
 			t.Fatal(err)
 		}
-		if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) {
+		if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) == nil {
 			t.Fatal("accepted unreadable source")
 		}
 	}
