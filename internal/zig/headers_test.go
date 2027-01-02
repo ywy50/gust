@@ -340,9 +340,23 @@ func TestRenamedHeaderProbes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Remember(s, facts, store.Result{Files: []store.File{{Path: "test.o", Hash: store.Sum(nil)}}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"one.h", "two.h", "sub/three.h"} {
-		if !slices.ContainsFunc(facts, func(f Fact) bool { return f.Path == filepath.Join(dir, name) && f.Hash == "" }) {
-			t.Errorf("missed the probe for %s", name)
+		if _, hit := p.Recall(s); !hit {
+			t.Fatalf("unexpected miss before adding %s", name)
+		}
+		put(t, dir, name, "")
+		if _, hit := p.Recall(s); hit {
+			t.Errorf("missed new header %s", name)
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
