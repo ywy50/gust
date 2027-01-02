@@ -4,7 +4,7 @@
 
 ### Added
 
-- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+- `make rebuildcheck` proves that C, C++, Go, Swift, Java, Kotlin, Scala, C#, C3 and Hare [recompile the same files or packages after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`. C, C++, Go, Hare and C3 objects are also checked on a simulated worker.
 
 ### Changed
 
