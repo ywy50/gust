@@ -68,7 +68,9 @@ Accept single-source `-c` compiles whose expanded `@file` args all belong to kno
 | Depfiles | `-MD`, `-MMD`, `-MF`, `-MT`, `-MQ` | Generated on client from known inputs |
 | Diagnostics | `-W…`, `-fdiagnostics-color` | Keyed (messages replay) |
 
-Ineligible (stay on existing route): `-E`/`-S`, multiple sources, stdin, PCH, modules, plugins, profile/coverage, split DWARF, `-save-temps`, unresolved `-march=native`/`-mtune=native`, `.include`/`.incbin`, and unknown flags.
+GCC accepts `-gsplit-dwarf` and `-gsplit-dwarf=split` and restores the `.dwo` file with the object. Clang accepts `-gsplit-dwarf` and keeps `-gsplit-dwarf=` forms local. Fil-C split DWARF stays local.
+
+Ineligible (stay on existing route): `-E`/`-S`, multiple sources, stdin, PCH, modules, plugins, profile/coverage, `-save-temps`, unresolved `-march=native`/`-mtune=native`, `.include`/`.incbin`, and unknown flags.
 
 ### Precompiled header consumers
 
@@ -98,14 +100,14 @@ Per [cpp-and-linkers.md](../research/cpp-and-linkers.md#finding-what-a-compilati
 2. Query compiler search directories including `--embed-dir`.
 3. For `#include`, `#include_next`, `__has_include`, and `__has_embed`, record earlier negative search paths (plus missing `.gch` siblings for GCC) so later additions invalidate.
 4. Add existing files tested only via `__has_include` (omitted by GCC `-M`).
-5. Hash every input, including system headers. Skip caching if any input's mtime/ctime ≥ scan start; memoize input lists per source/option set until an input or negative path changes.
+5. Hash every input, including system headers. Skip caching if a change time is at or after scan start, or if a whole-second change time is not yet two seconds old. Memoize input lists per source and option set until an input or negative path changes.
 
 ### Environment, compiler identity, and execution
 
-- Key and forward `CPATH`, `C_INCLUDE_PATH`, `CPLUS_INCLUDE_PATH`, `GCC_EXEC_PREFIX`, `COMPILER_PATH`, `SOURCE_DATE_EPOCH`, `LANG`, `LC_*`; exclude `DEPENDENCIES_OUTPUT`/`SUNPRO_DEPENDENCIES` and files containing `__DATE__`/`__TIME__`/`__TIMESTAMP__`.
+- Key and forward `CPATH`, `C_INCLUDE_PATH`, `CPLUS_INCLUDE_PATH`, `SOURCE_DATE_EPOCH`, color settings and a normalized `LC_ALL` of `C` or `C.UTF-8`. Keep the compile local when `GCC_EXEC_PREFIX`, `COMPILER_PATH`, `DEPENDENCIES_OUTPUT`, `SUNPRO_DEPENDENCIES` or another listed compiler override is set, when messages use a translated locale, or when a source uses `__DATE__`, `__TIME__` or `__TIMESTAMP__`.
 - Hash driver, `-print-prog-name` tools (resolved on `PATH`), loaded shared libs (e.g., `libLLVM`), built-in headers, version, target, GCC specs, and Clang auto-loaded configs; expand `-march=native`/`-mtune=native` via `-###`.
 - Worker compilers: ship the client's GCC or Clang by content. Never install system packages. Report a mismatch in `workers check`.
-- Materialize inputs at original absolute paths inside a networkless mount namespace (or fall back to `-ffile-prefix-map` and discard results with warnings); forward only keyed env vars; cache successes only; rerun compiler errors locally.
+- Materialize inputs at original absolute paths inside a Bubblewrap mount namespace. Keep the compile local if Bubblewrap is missing. Forward only keyed env vars, cache successes only and rerun compiler errors locally.
 
 ## Settings
 

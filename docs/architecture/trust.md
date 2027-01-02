@@ -66,4 +66,6 @@ These verify integrity and toolchain identity, not honest worker execution.
 
 ## Local boundaries
 
-Shim-to-coordinator and keeper sockets live in user-private directories; Gust opens no network ports. Worker traffic runs over `sortie exec` stdio (through SSH if `--via` is set). Worker selection comes solely from user config, env, or CLI—never from projects—and Gust never starts, stops, or releases Sortie machines.
+Shim-to-coordinator and keeper sockets live in user-private directories; Gust opens no network ports. Worker traffic runs over `sortie exec` stdio (through SSH if `--via` is set). Worker selection comes solely from user config, env, or CLI, never from projects, and Gust never starts, stops, or releases Sortie machines.
+
+The worker file must be a regular file owned by the caller and not writable by group or others. Cache directories must be owned by the caller. Gust removes group and other access from those cache directories.

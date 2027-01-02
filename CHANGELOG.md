@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
+- Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.
 - C, C++ and Cosmopolitan compiles accept only the listed `-O` optimization flags. `-ObjC` and `-ObjC++` stay with the original compiler.
 - After staging a native C or Rust worker toolchain, Gust rechecks the staged files and refuses a changed copy.
 - Zig C compiles that finish on a worker without a local observe pass are no longer stored under empty dependency notes. Those notes made later Recall hits ignore source changes.

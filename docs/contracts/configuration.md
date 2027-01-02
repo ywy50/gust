@@ -79,6 +79,8 @@ Written by `gust workers set` (without `--rustc`, clears saved compiler) and emp
 }
 ```
 
+Gust reads the worker file only when it is a regular file owned by the caller and not writable by group or others. A symlink, another owner's file, or group or world write access is a configuration error.
+
 An optional `provider` field uses the same values as `GUST_PROVIDER`. Without it, the workers are Sortie sessions, and their names must begin with `gust-`. Other providers accept host and pod names. Duplicate names, unsafe names and shell syntax are rejected.
 Each worker pool takes a private copy of the ordered names. Before opening any connection it validates the entire selection, including unused entries. A changed enrollment applies to subsequent pools.
 The optional `slots` field uses the same values as `GUST_WORKER_SLOTS`, which overrides it.
@@ -102,5 +104,7 @@ Native compiler pools resolve numbered workers on demand. For intervals through 
 | `~/.cache/gust/tmp` | Temporary files |
 
 Linux honors `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`. macOS uses `~/Library/Application Support` and `~/Library/Caches`. Kept-session sockets live in `$XDG_RUNTIME_DIR/gust` (or `$TMPDIR/gust-UID`). Per-project `gust` notes inside Zig's cache directory are safe to delete. Workers store their binary, toolchains and cache under `~/.cache/gust/worker`. Gateways store the [relay](../decisions/0005-relay.md) binary there.
+
+The cache directory, `actions`, `blobs` and `tmp` must be directories owned by the caller. Gust refuses a cache another user owns and removes group and other access from a directory the caller owns.
 
 The private `gust/result-locations-v1` directory under the OS user cache holds location metadata on the direct client or gateway. `GUST_CACHE_DIR` changes the artifact store independently. The [cache maintenance commands](cli.md#cache-maintenance) manage artifacts. Losing location metadata can cost a hit. There is no automatic size limit.

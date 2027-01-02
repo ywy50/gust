@@ -352,7 +352,10 @@ Kept local (with trace reason):
 - `__DATE__`/`__TIME__` without `SOURCE_DATE_EPOCH`, or `__TIMESTAMP__`, including names built by token pasting
 - unenumerable inputs (`.incbin`/`.include`, complex `__has_include`)
 - non-default GCC `PATH` assemblers and external Clang assemblers
+- compiler overrides such as `GCC_EXEC_PREFIX` or `COMPILER_PATH`
 - unverified targets, unknown flags such as `-ObjC`, localized diagnostics and assembly outside the [supported CMake route](#preprocessed-assembly)
+
+Eligible GCC compiles accept `-gsplit-dwarf` and `-gsplit-dwarf=split` and restore the `.dwo` file with the object. Clang accepts `-gsplit-dwarf`. Clang `-gsplit-dwarf=` forms stay local.
 
 Worker failures fall back locally. Project-invoked `ccache` keeps its cache while Gust compiles misses. Configured `distcc` hosts or `CCACHE_PREFIX` disable this route. If a worker CPU lacks instructions used by the client's GCC binary, Gust warns once and compiles locally.
 
@@ -362,7 +365,7 @@ GCC can select a `.gch` file before the header text. Even a rejected candidate c
 
 Keep a project's existing Clang selection. With Linux x86-64 clients and workers, system `clang` and `clang++` can distribute single-source C, C++ and preprocessed assembly compiles. A standalone `gust clang` or `gust clang++` invocation normally fits one local slot and uses [wrapper selection](#c-and-c-backend-selection). With enrolled workers, `GUST_ROUTE=remote` also offers direct eligible compiles to workers.
 
-Gust checks the driver's dry run in the worker sandbox, including its target, resource directory and system include paths. Native x86-64 and explicit x86-64 or AArch64 Linux GNU targets accept `--target=` or `-target` and project `--sysroot` settings. Clang configs, modules, native CPU flags and uncertain options stay local. Check `command` equal to `clang` in JSON traces for both drivers.
+Gust checks the driver's dry run in the worker sandbox, including its target, resource directory and system include paths. Native x86-64 and explicit x86-64 or AArch64 Linux GNU targets accept `--target=` or `-target` and project `--sysroot` settings. Clang configs, modules, native CPU flags, `-gsplit-dwarf=` forms and uncertain options stay local. Check `command` equal to `clang` in JSON traces for both drivers.
 
 Linux Kbuild can repeat the same target. Its `-m16` assembly route requires `--target=x86_64-linux-gnu` and matching i386 code16 stages. The offline check compares a real-mode object with plain Clang and inspects its ELF machine.
 

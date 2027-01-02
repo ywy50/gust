@@ -56,6 +56,8 @@ gust workers check
 | Message | Cause & fix |
 | --- | --- |
 | `No workers configured` | [Enroll sessions](sortie.md#enroll-sessions-once) |
+| `worker config must be a regular file writable only by its owner` | Make the worker file a regular file owned by you, without group or world write access |
+| `is not a private directory` | Point `GUST_CACHE_DIR` at a directory you own. Gust removes group and other access from cache directories it opens |
 | `invalid worker` | Sortie names must start with `gust-`; otherwise [set a provider](providers.md) |
 | `different compiler or standard library` | Worker Zig differs; use an official Linux x86-64 Zig release locally |
 | `Zig version has no pinned archive` | Install matching Zig on workers manually |
