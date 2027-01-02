@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"gust/internal/cppcompile"
@@ -73,6 +74,12 @@ func (c *Conn) serveCPP(ctx context.Context, s *store.Store, h Hello) error {
 	staged, err := c.stageNativeToolchain(ctx, s, t.Files, "gcc-tools", h.ToolID)
 	if err != nil {
 		return c.send(answer{Error: err.Error()})
+	}
+	for _, f := range t.Files {
+		got, err := store.Describe(filepath.Join(staged, f.Path), f.Path)
+		if err != nil || got != f {
+			return c.send(answer{Error: "staged C toolchain changed"})
+		}
 	}
 	if err := c.send(answer{}); err != nil {
 		return err

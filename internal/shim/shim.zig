@@ -48,6 +48,7 @@ fn compile(init: std.process.Init, args: []const []const u8) !Reply {
 pub fn main(init: std.process.Init) !void {
     const a = init.arena.allocator();
     const args = try init.minimal.args.toSlice(a);
+    if (args.len == 0) return error.MissingCompiler;
     try delegate.dispatch(init, args);
     const reply = compile(init, args[1..]) catch {
         const argv = try a.alloc([]const u8, args.len);

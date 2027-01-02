@@ -44,6 +44,12 @@ func (c *Conn) serveRust(ctx context.Context, s *store.Store, h Hello) error {
 	if err != nil {
 		return c.send(answer{Error: err.Error()})
 	}
+	for _, f := range bundle.Files {
+		got, err := store.Describe(filepath.Join(staged, f.Path), f.Path)
+		if err != nil || got != f {
+			return c.send(answer{Error: "staged Rust toolchain changed"})
+		}
+	}
 	t := rustcompile.Tool{Bundle: bundle.Bundle, ID: h.ToolID, Root: bundle.Root(), Staged: staged}
 	dir, err := os.MkdirTemp(filepath.Join(s.Dir, "tmp"), "rust-sysroot-")
 	if err != nil {

@@ -69,18 +69,18 @@ func (p *Plan) tryCObject(id string, src *sources) {
 		switch arg {
 		case "--name":
 			i++
-			if strings.HasPrefix(args[i], "@") || strings.HasPrefix(args[i], "-") {
+			if i == len(args) || strings.HasPrefix(args[i], "@") || strings.HasPrefix(args[i], "-") {
 				return
 			}
 		case "-target":
 			i++
 			targets++
-			if args[i] != "x86_64-linux-musl" && args[i] != "aarch64-linux-musl" {
+			if i == len(args) || (args[i] != "x86_64-linux-musl" && args[i] != "aarch64-linux-musl") {
 				return
 			}
 		case "-mcpu":
 			i++
-			if args[i] != "baseline" {
+			if i == len(args) || args[i] != "baseline" {
 				return
 			}
 		case "-cflags":
@@ -101,6 +101,9 @@ func (p *Plan) tryCObject(id string, src *sources) {
 				value, prefix := arg[2:], "-I"
 				if value == "" {
 					i++
+					if i == len(args) {
+						return
+					}
 					value, prefix = args[i], ""
 				}
 				name, err := src.local(value)
