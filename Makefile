@@ -128,6 +128,15 @@ turbocheck: build
 kernelwire: build
 	scripts/headless.sh bash scripts/kernelwire/check.sh "$(KERNEL_ARCHIVE)"
 
+# The package holds the files that a release would publish for this system.
+.PHONY: walkthrough
+walkthrough:
+	@set -eu; stage=$$(mktemp -d); trap 'rm -rf "$$stage"' EXIT; file="gust_$$(cat VERSION)_linux_amd64"; \
+	GUST_BUILD_SHIM=on VERSION="$$(cat VERSION)" scripts/headless.sh scripts/build.sh "$$stage/$$file"; \
+	(cd "$$stage" && sha256sum "$$file" > checksums.txt); \
+	scripts/headless.sh $(GO) run ./scripts/walkthrough --assets "$$stage"; \
+	GUST_TEST_RELEASE="$$stage" scripts/headless.sh $(GO) test -count=1 -run '^TestBroken' ./scripts/walkthrough
+
 containercheck: build
 	scripts/headless.sh scripts/container-check.sh
 
@@ -208,6 +217,17 @@ input-check:
 .PHONY: links
 links:
 	scripts/check-links.sh
+
+# Set REBUILD_REQUIRE=all to fail when a tool is missing.
+.PHONY: rebuildcheck rebuildtools
+REBUILD_TOOLS ?= $(CURDIR)/.scratch/rebuild-tools
+REBUILD_REQUIRE ?=
+rebuildcheck: build
+	scripts/headless.sh $(GO) test -count=1 -v -timeout 25m ./scripts/rebuildcheck -args -gust="$(CURDIR)/bin/gust" \
+		-tools="$(wildcard $(REBUILD_TOOLS))" -require="$(REBUILD_REQUIRE)"
+
+rebuildtools:
+	scripts/rebuildcheck/tools.sh "$(REBUILD_TOOLS)" gradle maven sbt c3 hare swift
 
 .PHONY: jvmcheck
 jvmcheck: build

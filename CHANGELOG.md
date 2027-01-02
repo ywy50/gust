@@ -5,6 +5,7 @@
 ### Added
 
 - `--trace=json` shows [what each Zig job waited for](docs/contracts/cli.md), from its place in the queue to restoring the output. `raced` marks jobs that the client also compiled. An `overtaken` event reports a worker job that the client finished first.
+- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 ### Changed
 
@@ -13,6 +14,8 @@
 
 ### Fixed
 
+- The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
+- The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
 - The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
 
 ## 0.10.4 - 2027-01-03

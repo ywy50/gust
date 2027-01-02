@@ -67,6 +67,7 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 | `make check` | Check Go formatting (including `examples` and `gofmt -s`), Zig formatting and `zig fmt --ast-check` when Zig is on `PATH` (the `scripts/projectcheck/build.zig` template is excluded from AST check because `SIZE` is substituted later), modules, vet, race tests and documentation, including Pages examples when Node.js is available. Prefix with `GUST_TEST_ZIG=zig` to run the same Zig compiler tests as CI. The target prints each skipped Go test, the skip count, and a skip line when Zig, uv or Node.js is missing |
 | `make pagescheck` | [Check the interactive pages](documentation.md#keep-github-pages-current) against Gust and changes from `BASE` (default `origin/main`). Requires Node.js and Go. |
 | `make smoke` | Build the Zig example end to end |
+| `make walkthrough` | [Follow the README and the agent skill](verification.md#follow-the-readme-as-a-new-user) in an empty home, and require a failure for broken pages. Requires Linux x86-64, `curl` and Zig 0.17.1 |
 | `make nativeclientscheck` | [Verify Bazel and Buck2](traditional.md#bazel-and-buck2) with isolated, offline C actions using installed tools. Add `NATIVECLIENTS_FLAGS=--pinned` to fetch verified binaries |
 | `make projectcheck` | [Compare generated Zig graphs](verification.md#generated-zig-projects), cache coverage and worker placement |
 | `make zigsurvey` | [Rank uncached Zig steps](verification.md#survey-public-zig-projects) in the local example, a prepared project or pinned public packages |
@@ -99,6 +100,8 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 | `make shimbench` | Time the compiler shim |
 | `make input-check` | Reproduce the C++ and Rust input experiments |
 | `make links` | Request every external link in the documentation |
+| `make rebuildcheck` | [Compare selective rebuilds](verification.md#selective-rebuilds-in-every-language) with the plain tool in every supported language except Rust and Zig. Lists missing tools as not verified. Set `REBUILD_REQUIRE=all` to fail on them |
+| `make rebuildtools` | Download pinned Gradle, Maven, sbt, C3, Hare and Swift into `.scratch/rebuild-tools` for `make rebuildcheck`. Installs nothing on the system |
 | `make jvmcheck` | Measure [JVM shared caches](#jvm-build-checks) with real Gradle, Maven and sbt. Downloads build dependencies |
 | `make go-latest` | Compare the pinned Go version with the official feed |
 | `make clean` | Remove `bin` and `dist` |
