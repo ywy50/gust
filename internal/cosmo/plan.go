@@ -251,7 +251,7 @@ func Parse(driver Driver, dir string, args []string, env []string) (Invocation, 
 				return Invocation{}, fmt.Errorf("unsupported language %s", arg)
 			}
 			inv.PrepFlags = append(inv.PrepFlags, arg)
-		case strings.HasPrefix(arg, "-O"):
+		case arg == "-O" || arg == "-O0" || arg == "-O1" || arg == "-O2" || arg == "-O3" || arg == "-Os" || arg == "-Og" || arg == "-Ofast" || arg == "-Oz":
 			inv.Opt = arg
 			inv.PrepFlags = append(inv.PrepFlags, arg)
 		case strings.HasPrefix(arg, "-D") || strings.HasPrefix(arg, "-U"):

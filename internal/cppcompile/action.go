@@ -237,7 +237,8 @@ func Parse(dir string, args []string) (Invocation, error) {
 				return p, fmt.Errorf("unverified machine option %.80s", arg)
 			}
 			keep(arg)
-		case plain[arg], strings.HasPrefix(arg, "-O"), strings.HasPrefix(arg, "-W"), strings.HasPrefix(arg, "-std="),
+		case plain[arg], arg == "-O" || arg == "-O0" || arg == "-O1" || arg == "-O2" || arg == "-O3" || arg == "-Os" || arg == "-Og" || arg == "-Ofast" || arg == "-Oz",
+			strings.HasPrefix(arg, "-W"), strings.HasPrefix(arg, "-std="),
 			strings.HasPrefix(arg, "--std="), strings.HasPrefix(arg, "--param="), strings.HasPrefix(arg, "--sysroot="),
 			strings.HasPrefix(arg, "-I"), strings.HasPrefix(arg, "-D"), strings.HasPrefix(arg, "-U"),
 			strings.HasPrefix(arg, "-g") && !strings.ContainsAny(arg, "/"),

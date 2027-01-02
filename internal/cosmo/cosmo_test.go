@@ -124,6 +124,7 @@ func TestParse(t *testing.T) {
 		{"mq-fat", fat, []string{"-c", "-MD", "-MQ", "a.o", "a.c"}, nil},
 		{"march-native", fat, []string{"-c", "-march=native", "a.c"}, nil},
 		{"unknown-flag", fat, []string{"-c", "-fplugin=evil.so", "a.c"}, nil},
+		{"objc", fat, []string{"-c", "-ObjC", "a.c"}, nil},
 		{"wa-flag", fat, []string{"-c", "-Wa,-I,foo", "a.c"}, nil},
 		{"buildlog", fat, []string{"-c", "a.c"}, []string{"BUILDLOG=/tmp/log"}},
 		{"deps-output-env", fat, []string{"-c", "a.c"}, []string{"DEPENDENCIES_OUTPUT=/tmp/d"}},

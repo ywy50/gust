@@ -41,7 +41,7 @@ func TestParseLocal(t *testing.T) {
 		"-c a.c -fdump-tree-all", "-c a.c -fcallgraph-info", "-c a.c -Wa,-al=list", "-c a.c -Wa,@file", "-c a.c -Xassembler -I.",
 		"-c a.c -Wp,-MD", "-c a.c -Wp,-include,x", "-c a.c -mcpu=native", "-c a.c -march=native -m32", "-c a.c -unknown",
 		"-c a.cc -fmodule-mapper=|cmd", "-c a.cc -fmodule-mapper=localhost:80", "-c a.c -o a.c", "-c a.c -o /dev/null",
-		"-c a.c @more", "-c a.c -MD -MF a.o",
+		"-c a.c @more", "-c a.c -MD -MF a.o", "-c a.c -ObjC", "-c a.c -ObjC++",
 	} {
 		if p, err := Parse("/w", strings.Fields(args)); err == nil {
 			t.Errorf("%q was accepted: %+v", args, p)
