@@ -779,7 +779,9 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>What can the next build skip?</summary>
    <div class="inside">
     <p>After a worker compiles an object, both machines can keep a copy. Removing Zig's project cache leaves Gust's client cache intact. A matching local copy avoids all worker traffic for that job, even with workers first.</p>
+    <p>Gust compiles C code in an empty cache of its own, so Zig cannot pick up an outdated object. A static library stores the names of its objects. Gust puts Zig's usual names back, so the file is the same as without Gust.</p>
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
+    <p>Programs for Windows and macOS can contain their own filename. If you choose another output name, Gust never renames an earlier result. It compiles again for Windows and leaves macOS programs to Zig.</p>
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
    </div>
   </details>
@@ -951,6 +953,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
+   <p>Rust builds without <code>--release</code> have a similar case. Once your computer has compiled one of your crates, it keeps its work and rebuilds only what you changed. The trace shows <code>local</code> with the reason <code>local incremental state</code>. <a href="?tab=languages&amp;language=rust">See the Rust guide</a>.</p>
   </div>
  </details>
  <details id="routing-directory">
@@ -1014,6 +1017,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
+   <p>In Rust builds without <code>--release</code>, your computer keeps any of your crates that it has compiled before, even with <b>Workers first</b>. Crates it has not compiled yet can go to a worker.</p>
    <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>

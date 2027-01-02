@@ -87,7 +87,7 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 
 - **Mechanism.** rustc reuses results inside one crate. Cargo turns this on for `dev` and `test` builds of workspace members and path dependencies ([profiles](https://doc.rust-lang.org/nightly/cargo/reference/profiles.html)). It is off for release builds and, since Cargo 1.99, when `CI` is set ([change](https://github.com/rust-lang/cargo/pull/17220)).
 - **State.** A directory on disk, valid only for the same compiler build and source path ([file format](https://github.com/rust-lang/rust/blob/master/compiler/rustc_incremental/src/persist/file_format.rs)).
-- **Removing `-C incremental` changes the program.** Gust [does this](../../internal/rustcompile/action.go) for crates sent to workers. A compiler wrapper emulated it on a two-crate workspace with clean target directories (**tested**, no live worker):
+- **Removing `-C incremental` changes the program.** Gust did this for crates sent to workers until [the fix](../designs/incremental-builds.md#6-rust-incremental-builds). In a real distributed build at commit `3872b4c` with one simulated worker and Rust 1.101.0, 13 of 90 files differed from plain Cargo (**tested** 2027-01-03). They were the libraries, metadata, build script, procedural macro and program from the worker, plus the test programs linked against them. The [check](../../scripts/rustcheck/incremental_test.go) fails on that commit. With the fix it passes on the simulated worker, and its first part passed on enrolled Sortie workers at commit `1c8556f`. That part compares a distributed build, a second build and a rebuild from the cache. Without the option, rustc splits a crate into [at most 16 parts instead of 256](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/session.rs). An earlier emulation with a compiler wrapper agreed (**tested**, Rust 1.100.1):
 
 | How the library crate was compiled | Executable equals plain Cargo |
 | --- | --- |
@@ -96,8 +96,12 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 | `-C incremental` pointing at a new empty directory | Yes |
 | `CARGO_INCREMENTAL=0` for the workspace | No |
 
+- **Two plain incremental builds never give the same `.rlib`.** rustc adds [seven random characters](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/config.rs) to the name of each object in the archive. Everything else is equal: the objects themselves, `.rmeta`, programs and dependency files (**tested**). Comparisons must mask those characters.
+- **The directory's path does not reach the output.** rustc marks the option as [untracked](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/options.rs), so it is not part of the crate hash.
+- **When rustc reuses state.** It takes the newest [finished session](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_incremental/src/persist/fs.rs) in `incremental/<crate name>-<hash>/`. It ignores unfinished sessions, whose names end in `-working`, and starts empty when `dep-graph.bin` is missing or its header names another compiler version.
+- **Which setting wins.** Cargo takes `CARGO_INCREMENTAL` first, where only `1` means on, then `build.incremental`, then the profile ([source](https://github.com/rust-lang/cargo/blob/HEAD/src/workspace/profiles.rs)).
 - **State can move.** State from a clean build, copied to the same source path, was loaded by the next compile (**tested**). At another path rustc ignores it safely. Two large crates needed 3.6–4.7 GB ([reported](https://github.com/bazelbuild/rules_rust/pull/3925#issuecomment-6234660293)).
-- **sccache 0.20** can [leave workspace crates incremental](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) and cache the rest with `SCCACHE_ALLOW_INCREMENTAL=1`. Gust still sets `CARGO_INCREMENTAL=0` with sccache.
+- **sccache 0.20** can [leave workspace crates incremental](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) and cache the rest with `SCCACHE_ALLOW_INCREMENTAL=1`, [new in 0.20.0](https://github.com/mozilla/sccache/releases/tag/v0.20.0).
 - **Caching a crate without its state slows the next edit.** With sccache's `cache` mode, a second checkout fell from 2,327 to 778 CPU seconds, and the first rebuild after an edit rose from about 95 to 390 ([measurements](https://github.com/mozilla/sccache/pull/3020)).
 - **Upcoming.** Nightly Cargo can [share output files between workspaces](https://github.com/rust-lang/goals/issues/626), so replace files and never write through them.
 
@@ -120,7 +124,8 @@ With no enrolled workers, `gust make` recompiled only a touched file, and a seco
 
 ## Not verified
 
-- Whether a real dev build distributed by Gust differs from plain Cargo, and whether crates that depend on a distributed crate rebuild unnecessarily.
+- How much slower than plain Cargo the first edit after a distributed Rust build is. The edited crate compiles in full because the client has no state yet.
+- Gust with a real sccache 0.20 or later. The tests use a stand-in.
 - Memory used by kept Zig compilers on large projects.
 - Kotlin's first compile after a cache restore, its Maven default, F# and MSVC module files.
 - The author's [article on Zig's incremental compilation](https://mlugg.co.uk/posts/incremental-compilation-internals/) refused automated access and is not quoted.

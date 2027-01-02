@@ -347,6 +347,33 @@ func TestCargoIncremental(t *testing.T) {
 	}
 }
 
+func TestCargoSccacheIncremental(t *testing.T) {
+	for _, tc := range []struct {
+		name, version string
+		env           []string
+		want          string
+	}{
+		{"before 0.20", "sccache 0.19.3", nil, "0,unset"},
+		{"unknown", "something else", nil, "0,unset"},
+		{"0.20", "sccache 0.20.0", nil, "unset,1"},
+		{"later major", "sccache 1.0.0", nil, "unset,1"},
+		{"0.20 with the user's own mode", "sccache 0.20.1", []string{"SCCACHE_ALLOW_INCREMENTAL=cache"}, "unset,cache"},
+		{"0.20 with an explicit off", "sccache 0.20.0", []string{"CARGO_INCREMENTAL=0"}, "0,unset"},
+		{"0.20 with an explicit profile", "sccache 0.20.0", []string{"CARGO_PROFILE_DEV_INCREMENTAL=true"}, "unset,unset"},
+		{"before 0.20 with an explicit profile", "sccache 0.19.3", []string{"CARGO_PROFILE_DEV_INCREMENTAL=false"}, "unset,unset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setup(t)
+			f.script("sccache", `test "$1" = --version && echo '`+tc.version+`'`)
+			f.script("cargo", `printf '%s,%s' "${CARGO_INCREMENTAL-unset}" "${SCCACHE_ALLOW_INCREMENTAL-unset}"`)
+			f.env = append(f.env, tc.env...)
+			if out, diag := f.run(0, "cargo", "build"); out != tc.want || diag != "" {
+				t.Fatalf("want %q, got %q, stderr %q", tc.want, out, diag)
+			}
+		})
+	}
+}
+
 func TestMakeRoutesCosmopolitanWithoutCcache(t *testing.T) {
 	f := setup(t)
 	f.toolchain("cc", "ccache", "cosmocc", "cosmoc++", "x86_64-unknown-cosmo-cc")

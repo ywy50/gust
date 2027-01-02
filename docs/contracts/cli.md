@@ -99,6 +99,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
+| `wrapper` | [Gust turned incremental compilation off](#rust-incremental-builds) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
@@ -168,6 +169,18 @@ Cache entries may retain debug paths/data and have no automatic size cap; use [`
 - **Changed `build.zig`:** Zig 0.17 reruns it. Zig 0.16 ignores the edit, with or without Gust.
 - **`--fuzz`:** the ordinary test program is cached. Zig alone compiles the second one with fuzzing instructions, as a `pass` with `unsupported argument "-ffuzz"`.
 - **`--listen=-`:** the protocol for editors, in Zig 0.17 only. Gust leaves standard input and output to Zig. Traces go to stderr.
+
+### Rust incremental builds
+
+In [incremental Cargo builds](../cookbook/traditional.md#incremental-builds), the `reason` of a `local` event names why a crate stayed on the client.
+
+| `reason` or field | Meaning |
+| --- | --- |
+| `local incremental state` | The client compiled this crate before and rustc rebuilds only what changed |
+| `explicit incremental setting` | You or the project turned incremental compilation on |
+| `unsupported incremental directory` | Your own compiler flags chose a directory outside Cargo's target directory |
+| `incremental compilation, macro or link needs local rustc` | No workers are enrolled |
+| `incremental_disabled: true` on a `wrapper` event | sccache is older than 0.20, so Gust set `CARGO_INCREMENTAL=0` and workspace crates compile without incremental state |
 
 ## Uninstall
 

@@ -74,24 +74,6 @@ cd "$home"
 exec env -i HOME="$home" PATH=/usr/bin:/bin LC_ALL=C sh -c "$4"
 `
 
-// Keep Cargo's artifact naming and compare the same rustc options as the
-// worker. Setting CARGO_INCREMENTAL=0 changes Cargo's artifact disambiguator.
-const directCompiler = `#!/usr/bin/bash
-set -euo pipefail
-compiler=$1
-shift
-args=()
-while (($#)); do
-    if [[ $1 == -C && ${2:-} == incremental=* ]]; then
-        shift 2
-        continue
-    fi
-    args+=("$1")
-    shift
-done
-exec "$compiler" "${args[@]}"
-`
-
 type workerCheck struct {
 	root, gust, rustc, cargo, pathRustc string
 	ctx                                 context.Context
@@ -100,7 +82,6 @@ type workerCheck struct {
 
 type compilerEvent struct {
 	Event, Command, Name, Reason string
-	IncrementalDisabled          bool `json:"incremental_disabled"`
 }
 
 func checkWorkers(ctx context.Context, gust, rustc, cargo, pathRustc, tmp string, nativeLink bool, out io.Writer) error {
@@ -134,7 +115,7 @@ func checkWorkers(ctx context.Context, gust, rustc, cargo, pathRustc, tmp string
 		return err
 	}
 	fixture := []struct{ name, data string }{
-		{"Cargo.toml", "[package]\nname='sample'\nversion='0.1.0'\nedition='2021'\n[workspace]\nmembers=['dep','macros']\n[dependencies]\ndep={path='dep'}\nfixture_macro={path='macros'}\n[profile.release]\nincremental=true\n"},
+		{"Cargo.toml", "[package]\nname='sample'\nversion='0.1.0'\nedition='2021'\n[workspace]\nmembers=['dep','macros']\n[dependencies]\ndep={path='dep'}\nfixture_macro={path='macros'}\n"},
 		{"src/lib.rs", consumer}, {"src/fixture.data", "cargo-data"}, {"build.rs", buildScript}, {"value.txt", "alpha"},
 		{"native.c", "unsigned long fixture_native(void) { return 1; }\n"},
 		{"dep/Cargo.toml", "[package]\nname='dep'\nversion='0.1.0'\nedition='2021'\n"},
@@ -147,10 +128,8 @@ func checkWorkers(ctx context.Context, gust, rustc, cargo, pathRustc, tmp string
 			return err
 		}
 	}
-	for path, script := range map[string]string{"sortie": workerStandIn, "direct-rustc": directCompiler} {
-		if err := os.WriteFile(filepath.Join(c.root, path), []byte(script), 0700); err != nil {
-			return err
-		}
+	if err := os.WriteFile(filepath.Join(c.root, "sortie"), []byte(workerStandIn), 0700); err != nil {
+		return err
 	}
 	if c.pathRustc != "" {
 		cmd := exec.CommandContext(ctx, c.gust, "workers", "set", "--rustc="+c.rustc, "gust-rust-fixture")
@@ -284,7 +263,7 @@ func checkWorkers(ctx context.Context, gust, rustc, cargo, pathRustc, tmp string
 	if err := c.write("dep/src/lib.rs", editedDependency+"pub fn recorded() {}\n"); err != nil {
 		return err
 	}
-	c.settings = []string{"GUST_ROUTE=local", "CARGO_PROFILE_RELEASE_INCREMENTAL=false"}
+	c.settings = []string{"GUST_ROUTE=local"}
 	var recorded [2]map[string]string
 	for i, want := range []string{"local", "hit"} {
 		recorded[i], events, err = c.build(true, true)
@@ -377,8 +356,6 @@ func (c workerCheck) build(distributed, succeed bool) (map[string]string, []comp
 			"GUST_RUST_HERMETIC_PACKAGES=sample",
 			"GUST_CONFIG="+filepath.Join(c.root, "workers.json"), "GUST_CACHE_DIR="+filepath.Join(c.root, "cache"),
 			"FIXTURE_ROOT="+c.root, "GUST_ROUTE=remote", "GUST_KEEPALIVE=off")
-	} else {
-		env = append(env, "RUSTC_WRAPPER="+filepath.Join(c.root, "direct-rustc"))
 	}
 	env = append(env, c.settings...)
 	cmd := exec.CommandContext(c.ctx, program, args...)
@@ -427,8 +404,7 @@ func (c workerCheck) build(distributed, succeed bool) (map[string]string, []comp
 	return files, events, err
 }
 
-// places says where each crate compiled. A local compile keeps Cargo's
-// incremental option and can differ from the direct reference for that reason.
+// places says where each crate compiled.
 func places(events []compilerEvent) string {
 	var b strings.Builder
 	for _, e := range events {
@@ -447,9 +423,6 @@ func expectedActions(events []compilerEvent, dep, sample string) error {
 		}
 		if want[e.Name] != e.Event {
 			return fmt.Errorf("unexpected %s event for %s, expected %s", e.Event, e.Name, want[e.Name])
-		}
-		if (e.Event == "remote" || e.Event == "hit") && !e.IncrementalDisabled {
-			return fmt.Errorf("%s did not strip Cargo's incremental option", e.Name)
 		}
 		delete(want, e.Name)
 	}
