@@ -81,6 +81,8 @@ Expect two numbered SVGs per theme. Check that each has a title and description.
 
 ## Keep GitHub Pages current
 
+Give each compared version a short, consistent label. Put a visible key beside the results with the release number or exact development commit and a two-worker example. Keep explanations out of column headings. A reader looking at a single row should see both the condition and unit for each quantity. Write “seconds” beside elapsed build times and distinguish them from CPU time and counts of accepted programs.
+
 Explain the workload before its figures. State what one program does and which operation the clock measures. Define every unit where it first appears. Distinguish the number of independent jobs, source bytes and lines per file, the total measured source and the measured CPU cost. Give the compiler's optimization goal separately. Avoid size classes such as “large” or “extra large” without a published numerical definition. Keep headings and labels meaningful even when readers open a direct link.
 
 Put each tab in one labelled group. **Guides** comes first and explains current behavior, in this order: how Gust works, how to use it, caching, scheduling. **Experiments** contains the results, individual studies and their limitations. Separate the groups with a vertical rule on wide screens and a horizontal rule when stacked. Preserve reading order for the keyboard and screen readers. **How Gust works** is the main page. The logo and the address without a tab open it. Links from before the guides existed, with a route or section but no tab, still open Results. Keep existing report links working.
