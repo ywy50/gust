@@ -228,7 +228,7 @@ func (w *walk) touch() error {
 func current(w *walk, r result) error {
 	want := "Gust " + w.tag + " is already installed."
 	if w.modified {
-		want = "Development build"
+		want = "development build"
 	}
 	return contains(want)(w, r)
 }

@@ -61,6 +61,7 @@ var skill = map[string]expectation{
 	"gust cache prune --worker gust-1 --max-size 10G --dry-run --json": {
 		before: "gust workers set gust-1 gust-2", check: contains(`"dry_run":true`)},
 	"gust cache stats --worker gust-1 --json": {check: contains(`"worker":"gust-1"`)},
+	"gust update --version TAG":               {skip: "placeholder, replaces a development build"},
 	"gust uninstall --dry-run --json":         {check: contains(`"removed":false`)},
 }
 
