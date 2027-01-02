@@ -46,6 +46,8 @@ type workspaceEvent struct {
 	Stage    int64 `json:"stage_ms"`
 	Send     int64 `json:"send_ms"`
 	Receive  int64 `json:"receive_ms"`
+	Reused   bool  `json:"state_reused"`
+	Bytes    int64 `json:"state_bytes"`
 }
 
 func TestCargoWorkspace(t *testing.T) {
