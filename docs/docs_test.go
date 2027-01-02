@@ -308,8 +308,13 @@ func TestPlanAndDesignsAgree(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatal("no designs", err)
 	}
+	statusLine := regexp.MustCompile(`(?m)^status: (planned|in progress|implemented)$`)
 	for _, path := range files {
-		status := mustMatch(t, read(t, path), `(?m)^status: (planned|in progress|implemented)$`)[0]
+		matched := statusLine.FindAllStringSubmatch(read(t, path), -1)
+		if len(matched) == 0 {
+			t.Fatalf("nothing matches %s. Update this check along with the code", `(?m)^status: (planned|in progress|implemented)$`)
+		}
+		status := matched[0][1]
 		label := strings.ToUpper(status[:1]) + status[1:]
 		if !strings.Contains(idx, "]("+path+") | "+label+" |") {
 			t.Errorf("%s is %s, but docs/INDEX.md disagrees", path, status)

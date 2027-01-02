@@ -766,15 +766,29 @@ func (pl *Planner) queries(args, dirs []string, read []origin, add func(string) 
 			computed[name] = true
 		}
 	}
-	contents := func(o origin) ([]byte, error) { return os.ReadFile("/" + o.file.Path) }
+	// One query pass can scan the same inputs for every wrapper and computed
+	// name. Keep each file's bytes for this call only.
+	bodies := make([][]byte, len(read))
+	ready := make([]bool, len(read))
+	body := func(i int) ([]byte, error) {
+		if ready[i] {
+			return bodies[i], nil
+		}
+		data, err := os.ReadFile("/" + read[i].file.Path)
+		if err != nil {
+			return nil, err
+		}
+		bodies[i], ready[i] = data, true
+		return data, nil
+	}
 	for _, o := range read {
 		for _, name := range slices.Concat(o.tests, o.computed) {
 			note(o, name)
 		}
 	}
 	for i := 0; i < len(wrappers); i++ { // The list grows inside.
-		for _, o := range read {
-			found, err := pl.uses(o, wrappers[i])
+		for j, o := range read {
+			found, err := pl.uses(o, wrappers[i], func() ([]byte, error) { return body(j) })
 			if err != nil {
 				return err
 			}
@@ -786,8 +800,8 @@ func (pl *Planner) queries(args, dirs []string, read []origin, add func(string) 
 	}
 	for name := range computed {
 		pattern, found := pl.definitionOf(name), false
-		for _, o := range read {
-			data, err := contents(o)
+		for i, o := range read {
+			data, err := body(i)
 			if err != nil {
 				return err
 			}
@@ -837,7 +851,7 @@ type use struct {
 	wrappers []string // macros that pass their own parameter on
 }
 
-func (pl *Planner) uses(o origin, macro string) (use, error) {
+func (pl *Planner) uses(o origin, macro string, body func() ([]byte, error)) (use, error) {
 	key := o.file.Path + "\x00" + o.file.Hash + "\x00" + macro
 	pl.mu.Lock()
 	found, ok := pl.macros[key]
@@ -845,7 +859,7 @@ func (pl *Planner) uses(o origin, macro string) (use, error) {
 	if ok {
 		return found, nil
 	}
-	data, err := os.ReadFile("/" + o.file.Path)
+	data, err := body()
 	if err != nil {
 		return found, err
 	}
