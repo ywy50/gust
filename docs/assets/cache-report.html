@@ -371,6 +371,9 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  .plot{grid-template-columns:repeat(25,1fr)}
  #summary th,#summary td{padding-left:10px;white-space:normal}
  #summary th:first-child{padding-left:0}
+ .plain.copy-counts{table-layout:fixed;font-size:.9rem}
+ .copy-counts td,.copy-counts th{white-space:normal;padding-inline:3px}
+ .copy-counts th:first-child{width:35%}
 }
 @media print{button,select,.top nav{display:none}*{print-color-adjust:exact}}
 </style>
@@ -427,6 +430,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <p class="note">Both columns are single builds. A dash means the measurement is pending. We compare times only after the outputs match plain Zig.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="What the workers did"><table id="load-outcomes"></table></div>
   <p><a id="load-rebuild" href="?tab=rebuilds">See what happened when we built the same code again</a></p>
+  <p><a id="load-copies" href="?tab=rebuilds#verified-copies" hidden>See which cached programs the workers actually had before a separate rebuild</a></p>
   <p class="note"><a id="workload-link" href="?tab=sustained">Link to this project</a> · <a href="#measured-load">Back to all projects</a></p>
   <details id="source-size">
    <summary>How much code was in this build?</summary>
@@ -616,6 +620,29 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    </div>
   </details>
  </section>
+ <section id="verified-copies" hidden>
+  <h2>How many available programs did Gust reuse?</h2>
+  <p>In a separate test we checked the files on all four workers just before rebuilding. We counted a program once if any worker had a verified copy. A hit counts here only if a worker we verified sent back its saved copy.</p>
+  <table class="plain copy-counts" id="copies-table"></table>
+  <p class="note">These programs each parse 258 JSON fields. Each version ran once per project with an empty local Gust cache. The workers kept their own files. Checking them can make later reads faster.</p>
+  <details id="copy-outcomes">
+   <summary>Which available programs did Gust compile again?</summary>
+   <div class="inside">
+    <p>The first four outcomes account for every program with a verified copy. A different worker may have gained a copy after we checked. The last row counts hits outside that set.</p>
+    <table class="plain copy-counts" id="copies-outcomes"></table>
+    <button id="copies-download">Download the four checks and outcome for each program as CSV</button>
+   </div>
+  </details>
+  <details id="copy-times">
+   <summary>How long did these separate checks and builds take?</summary>
+   <div class="inside">
+    <p>Inspection finished before the automatic build clock started. The checks ran in sequence. A verified copy could disappear or become slow to fetch. The times include each whole build, so they cannot tell us whether fetching one file would have been faster.</p>
+    <table class="plain copy-counts" id="copies-times"></table>
+    <p id="copies-records"></p>
+   </div>
+  </details>
+  <p><a href="https://github.com/ywy50/gust/blob/main/docs/designs/sustained-compilation.md#measure-copies-independently-before-a-rebuild">Test plan and limits</a></p>
+ </section>
 </main>
 
 <main id="architecture-view" class="wrap" hidden>
@@ -721,6 +748,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section><h2>Searching worker caches</h2><p id="parser-cost"></p>
   <details><summary>Which transfers count?</summary><div class="inside">
    <p>We count requests and replies for accepted worker results and directory messages. Connection setup and discarded attempts are excluded.</p>
+   <p id="copies-cost" hidden></p>
    <a href="?tab=sustained&amp;trial=8#load-accounting">See the 8,192-program build and its transfer counts</a>
   </div></details>
  </section>
@@ -957,6 +985,12 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="scroll" tabindex="0" role="region" aria-label="Recovery of original worker programs"><table id="recovery-table" class="plain"></table></div>
   <p class="note">One rebuild per version and project. Workers can lose or gain copies between builds. These counts exclude the six supporting jobs.</p>
  </section>
+ <section id="availability" hidden>
+  <h2>What was actually on the workers?</h2>
+  <p>We checked all four caches before separate rebuilds. The total here includes every program with a verified copy, even if your computer supplied it the first time.</p>
+  <table class="plain copy-counts" id="available-table"></table>
+  <p class="note">One rebuild per setting. These later checks cannot tell us what was available during the original 100 trials. <a href="?tab=rebuilds#verified-copies">See the checks and individual programs</a>.</p>
+ </section>
 
  <section>
   <h2>What changed in Gust</h2>
@@ -1088,6 +1122,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 const data=/*observations*/;
 /*render*/
 /*routing*/
+reveal();
 </script>
 </body>
 </html>

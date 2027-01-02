@@ -127,3 +127,67 @@ if(page==='rebuilds'){
   el('version').onchange=({target})=>{version=target.value;display()};
   display();
 }
+
+// An inventory is a separate, instrumented rebuild. Never infer file
+// availability from the result of an earlier build or the lookup counters.
+function renderInventory(loads){
+  const projects=loads.filter(p=>p.runs.some(r=>r.inventory));
+  if(!projects.length)return;
+  const records=projects.flatMap(p=>p.runs.filter(r=>r.inventory?.recovery));
+  const head=['Project',labels.baseline,labels.candidate];
+  const pair=(project,show)=>armNames.map(side=>{
+    const inv=project.runs.find(r=>r.side===side)?.inventory;
+    if(inv?.incomplete)return 'Check failed';
+    return inv?.recovery?show(inv.recovery,inv):'Pending';
+  });
+  const recovered=r=>r.available?fmt(r.served)+' of '+fmt(r.available)+' ('+percent(r.served/r.available)+')':'No verified copies';
+  const counts=table('Programs reused from a verified worker out of all programs with a verified copy.',head,
+    projects.map(p=>[fmt(p.profile.size)+' programs',...pair(p,recovered)]));
+  if(page==='cache'){
+    byId('availability').hidden=false;
+    byId('available-table').innerHTML=counts;
+  }
+  if(page==='caveats'&&records.length){
+    byId('copies-cost').hidden=false;
+    byId('copies-cost').innerHTML='The <a href="?tab=rebuilds#copy-times">separate checks of worker files</a> ran before timing. They can warm the operating system’s file cache. Their traffic is excluded from build totals.';
+  }
+  if(page!=='rebuilds')return;
+  byId('verified-copies').hidden=false;
+  byId('copies-table').innerHTML=counts;
+  const breakdown=items=>table('',['Measure',...head.slice(1)],projects.flatMap(p=>[
+    [fmt(p.profile.size)+' programs'],...items.map(([label,show])=>[label,...pair(p,show)])
+  ]));
+  byId('copies-outcomes').innerHTML=breakdown([
+    ['Reused from a verified worker',r=>fmt(r.served)],
+    ['Compiled on the client',r=>fmt(r.local)],
+    ['Compiled on a worker',r=>fmt(r.remote)],
+    ['Reused from another worker',r=>fmt(r.other)],
+    ['Reused with no copy seen',r=>fmt(r.unseen)]
+  ]);
+  const time=us=>us<1e6?fmt(us/1000)+' ms':fmt(us/1e6)+' seconds';
+  const phase=i=>(r,inv)=>inv.rows[i]?.verified?time(inv.rows[i].WallUS):'Pending';
+  byId('copies-times').innerHTML=breakdown([
+    ['Plain Zig',phase(0)],['Workers off',phase(1)],['Checking files',(r,inv)=>time(inv.snapshot.InventoryUS)],
+    ['Automatic, local cache empty',phase(2)],['Automatic, local cache kept',phase(3)]
+  ]);
+  byId('copies-records').innerHTML=records.map(run=>
+    '<a href="https://github.com/ywy50/gust/blob/main/docs/reports/cache-discovery/inventory-'+run.trial+'-'+run.side+
+    '.jsonl">'+fmt(run.size)+' programs · '+labels[run.side]+'</a>').join(' · ');
+  byId('copies-download').disabled=!records.length;
+  byId('copies-download').onclick=()=>{
+    const csv=['Revision,Programs,Seed,Program,Worker1,Worker2,Worker3,Worker4,FirstSupplier,RebuildSupplier,Outcome,VerifiedSupplierHit'];
+    const state={'+':'Verified','!':'Invalid','-':'Missing'};
+    const supplier=c=>c==='L'?'Client':'Worker '+c;
+    for(const {side,result,size,inventory:{snapshot,rows}} of records){
+      for(const [i,c] of Array.from(rows[2].reuse.outcomes).entries()){
+        const holder='abcd'.indexOf(c.toLowerCase());
+        const outcome=holder<0?'Compiled':c===c.toUpperCase()?'Directory hit':'Submission hit';
+        const checks=snapshot.Stores.map(s=>state[s[i]]);
+        csv.push([data.revisions[side],size,result.seed,'part'+i,...checks,supplier(result.origin[i]),
+          supplier(holder<0?c:holder+1),outcome,checks[holder]==='Verified'?'Yes':'No'].join(','));
+      }
+    }
+    saveCsv(csv,'worker-copies');
+  };
+}
+renderInventory(data.loads);
