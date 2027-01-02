@@ -30,7 +30,8 @@ export function groups(builds){
 }
 
 const route=b=>b.Route==='plain'?'Plain Zig':b.Route==='off'?'Workers off':b.jobs+' jobs'+(b.Route==='auto'?', the default':'');
-const size=b=>b.Workers+(b.Workers===1?' worker':' workers')+' <span>'+number(b.Programs)+' programs</span>';
+const workers=n=>n+(n===1?' worker':' workers');
+const size=b=>(b.jobs===null?'No workers':workers(b.Workers))+' <span>'+number(b.Programs)+' programs'+(b.jobs===null?', compared with '+workers(b.Workers):'')+'</span>';
 const grid=(caption,head,rows)=>'<table class="plain"><caption>'+caption+'</caption><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
   rows.map(r=>'<tr>'+r.map((c,i)=>i?'<td>'+c+'</td>':'<th>'+c+'</th>').join('')+'</tr>').join('')+'</tbody></table>';
 const box=(label,table)=>'<div class="scroll" tabindex="0" role="region" aria-label="'+label+'">'+table+'</div>';
