@@ -116,7 +116,7 @@ func TestSizes(t *testing.T) {
 			t.Errorf("accepted %q", text)
 		}
 	}
-	if formatSize(1023) != "1023 B" || formatSize(1536) != "1.5 KiB" {
+	if formatSize(1023) != "1023 B" || formatSize(1536) != "1.5 KiB" || formatSize(1_048_575) != "1.0 MiB" {
 		t.Error("unexpected formatting")
 	}
 }

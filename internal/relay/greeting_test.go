@@ -10,6 +10,21 @@ import (
 	"time"
 )
 
+func TestClampSeconds(t *testing.T) {
+	if got := clampSeconds(5+1<<55, 0); got != 24*time.Hour {
+		t.Fatalf("overflowing wait became %s", got)
+	}
+	if got := clampSeconds(5+1<<55, time.Second); got != 24*time.Hour {
+		t.Fatalf("overflowing idle became %s", got)
+	}
+	if got := clampSeconds(0, time.Second); got != time.Second {
+		t.Fatalf("zero idle became %s", got)
+	}
+	if got := clampSeconds(30, 0); got != 30*time.Second {
+		t.Fatalf("30s wait became %s", got)
+	}
+}
+
 func TestGreetingFrameOwnership(t *testing.T) {
 	var want bytes.Buffer
 	if err := newWire(nil, &want).sendJSON(hello, 0, greeting{Version}, nil); err != nil {

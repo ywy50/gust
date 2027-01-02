@@ -24,7 +24,20 @@ const (
 	// Exit after silence so killed clients cannot leave remote locks held forever.
 	beat    = 15 * time.Second
 	silence = time.Minute
+	maxIdle = 24 * time.Hour
 )
+
+// clampSeconds caps protocol seconds at 24h before converting to a duration.
+func clampSeconds(seconds int64, floor time.Duration) time.Duration {
+	limit := int64(maxIdle / time.Second)
+	if seconds > limit {
+		return maxIdle
+	}
+	if seconds <= 0 {
+		return floor
+	}
+	return max(time.Duration(seconds)*time.Second, floor)
+}
 
 type kind byte
 
