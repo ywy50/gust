@@ -188,6 +188,19 @@ test('size the expensive graph from the two controls and report its actual CPU d
   assert.equal(Math.ceil(target/(mean(5)/64)),profiles[6].size);
   assert.equal((100*(1-mean(7)/target)).toFixed(2),'0.96');
 });
+test('chat apps find a title, a description and a picture before any styles',()=>{
+  const html=build();
+  const head=html.slice(html.indexOf('<head>'),html.indexOf('<style>'));
+  assert.ok(html.indexOf('<head>')>0&&html.indexOf('</style>\n</head>\n<body>')>0);
+  assert.ok(head.length<4000);
+  const meta=name=>head.match(new RegExp('<meta (?:property|name)="'+name+'" content="([^"]+)">'))?.[1];
+  for(const name of ['description','og:title','og:description','og:url','og:image:alt']) assert.ok(meta(name)?.length>10,name);
+  assert.equal(meta('og:image'),meta('og:url')+'preview.png');
+  const png=readFileSync('docs/assets/preview.png');
+  assert.equal(png.toString('latin1',1,4),'PNG');
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)].map(String),[meta('og:image:width'),meta('og:image:height')]);
+  assert.ok(png.length<300_000,'WhatsApp ignores large pictures');
+});
 test('no tab shows a wall of text before the reader opens a section',()=>{
   const words=view=>{
     // A hidden guide is not on screen. Every guide is measured on its own below.
@@ -229,6 +242,28 @@ test('offline report runs on all phases and routes without an external script',a
   const url={createObjectURL(blob){download=blob;return 'blob:study'},revokeObjectURL(){}};
   const execute=(search,hash='')=>runInNewContext(html.split('<script>')[1].split('</script>')[0],
     {document,location:{search,hash},URLSearchParams,URL:url,Blob,setTimeout:fn=>fn()},{timeout:3000});
+  const partial=JSON.parse(html.match(/const data=(.*);/)[1]);
+  const trial=partial.loads.find(l=>l.profile.trial===3);
+  trial.runs[1].rows.length=2;
+  delete trial.runs[1].result;
+  delete trial.runs[1].replay;
+  const sandbox={document,location:{search:'?tab=sustained&trial=3',hash:''},URLSearchParams,URL:url,Blob,setTimeout:fn=>fn()};
+  runInNewContext(html.split('<script>')[1].split('</script>')[0].replace(/const data=.*;/,()=> 'const data='+JSON.stringify(partial)+';'),sandbox,{timeout:5000});
+  pick('load-route','3');
+  assert.equal(elements['load-download'].disabled,true);
+  assert.equal(elements['load-download'].onclick,null);
+  assert.equal(elements['machine-lines'].innerHTML,'');
+  assert.match(elements['load-busy'].textContent,/No measurements yet/);
+  pick('load-version','baseline');
+  assert.equal(elements['load-download'].disabled,false);
+  for(const tab of ['cache','caveats','sustained','rebuilds']){
+    execute('?tab='+tab);
+    assert.equal(elements['build-key'].hidden,false);
+    for(const [arm,sha] of Object.entries(JSON.parse(html.match(/const data=(.*);/)[1]).revisions)){
+      assert.equal(elements['build-'+arm].href,'https://github.com/ywy50/gust/commit/'+sha);
+      assert.equal(elements['build-'+arm].textContent,'Gust dev · '+sha.slice(0,12));
+    }
+  }
   execute('?tab=sustained&trial=3');
   assert.equal(elements['load-name'].textContent,'16 programs · 267 lines each');
   assert.match(elements['load-answer'].textContent,/all 16 programs on the client/);
@@ -242,8 +277,8 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(elements['load-times'].innerHTML,/47.21 s/);
   assert.match(elements['load-costs'].innerHTML,/702.71/);
   execute('?tab=sustained&trial=5');
-  assert.match(elements['busy-count'].innerHTML,/Old version.*13.*10/);
-  assert.match(elements['busy-count'].innerHTML,/New version.*13.*9/);
+  assert.match(elements['busy-count'].innerHTML,/Without discovery.*13.*10/);
+  assert.match(elements['busy-count'].innerHTML,/With discovery.*13.*9/);
   assert.match(elements['load-outcomes'].innerHTML,/4 of 64/);
   const completed=JSON.parse(html.match(/const data=(.*);/)[1]).loads.flatMap(l=>l.runs).filter(r=>r.result);
   const quicker=completed.filter(r=>r.rows[3].WallUS<r.rows[2].WallUS).length;
@@ -258,7 +293,14 @@ test('offline report runs on all phases and routes without an external script',a
   assert.equal(elements['cache-view'].hidden,true);
   assert.equal(elements['sustained-view'].hidden,false);
   assert.match(elements['load-times'].innerHTML,/284.17 s/);
-  assert.match(elements['load-overview'].innerHTML,/277.26 → 260.23<span>6.1% less/);
+  assert.match(elements['load-overview'].innerHTML,/277.26 seconds.+260.23 seconds.+6.1% less/);
+  const overview=elements['load-overview'].innerHTML;
+  assert.match(overview,/Without discovery<\/th><th scope="col">With discovery/);
+  assert.match(overview,/Workers off<\/th><td>466.31 seconds<\/td><td>466.97 seconds<\/td>/);
+  assert.match(overview,/Automatic<\/th><td>463.11 seconds<\/td><td>448.67 seconds<\/td>/);
+  assert.match(overview,/77 of 8,192 programs.+70 of 8,192 programs/);
+  assert.equal((overview.match(/\d+\.\d{2} seconds/g)??[]).length,2*completed.length);
+  assert.doesNotMatch(overview,/\d → \d|old version|new version/i);
   // Every measured project is visible at once. Choosing one opens it below.
   const projects=()=>[...elements['load-overview'].innerHTML.matchAll(/<button [^>]*value="(\d+)" aria-pressed="(\w+)">([^<]+)/g)].map(m=>m.slice(1));
   assert.deepEqual(projects().slice(0,7).map(p=>p[0]),['1','2','3','4','5','6','7']);
@@ -341,20 +383,20 @@ test('offline report runs on all phases and routes without an external script',a
   }
   execute('?tab=cache');
   assert.match(elements.tag.textContent,/Main test. 100 pairs of trials/);
-  for(const text of ['547 of 547','4 more cached','551 hits across 16,600 jobs (3.3%)','16,053 results','2.5% less time','8.5 times as much data']){
+  for(const text of ['551 saved results across 16,600 jobs with discovery (3.3%)','23 without it','729 results','compiled 178','15,871 jobs','2.5% less time','8.5 times as much data']){
     assert.ok(elements.answer.innerHTML.includes(text),text);
   }
   assert.match(elements['count-match'].textContent,/229 new results.+318 cached.+1.4%.+16,400 keys.+100 of 100 trials/);
   assert.match(elements['recovery-table'].innerHTML,/309 programs.+2 of 38 \(5.26%\).+43 of 43 \(100%\)/);
-  for(const text of ['23 of 16,600','551 of 16,600','23 of 300','551 of 729','547 of 547','7.96 s','7.76 s','0.99 MB','8.46 MB']){
+  for(const text of ['23 of 16,600','551 of 16,600','23 of 300','551 of 729','547 of 547','7.96 seconds','7.76 seconds','0.99 MB','8.46 MB']){
     assert.ok(elements.summary.innerHTML.includes(text),text);
   }
   // The tables show every build and every test without choosing anything.
   const cells=id=>[...elements[id].innerHTML.matchAll(/<tr[^>]*><th scope="row">.*?<\/tr>/g)]
     .map(([row])=>[...row.matchAll(/<td>(.*?)<\/td>/g)].map(m=>m[1]));
   assert.deepEqual(cells('situations'),[['under 0.1%','1.9%'],['100%','100%'],['0.1%','3.3%'],['98.8%','98.8%']]);
-  assert.deepEqual(cells('tests'),[['0.1%','3.3%','7.96 s','7.76 s'],['0%','0%','3.24 s','3.15 s'],
-    ['44.7%','85.7%','4.04 s','5.10 s'],['16.4%','47.5%','2.77 s','1.01 s']]);
+  assert.deepEqual(cells('tests'),[['0.1%','3.3%','7.96 seconds','7.76 seconds'],['0%','0%','3.24 seconds','3.15 seconds'],
+    ['44.7%','85.7%','4.04 seconds','5.10 seconds'],['16.4%','47.5%','2.77 seconds','1.01 seconds']]);
   assert.match(elements['tests-meaning'].innerHTML,/1.9 times as much, and the build still took 26.1% longer/);
   assert.match(elements.variation.textContent,/in 100 of 100 pairs.*3.01 percentage points.*p = 1.578e-30/);
   assert.match(elements.finding.innerHTML,/compiled 528 fewer jobs/);

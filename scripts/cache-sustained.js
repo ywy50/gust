@@ -38,7 +38,7 @@ function renderSustained({builds,confirm,rejected}){
   const answer=confirm?'Both versions passed the first two checks.':rejected?'No build met the requirements.':'The pilot is in progress.';
   const result=old.remote===current.remote?
     'With the usual settings, workers supplied only '+describe(old)+' programs across the four builds of each version.':
-    'With the usual settings, workers supplied '+describe(old)+' programs on the old version and '+describe(current)+' on the new one.';
+    'With the usual settings, workers supplied '+describe(old)+' programs without discovery and '+describe(current)+' with discovery.';
   byId('screen-answer').innerHTML='<b>'+answer+'</b> '+result+' The computer running the build, called the client, compiled the rest.';
   const comparison=[];
   for(let i=0;i<normal.length;i+=2){
@@ -47,19 +47,19 @@ function renderSustained({builds,confirm,rejected}){
     comparison.push([fmt(n),fmt(n/4),...counts.map(fmt)]);
   }
   byId('screen-sizes').innerHTML=table('New programs the build accepted from workers. Each row is one build per version.',
-    ['Programs','Required','Old version','New version'],comparison);
+    ['Programs','Required',labels.baseline,labels.candidate],comparison);
   byId('screen-diagnostic').hidden=!wider.length;
   if(wider.length){
     const shares=wider.map(r=>fmt(r.remote)+' of '+fmt(r.automatic.Programs)+' ('+percent(r.remote/r.automatic.Programs)+')');
-    byId('screen-wide').textContent='The old version used '+shares[0]+' programs from workers. The new version used '+shares[1]+'.';
+    byId('screen-wide').textContent='Without discovery, Gust used '+shares[0]+' programs from workers. With discovery, Gust used '+shares[1]+'.';
   }
-  const name=r=>[fmt(r.automatic.Programs)+(r.automatic.Mode==='j64'?' · -j64':''),r.automatic.Arm==='baseline'?'Old':'New'];
+  const name=r=>[fmt(r.automatic.Programs)+(r.automatic.Mode==='j64'?' · -j64':''),labels[r.automatic.Arm]];
   byId('screen-machines').innerHTML=table('Accepted programs by machine in run order. Workers 1 to 4 are four different virtual machines.',
     ['Programs','Version','Client','Worker 1','Worker 2','Worker 3','Worker 4'],
     builds.map(r=>[...name(r),fmt(r.local),...r.vms]));
   byId('screen-work').innerHTML=table('Reused and compiled jobs include the six supporting jobs. Local wins count numbered programs only.',
     ['Programs','Version','Local wins','Reused','Compiled','Elapsed','Average client CPU'],
-    builds.map(r=>[...name(r),fmt(r.LocalOvertakes),r.WorkerHits,fmt(r.RemoteCompiles+r.LocalCompiles),fmt(r.WallUS/1e6)+' s',percent(r.CPUUS/r.WallUS/32)]));
+    builds.map(r=>[...name(r),fmt(r.LocalOvertakes),r.WorkerHits,fmt(r.RemoteCompiles+r.LocalCompiles),fmt(r.WallUS/1e6)+' seconds',percent(r.CPUUS/r.WallUS/32)]));
   byId('screen-traffic').innerHTML=table('Gust counts bytes sent and received in both directions.',
     ['Programs','Version','Worker requests and replies','Directory lookups'],
     builds.map(r=>[...name(r),fmt(r.WireSent+r.WireReceived),fmt(r.directory_sent_bytes+r.directory_received_bytes)]));
@@ -77,10 +77,10 @@ function renderSustained({builds,confirm,rejected}){
 
 if(page==='sustained') renderSustained(data.sustained);
 function showLiveLoad(runs){
-  const tools=['Plain Zig','Gust before it had workers','Gust, workers off','Gust, workers on'];
+  const tools=['Plain Zig 0.17.1','Gust before workers · 03b9bdea','Gust, workers off','Gust, automatic'];
   const all=runs.flatMap(run=>run.rows.map((r,i)=>({...r,run,tool:tools[i],route:i})));
   const ready=runs.filter(run=>run.result);
-  const timing=r=>r?(r.verified?fmt(r.WallUS/1e6)+' s':'Unverified'):'—';
+  const timing=r=>r?(r.verified?fmt(r.WallUS/1e6)+' seconds':'Unverified'):'—';
   byId('load-answer').textContent=ready.length===0?
     'We are measuring the baselines. We do not have a verified automatic build to compare yet.':
     ready.length===1?'One version has a verified comparison. The second is pending.':
@@ -97,13 +97,13 @@ function showLiveLoad(runs){
     const run=ready.find(r=>r.side===arm);
     return run?show(run):'—';
   })];
-  byId('load-outcomes').innerHTML=table('What changed with workers on.',['','Old version','New version'],[
+  byId('load-outcomes').innerHTML=table('What changed with workers on.',['',labels.baseline,labels.candidate],[
     outcome('Compared with workers off',run=>against(run,2)),
     outcome('Compared with plain Zig',run=>against(run,0)),
     outcome('Programs that came from workers',run=>fmt(run.result.remote)+' of '+fmt(run.size)),
     outcome('Programs we saw workers compiling',run=>fmt(sum(run.rows[3].seen.slice(1)))),
     outcome('Races the client won against a worker',run=>fmt(sum(run.result.wins))),
-    outcome('Seconds with all five machines busy enough',run=>fmt(run.rows[3].overlap)+' of '+fmt(run.rows[3].seconds))
+    outcome('Seconds meeting all five CPU targets',run=>fmt(run.rows[3].overlap)+' of '+fmt(run.rows[3].seconds))
   ]);
   byId('load-accounting').hidden=!ready.length;
   byId('busy-workers').hidden=!ready.length;
@@ -113,16 +113,25 @@ function showLiveLoad(runs){
   byId('busy-time').innerHTML=table('Seconds each worker met the requirement during those busy seconds. The same second can count for several workers.',
     ['Version','Worker 1','Worker 2','Worker 3','Worker 4'],ready.map(r=>[labels[r.side],...r.rows[3].busyByWorker]));
   byId('load-transfers').innerHTML=table('Whole automatic build, including the six supporting jobs.',
-    ['Version','Hits','Misses','Worker bytes','Directory bytes'],ready.map(({side,result:r})=>[labels[side],fmt(r.hits),fmt(r.misses),fmt(r.action),fmt(r.directory)]));
+    ['Version','Hits','Misses','Worker traffic (bytes)','Lookup traffic (bytes)'],ready.map(({side,result:r})=>[labels[side],fmt(r.hits),fmt(r.misses),fmt(r.action),fmt(r.directory)]));
   byId('load-times').innerHTML=table('Elapsed time for one build. Each version uses the same code for all four rows.',
-    ['How the project was built','Old version','New version'],tools.map((name,i)=>[name,...armNames.map(arm=>timing(runs.find(r=>r.side===arm)?.rows[i]))]));
+    ['How the project was built',labels.baseline,labels.candidate],tools.map((name,i)=>[name,...armNames.map(arm=>timing(runs.find(r=>r.side===arm)?.rows[i]))]));
   byId('load-resources').innerHTML=table('Client CPU includes child processes. Peak memory is the largest reported resident set.',
-    ['Version','Route','CPU seconds','Peak KiB','Input blocks','Output blocks'],
+    ['Version','Route','CPU seconds','Peak memory (KiB)','Input blocks','Output blocks'],
     all.map(r=>[labels[r.run.side],r.tool,fmt(r.CPUUS/1e6),fmt(r.PeakKiB),fmt(r.InBlocks),fmt(r.OutBlocks)]));
   const names=['Client','Worker 1','Worker 2','Worker 3','Worker 4'];
   let {run:{side},route}=all.at(-1);
   function display(){
-    const r=all.find(r=>r.run.side===side&&r.route===route)??all.at(-1), result=r.Phase==='first'?r.run.result:null;
+    const r=all.find(r=>r.run.side===side&&r.route===route);
+    byId('load-download').disabled=!r;
+    if(!r){
+      byId('machine-lines').innerHTML='';
+      byId('load-cpu').innerHTML='';
+      byId('load-download').onclick=null;
+      byId('load-busy').textContent='No measurements yet for this version and build setting.';
+      return;
+    }
+    const result=r.Phase==='first'?r.run.result:null;
     byId('machine-lines').innerHTML=names.map((name,i)=>{
       const values=r.samples.map((p,j)=>j+','+(40-Math.min(40,40*(p.active[i]+p.extra[i])/(i?400:3200)))).join(' ');
       return '<div class="load-line"><span>'+name+'</span><svg role="img" aria-label="'+name+' compiler activity over '+r.samples.length+' seconds" viewBox="0 0 '+r.samples.length+' 41" preserveAspectRatio="none"><polyline fill="none" stroke="var(--'+(i?'worker':'client')+')" stroke-width="1.7" vector-effect="non-scaling-stroke" points="'+values+'"/></svg></div>';
@@ -165,23 +174,24 @@ if(page==='sustained'){
     byId('load-rebuild').textContent='Check how many of these same worker programs came back from cache';
     byId('workload-note').textContent=parserTask(profile);
     byId('load-source').innerHTML=parserSources(profile);
-    const cell=(arm,show)=>{
-      return ({runs})=>{
-        const run=runs.find(r=>r.side===arm&&r.result);
-        return '<td>'+(run?show(run):'—')+'</td>';
-      };
+    const seconds=(run,index)=>(run.rows[index].WallUS/1e6).toFixed(2)+' seconds';
+    const change=run=>{
+      const delta=run.rows[3].WallUS/run.rows[2].WallUS-1;
+      return Math.abs(delta)<.0005?'Under 0.05%':short(100*Math.abs(delta))+'% '+(delta>0?'longer':'less time');
     };
-    const time=run=>{
-      const [off,on]=run.rows.slice(2).map(r=>r.WallUS/1e6);
-      return off.toFixed(2)+' → '+on.toFixed(2)+'<span>'+(Math.abs(on/off-1)<.0005?'the same':short(100*Math.abs(on/off-1))+'% '+(on>off?'longer':'less'))+'</span>';
-    };
-    const columns=[...armNames.map(arm=>cell(arm,time)),...armNames.map(arm=>cell(arm,run=>fmt(run.result.remote)))];
-    byId('load-overview').innerHTML='<thead><tr>'+['Project','Old version<span>workers off → on</span>','New version<span>workers off → on</span>','From workers<span>old version</span>','From workers<span>new version</span>']
-      .map(name=>'<th scope="col">'+name+'</th>').join('')+'</tr></thead><tbody>'+available.map(load=>{
+    byId('load-overview').innerHTML='<thead><tr>'+['Project','Measure',...armNames.map(arm=>labels[arm])]
+      .map(name=>'<th scope="col">'+name+'</th>').join('')+'</tr></thead>'+available.map(load=>{
       const p=load.profile,chosen=p.trial===trial;
-      return '<tr'+(chosen?' class="key-row"':'')+'><th scope="row"><button class="project-button" value="'+p.trial+'" aria-pressed="'+chosen+'">'+title(p)+
-        '</button><span>'+exact(p)+'</span></th>'+columns.map(show=>show(load)).join('')+'</tr>';
-    }).join('')+'</tbody>';
+      const metric=(name,show)=>'<th scope="row">'+name+'</th>'+armNames.map(arm=>{
+        const run=load.runs.find(r=>r.side===arm&&r.result);
+        return '<td>'+(run?show(run):'Pending')+'</td>';
+      }).join('')+'</tr>';
+      return '<tbody'+(chosen?' class="key-row"':'')+'><tr><th scope="rowgroup" rowspan="4"><button class="project-button" value="'+p.trial+'" aria-pressed="'+chosen+'">'+title(p)+
+        '</button><span>'+exact(p)+'</span></th>'+metric('Workers off',run=>seconds(run,2))+
+        '<tr>'+metric('Automatic',run=>seconds(run,3))+
+        '<tr class="delta">'+metric('Time change',change)+
+        '<tr>'+metric('From workers',run=>fmt(run.result.remote)+' of '+fmt(run.size)+' programs')+'</tbody>';
+    }).join('');
     showLiveLoad(runs);
     if(jump) byId('load-project').scrollIntoView();
   }
@@ -223,9 +233,9 @@ if(page==='caveats'){
   const defaults=data.sustained.builds.filter(r=>r.automatic.Mode==='default');
   const wins=defaults.reduce((n,r)=>n+r.LocalOvertakes,0);
   const [before,after]=armNames.map(arm=>summary(defaults.filter(r=>r.automatic.Arm===arm)));
-  byId('screen-cost').textContent='Across '+defaults.length+' builds with the usual settings, the client finished first in '+
+  byId('screen-cost').textContent='Each version built 512, 1,024, 2,048 and 4,096 programs once with the usual settings. Across these '+defaults.length+' builds, the client finished first in '+
     fmt(wins)+' recorded races against workers. Only the winning result counts. We do not know how much CPU time the workers spent on discarded work.';
-  byId('screen-directory').textContent='The new version found '+after.worker+' cached results, all for supporting jobs. Looking up results through the gateway cost '+
+  byId('screen-directory').textContent='With discovery, Gust found '+after.worker+' cached results, all for supporting jobs. Looking up results through the gateway cost '+
     fmt(after.total('directory_sent_bytes')+after.total('directory_received_bytes'))+' bytes. Traffic for accepted jobs rose from '+
-    fmt(before.total('WireSent')+before.total('WireReceived'))+' to '+fmt(after.total('WireSent')+after.total('WireReceived'))+' bytes. These were first builds of new code, separate from the clean checkouts in the main test.';
+    fmt(before.total('WireSent')+before.total('WireReceived'))+' bytes to '+fmt(after.total('WireSent')+after.total('WireReceived'))+' bytes. These were first builds of new code, separate from the clean checkouts in the main test.';
 }

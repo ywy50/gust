@@ -1,10 +1,23 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Gust shares a build between your computer and others, and keeps finished files so nobody compiles them twice. See how it works and what we measured.">
 <title>How Gust works</title>
+<meta name="description" content="Gust spreads a build over your computer and others, and reuses files that are already compiled. See how it works.">
+<!-- Chat apps read only the first part of the page, so these stay above the styles. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gust">
+<meta property="og:title" content="Gust: share your build with other computers">
+<meta property="og:description" content="Gust spreads a build over your computer and others, and reuses files that are already compiled. See how it works.">
+<meta property="og:url" content="https://ywy50.github.io/gust/">
+<meta property="og:image" content="https://ywy50.github.io/gust/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Your computer shares a build with two workers">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1d2b33;--muted:#566670;--line:#dde4e8;--soft:#f5f8f9;--link:#0b5c8a;--client:#3f74c4;--worker:#0a8a74;--miss:#d9dfe3;--bad:#a24412}
@@ -41,6 +54,21 @@ section+section,#study-costs+section{border-top:1px solid var(--line);padding-to
 .top .repo svg{width:26px;height:26px;margin:0}
 .title{padding-top:44px;padding-bottom:20px}
 .title p{font-size:1.15rem;color:var(--muted);margin:0}
+.build-key{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;background:var(--soft);border-radius:8px;padding:14px 18px;margin:4px auto 20px;font-size:.94rem;line-height:1.5}
+.build-key p{grid-column:1/-1;margin:0}
+.build-key b{margin-right:10px}
+.build-key a{font-size:.85rem;white-space:nowrap}
+.build-key div span{display:block}
+.build-key code{white-space:nowrap}
+#load-overview tbody th[scope=row]{color:var(--muted);font-size:.92rem;white-space:nowrap;text-align:left;padding-left:11px}
+#load-overview tbody tr>*{padding-block:2px;border:0}
+#load-overview tbody tr:first-child>*{padding-top:10px}
+#load-overview tbody tr:last-child>*{padding-bottom:10px}
+#load-overview tbody{border-bottom:1px solid var(--line)}
+#load-overview tbody.key-row tr>*{background:#e9f6f3}
+#load-overview tbody .delta td{font-size:.88rem;color:var(--muted)}
+#load-overview tbody .delta>*{padding-top:0}
+#load-overview thead th:nth-child(2){text-align:left}
 
 .answer{font-size:1.25rem;line-height:1.55}
 .scroll{overflow-x:auto;margin:0 0 14px}
@@ -326,11 +354,15 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  .top nav{gap:0 14px;font-size:.88rem}
  .top nav a{padding-block:6px}
  #tests tr{display:grid;grid-template-columns:repeat(4,1fr)}
- #load-overview{font-size:.88rem}
- #load-overview tr{display:grid;grid-template-columns:2fr 2fr 1fr 1fr}
- #load-overview tr>:first-child{grid-column:1/-1;border:0;padding-bottom:0}
+ .build-key{grid-template-columns:1fr;padding:12px}
+ #load-overview{font-size:.86rem}
+ #load-overview tr{display:grid;grid-template-columns:1fr 1.15fr 1.15fr}
+ #load-overview th[scope=rowgroup]{grid-column:1/-1;padding-bottom:4px}
  #load-overview thead th:first-child{display:none}
- #load-overview td,#load-overview thead th{text-align:left;padding-left:0;padding-right:8px}
+ #load-overview td,#load-overview th{padding-inline:2px;white-space:normal;overflow-wrap:anywhere}
+ #load-overview tbody th[scope=row]{font-size:.83rem;white-space:normal;padding-left:2px}
+ #load-overview td,#load-overview thead th{padding-left:6px;overflow-wrap:normal}
+ #load-overview tbody .delta td{font-size:.82rem}
  #tests tr>:first-child{grid-column:1/-1;border:0;padding-bottom:0}
  #tests thead th:first-child{display:none}
  #tests td,#tests thead th{text-align:left;padding-left:0;padding-right:10px}
@@ -342,6 +374,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 }
 @media print{button,select,.top nav{display:none}*{print-color-adjust:exact}}
 </style>
+</head>
+<body>
 
 <header>
  <div class="top"><div class="wrap">
@@ -370,11 +404,18 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  </div>
 </header>
 
+<aside class="wrap build-key" id="build-key" aria-label="Gust versions compared" hidden>
+ <p>Both builds check your computer first. Suppose only worker 2 has a saved copy.</p>
+ <div><b>Without discovery</b><a id="build-baseline"></a><span>Gust picks a worker first. If it picks worker 1, that worker compiles the file again.</span></div>
+ <div><b>With discovery</b><a id="build-candidate"></a><span>Gust can look up who has the file. Worker 2 checks its copy and sends it back.</span></div>
+ <p class="note">Both are development builds after v0.10.1. The links show the exact code tested.</p>
+</aside>
+
 <main id="sustained-view" class="wrap" hidden>
  <section id="measured-load">
   <p class="answer" id="load-verdict"></p>
   <p>Each program reads one or more JSON <b>records</b>. A <b>field</b> is a named value, such as the program number. <b>Choose a project</b> to see its source size.</p>
-  <p class="note">Build time in seconds with workers off → automatic scheduling on four workers.</p>
+  <p class="note">“Workers off” keeps all work on your computer. “Automatic” lets Gust use four workers. Each time covers one whole build.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Every project with workers off and on"><table id="load-overview" class="plain"></table></div>
   <p class="note">The client is the computer that starts the build. A faster build that finished entirely on the client cannot establish a benefit from remote compilation. The versions differ in how they find saved files on workers. Each version used its own inputs. One run per condition cannot establish a typical speedup.</p>
  </section>
@@ -439,7 +480,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <button id="load-download">Download per-second CPU samples as CSV</button>
    </div>
   </details>
-  <p class="note"><a href="#load-plan">Workload calculation and test plan</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/live-load.md">8,192-program report</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#automatic-allocation-with-a-full-client">Saturated scheduler test through one million workers</a></p>
+  <p class="note"><a href="#load-plan">Workload calculation and test plan</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/live-load.md">8,192 programs, 2 JSON fields</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/json-66.md">8,192 programs, 66 JSON fields</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#automatic-allocation-with-a-full-client">Scheduler test with a million simulated workers</a></p>
  </section>
  <section>
   <h2>Background</h2>
@@ -468,7 +509,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p class="note">The client is a Ryzen 9 7950X. It reaches four virtual machines on the X570 computer through an SSH gateway. In the <a href="?route=natural#proof">earlier test with 160 programs</a>, the client was the X570 computer itself. Both the hardware and the connection are different now.</p>
     <p id="screen-answer"></p>
     <p>We wanted at least a quarter of each build to come from the four workers. Both versions fell short, so we stopped before checking simultaneous CPU use or starting the 100 new pairs of builds. This pilot tells us where new programs came from. It cannot tell us how much work a second checkout would reuse.</p>
-    <p class="note">The old version can reuse a result if the worker it contacts has a copy. The new version can also look up which worker already has that exact result.</p>
+    <p class="note">Without discovery, Gust can reuse a copy on the worker it selects. With discovery, Gust can also check which worker previously reported a copy.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Programs supplied by workers"><table id="screen-sizes"></table></div>
     <h3>Why did the client still do most of the work?</h3>
     <p>When a local slot frees up, Gust can start the same job the worker is handling. If the client finishes first, Gust uses its result. This happened 398 times across the eight builds with the usual settings. The trace cannot tell us how far the workers got on those jobs.</p>
@@ -516,22 +557,22 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 
 <main id="rebuilds-view" class="wrap" hidden>
  <section>
-  <p id="rebuild-answer" class="answer" role="status"></p>
   <fieldset id="rebuild-project" class="options pills" hidden></fieldset>
+  <fieldset id="rebuild-version" class="options pills"></fieldset>
+  <p id="rebuild-answer" class="answer" role="status"></p>
   <h2 id="rebuild-name"></h2>
   <p id="rebuild-task"></p>
   <div id="rebuild-bars" class="pair"></div>
-  <p class="note">Time for each build. Shorter is faster. Every build starts without installed files. Zig’s own toolchain cache and the files on the four workers stay in place.</p>
+  <p class="note">Every rebuild starts without Zig’s project cache or installed files. Zig’s toolchain cache and the four workers’ caches stay in place. The last two rows show what changes when your computer keeps its Gust cache.</p>
   <p><a id="rebuild-first" href="?tab=sustained">See the first build of this project</a> · <a id="rebuild-permalink" href="?tab=rebuilds">Link to this comparison</a></p>
  </section>
  <section id="rebuild-pair" hidden>
-  <h2>Did the new version find more files on the workers?</h2>
+  <h2>Did discovery recover more saved programs?</h2>
   <div class="scroll" tabindex="0" role="region" aria-label="Comparison of both versions"><table id="rebuild-compare" class="plain"></table></div>
   <p class="note">Each version rebuilt the code from its own first build. These are single observations. Reusing a file saves compiling it, but finding and sending it also costs time.</p>
  </section>
  <section id="rebuild-details" hidden>
   <h2>Where did the programs come from?</h2>
-  <fieldset id="rebuild-version" class="options pills"></fieldset>
   <p id="rebuild-origin"></p>
   <div class="scroll" tabindex="0" role="region" aria-label="Numbered programs on each worker"><table id="rebuild-machines"></table></div>
   <p class="note">A worker can save a copy even if the client finished first. A worker may also have a result that the directory does not list. <a href="?tab=routing">Try each path</a>.</p>
@@ -687,16 +728,16 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section>
   <h2>Costs found in earlier tests</h2>
   <p>These come from other changes to Gust. Each had its own project and its own starting point, so the numbers cannot be compared with each other.</p>
-  <article class="item"><h3>The very first Zig build got slower</h3><div><p>Eight debug programs went from 54.619 to 56.173 seconds compared with Gust 0.10.1, when Zig's own cache was empty. With that cache filled, they went from 1.446 to 1.412 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">Three rounds of measurements</a></div></article>
-  <article class="item"><h3>Building four debug programs took 20.6% longer than plain Zig</h3><div><p>Waiting before connecting to the workers cut median time from 2.63 to 1.52 seconds with two local jobs at a time. Plain Zig took 1.26 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#short-queues-after-0101">Scheduling comparison</a></div></article>
-  <article class="item"><h3>A first build with simulated workers took over twice as long</h3><div><p>A 64-program project took 5.431 seconds with four simulated workers and 2.207 with plain Zig. A clean rebuild then reused all 70 jobs, and every one came from the client's own cache. Each was measured once.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/project-coverage.md#clean-rebuild-of-64-programs">Project coverage</a></div></article>
+  <article class="item"><h3>The very first Zig build got slower</h3><div><p>With Zig’s cache empty, eight debug programs took 54.619 seconds on Gust 0.10.1 and 56.173 seconds after the changes. With a warm cache, times fell from 1.446 seconds to 1.412 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">Three rounds of measurements</a></div></article>
+  <article class="item"><h3>Building four debug programs took 20.6% longer than plain Zig</h3><div><p>With two local jobs at a time, delaying worker connections cut median time from 2.63 seconds to 1.52 seconds. Plain Zig took 1.26 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#short-queues-after-0101">Scheduling comparison</a></div></article>
+  <article class="item"><h3>A first build with simulated workers took over twice as long</h3><div><p>Building 64 programs took 5.431 seconds with four simulated workers and 2.207 seconds with plain Zig. A clean rebuild reused all 70 jobs from the client’s cache. Each ran once.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/project-coverage.md#clean-rebuild-of-64-programs">Project coverage</a></div></article>
   <article class="item"><h3>Preparing a worker uses less memory, but one save got slower</h3><div><p>Four simultaneous requests to save a patch base allocated 99.86% fewer bytes. A single request took 0.69 ms longer. This is one step of setting up a worker.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-setup.md">Patch base measurements</a></div></article>
   <article class="item"><h3>Faster packing did not shrink the data</h3><div><p>After a one-byte edit to a 256 KiB file, Gust sends 49 bytes, as it did before. Encoding them takes 99.65% less time, or 83.41% less once reading and checking the stored file are included. Network delay is not included.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/wire.md#incremental-output-processing">Transfer measurements</a></div></article>
   <article class="item"><h3>Linking with half the memory takes almost twice as long</h3><div><p>When memory is short, peak use by the LLD linker fell 49.0% for G++ and 48.9% for Clang++. Linking took 1.81 and 1.94 times as long. Memory was sampled, so short peaks may be missing.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/linkers.md#concurrent-native-links">Linking several programs at once</a></div></article>
  </section>
  <section>
   <h2>How far can you trust this for large fleets?</h2>
-  <p>The real tests used four virtual machines. A billion workers were only simulated, to check that finding the right one stays fast. In a separate test, listing all 1,025 copies of one result took 65 requests. A real build can stop at the first copy that passes its check.</p>
+  <p>The live tests used four virtual machines. A separate lookup test used a billion possible worker names. No workers connected. Listing all 1,025 copies of one result took 65 requests. A build can stop at the first verified copy.</p>
   <p><a href="?route=natural#scale">Lookup costs at each size</a></p>
  </section>
 </main>
@@ -920,8 +961,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section>
   <h2>What changed in Gust</h2>
   <p>Gust can hand compile work to other machines. Each machine keeps a copy of the files it has compiled, in its own cache. Next time, it could simply send the finished file instead of compiling it again.</p>
-  <p><b>The old version</b> picks a machine first and only then finds out whether that machine has the file. If not, the file is compiled again, even if another machine has it.</p>
-  <p><b>The new version</b> can ask a directory which workers reported a copy. The selected worker checks the file before sending it.</p>
+  <p><b>Without discovery</b>, Gust chooses a worker. That worker checks its own cache. It can compile the file again even when another worker has it.</p>
+  <p><b>With discovery</b>, Gust can first check a list of workers that reported a copy. The selected worker verifies the file before sending it.</p>
   <p class="note">The <b>client</b> starts the build. The <b>workers</b> are the four machines that help it. A <b>job</b> needs a compiler result. A hit satisfies that job without recompiling.</p>
  </section>
 
@@ -938,7 +979,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <p>No. We repeated build 3, the fresh copy, with eight Zig programs that do arithmetic, in three different setups.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Build 3 in every test"><table id="tests" class="plain"></table></div>
   <p id="tests-meaning"></p>
-  <p class="note">Times are for a typical (median) build. Only compare old with new inside one row. The rows used different projects, computers and connections.</p>
+  <p class="note">Times are for a typical (median) build. Compare the two Gust builds within one row. Projects, computers and connections vary across rows.</p>
  </section>
 
  <section>
@@ -990,7 +1031,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>This uses the small project with eight programs. Left to decide for itself, Gust compiled everything on the client. The other rows show the same project with Gust forced to use the four workers.</p>
    <fieldset id="scope" class="options pills"><legend>Which build?</legend><label><input type="radio" name="scope" id="scope-first" value="first"><b>1. New code</b></label><label><input type="radio" name="scope" id="scope-warm" value="warm"><b>2. Same folder again</b></label><label><input type="radio" name="scope" id="scope-fresh" value="fresh" checked><b>3. Fresh copy</b></label><label><input type="radio" name="scope" id="scope-edit" value="edit"><b>4. Small edit</b></label><label><input type="radio" name="scope" id="scope-all" value="all"><b>All four together</b></label></fieldset>
    <div class="scroll" tabindex="0" role="region" aria-label="Eight arithmetic programs with automatic or forced placement"><table id="routesTable"></table></div>
-   <p class="note">“From workers” includes both reused and newly compiled results. Traffic covers accepted jobs and lookups. The two tests ran at different times, so only compare old with new inside the same test. The total for all four builds gives each build equal weight.</p>
+   <p class="note">“From workers” includes saved and newly compiled results. Traffic covers accepted jobs and lookups. Compare the two versions within the same test. The total for all four builds gives each build equal weight.</p>
   </div></details>
 
   <details id="placement"><summary>Example: follow two files back to the client</summary><div class="inside">
@@ -1016,21 +1057,21 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 
   <details id="method"><summary>How the tests were run</summary><div class="inside">
    <h3>The projects</h3>
-   <p>The main test builds 160 generated Zig programs plus six related jobs. Gust decides how many jobs to run at once and where. No worker is forced and the client has no job limit. The old and new version take turns going first, switching every ten pairs.</p>
-   <p>The other three tests build eight generated programs plus six related jobs, with eight jobs at a time and four Go threads on the client. In these tests the old version always ran first.</p>
+   <p>The main test builds 160 generated Zig programs plus six related jobs. Gust chooses the machines and default number of jobs. We switched which version ran first every ten pairs.</p>
+   <p>The other three tests build eight generated programs plus six related jobs, with eight jobs at a time and four Go threads on the client. In these tests the version without discovery always ran first.</p>
    <p>Every measured build must produce the same installed files and program exit values as plain Zig. Each copy of the project has its own client cache. Worker caches and Zig's global cache are kept. No worker is told which results to hold.</p>
    <h3>How reuse is counted</h3>
    <p>The overall hit rate divides results from the client's or a worker's cache by all cacheable jobs. That denominator includes jobs with no stored copy. Everything else had to be compiled on the client or on a worker.</p>
    <p>The share for workers alone divides reused worker results by all results workers returned. A worker that was asked may lose the race against the client. If no worker returned anything, there is no such share.</p>
    <h3>How versions are compared</h3>
-   <p>Each old and new trial form a pair with the same number, source size and expected behavior. Their input numbers differ by 97, so the new version cannot reuse programs the old one just built. Shared files can still carry over.</p>
+   <p>Each pair has the same trial number, source size and expected behavior. Input numbers differ by 97 to keep each version from reusing programs the other just built. Shared files can still carry over.</p>
    <p>Build 3 of the small project was the comparison we planned first. Build 3 of the main test shows whether a fresh copy can reuse results from an earlier build of the same code.</p>
    <p>The two-sided exact sign test doubles the smaller binomial tail and ignores ties. If all pairs tie, there is no evidence of a change. Changing load and cache history mean the trials are not fully independent. The sample cannot tell you the reuse rate for every project or for millions of workers.</p>
    <h3>The machines</h3>
    <p>In the main test the client is a Ryzen 9 5950X (the X570 computer) that reaches its four virtual machines directly. For the small project and the forced test, the client is a Ryzen 9 7950X that reaches the same four machines through a shared SSH gateway. Only the simulated test uses worker processes on the X570 computer itself.</p>
    <p>Both computers run Linux x86-64 with Go 1.27.5 and Zig 0.17.1. Connections stayed open for one minute in the three smaller tests and for the default time in the main test. Other programs were running during the tests. CPU and memory limits could not be confirmed independently on both computers.</p>
    <h3>The data</h3>
-   <p>The CSV holds every complete published trial of the chosen test. In its <code>Phase</code> column, <code>first</code>, <code>warm</code>, <code>fresh</code> and <code>edit</code> are builds 1 to 4. The old version is <code>baseline</code> and the new one is <code>candidate</code>. Times are in microseconds and peak memory in KiB. It also has Linux disk block operations, source and result bytes, retries and lookup counts. Worker traffic and lookup traffic are separate columns. The main test adds reused and compiled counts per worker. Interrupted attempts are documented separately.</p>
+   <p>The CSV holds every complete published trial of the chosen test. In its <code>Phase</code> column, <code>first</code>, <code>warm</code>, <code>fresh</code> and <code>edit</code> are builds 1 to 4. <code>baseline</code> means without discovery and <code>candidate</code> means with discovery. Times are in microseconds and peak memory in KiB. It also has Linux disk block operations, source and result bytes, retries and lookup counts. Worker traffic and lookup traffic are separate columns. The main test adds reused and compiled counts per worker. Interrupted attempts are documented separately.</p>
    <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-cache-discovery.md">Full report and test plan</a><br>
    <a href="https://github.com/ywy50/gust/blob/main/docs/designs/result-index.md">How the lookup works</a> (called “discovery” in the documentation)<br>
    <a href="https://github.com/ywy50/gust/tree/main/docs/reports/cache-discovery">Raw data</a></p>
@@ -1048,4 +1089,5 @@ const data=/*observations*/;
 /*render*/
 /*routing*/
 </script>
+</body>
 </html>
