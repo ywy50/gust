@@ -231,7 +231,7 @@ func (s *suite) cDirect(ctx context.Context) error {
 		}
 		flags := args
 		if label == "c-local" {
-			flags = append(slices.Clone(args), "-I", ".")
+			flags = append(slices.Clone(args), "-L", ".")
 		}
 		tr, err := s.invoke(ctx, label, label, flags...)
 		if err != nil {
@@ -243,7 +243,7 @@ func (s *suite) cDirect(ctx context.Context) error {
 		}
 		if label == "c-local" {
 			if tr.Summary.Local != 1 || tr.Summary.Remote != 0 || tr.Summary.Pass != 0 {
-				return fmt.Errorf("expected client-only C search paths, got %+v", tr.Summary)
+				return fmt.Errorf("expected client-only library search, got %+v", tr.Summary)
 			}
 			continue
 		}
@@ -259,7 +259,8 @@ func (s *suite) cDirect(ctx context.Context) error {
 	if _, err := os.Stat(filepath.Join(s.project, "support")); !os.IsNotExist(err) {
 		return errors.New("fingerprint cache leaked into the project")
 	}
-	// Missing local headers are ineligible. Compare the compiler's diagnostic.
+	// A worker cannot find the header either. The client then tries, and Zig
+	// reports the error itself.
 	if err := os.Remove(filepath.Join(s.project, "value.h")); err != nil {
 		return err
 	}
@@ -278,7 +279,7 @@ func (s *suite) cDirect(ctx context.Context) error {
 			continue
 		}
 		tr, err := parse(out)
-		if err != nil || tr.Summary.Pass != 1 || len(tr.Retries) != 0 || len(tr.Actions) != 0 || !strings.Contains(string(out), diagnostic) {
+		if err != nil || tr.Summary.Pass != 1 || len(tr.Retries) != 1 || len(tr.Actions) != 0 || !strings.Contains(string(out), diagnostic) {
 			return fmt.Errorf("unexpected missing-header route or diagnostic: %v\n%s", err, out)
 		}
 	}

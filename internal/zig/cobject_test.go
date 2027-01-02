@@ -19,7 +19,7 @@ func cTool(t *testing.T) Tool {
 	}
 	lib := scratch(t)
 	put(t, lib, "zig", "compiler")
-	put(t, lib, "libc/include/types.h", "bundle")
+	put(t, lib, "libc/include/generic-musl/types.h", "bundle")
 	return Tool{Exe: filepath.Join(lib, "zig"), Lib: lib, Global: scratch(t), Version: "0.17.1", CPU: "native-host"}
 }
 
@@ -86,17 +86,17 @@ func TestCObjectInputContract(t *testing.T) {
 			t.Fatal("accepted invalid C request")
 		}
 	}
-	if err := initial.CheckInputs(Report{Inputs: []string{"\x01src/main.c", "\x02libc/include/types.h"}}, dir, initial.Cache); err != nil {
+	if err := initial.CheckInputs(Report{Inputs: []string{"\x01src/main.c", "\x02libc/include/generic-musl/types.h"}}, dir, initial.Cache); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"\x02libc/include/../secret", "\x02libc/src/a.c", "\x01ignored.h", "\x01" + filepath.Join(dir, "ignored.h")} {
+	for _, path := range []string{"\x02libc/include/../secret", "\x02libc/src/a.c", "\x02libc/include/generic-glibc/types.h", "\x01ignored.h", "\x01" + filepath.Join(dir, "ignored.h")} {
 		if initial.CheckInputs(Report{Inputs: []string{path}}, dir, initial.Cache) == nil {
 			t.Errorf("accepted %q", path)
 		}
 	}
 	pure := initial.Action
 	pure.CLibrary = ""
-	if pure.Key() == initial.Key() || pure.CheckInputs(Report{Inputs: []string{"\x02libc/include/types.h"}}, dir, initial.Cache) == nil {
+	if pure.Key() == initial.Key() || pure.CheckInputs(Report{Inputs: []string{"\x02libc/include/generic-musl/types.h"}}, dir, initial.Cache) == nil {
 		t.Fatal("pure Zig accepted a libc input")
 	}
 	for index, replacement := range map[int]string{2: "-std=c17", 3: "-DSCALE=4", 9: "x86_64-linux-musl"} {
@@ -122,7 +122,7 @@ func TestCObjectInputContract(t *testing.T) {
 		}
 		put(t, dir, name, string(data))
 	}
-	put(t, tool.Lib, "libc/include/types.h", "changed bundle")
+	put(t, tool.Lib, "libc/include/generic-musl/types.h", "changed bundle")
 	if plan(base).Key() == initial.Key() || (&Sources{Cache: cache}).CheckCLibrary(tool, initial.Action) == nil {
 		t.Fatal("missed new Zig C distribution")
 	}
@@ -145,6 +145,9 @@ func TestCObjectModuleScope(t *testing.T) {
 			{[]string{"-fstrip", "-Osmall", "-target", "aarch64-linux-musl", module, "-lc", "--name", "unit"}, true},
 			{[]string{"-target", "aarch64-linux-musl", "-OReleaseFast", "-fstrip", module}, true},
 			{[]string{"-target", "aarch64-linux-musl", "-Osmall", module, "-fstrip"}, false},
+			{[]string{"-target", "aarch64-linux-musl", "-Osmall", module}, true},
+			{[]string{"-target", "aarch64-linux-musl", "-Osmall", "-Ofast", module}, false},
+			{[]string{"-target", "aarch64-linux-musl", "-Ofast", module}, false},
 			{[]string{"-target", "aarch64-linux-musl", "-fstrip", module, "-Osmall"}, false},
 			{[]string{"-target", "aarch64-linux-musl", "-fstrip", module}, false},
 			{[]string{"-Osmall", "-fstrip", module, "-target", "aarch64-linux-musl"}, false},
@@ -200,10 +203,12 @@ func TestCObjectLocalBoundaries(t *testing.T) {
 		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "--name", "-fstrip"},
 		{"build-obj", "unit.c", "-target", "aarch64-linux-gnu", "-fstrip"},
 		{"build-lib", "unit.c", "-target", "aarch64-linux-musl", "-fstrip"},
-		append(slices.Clone(base), "-mcpu", "native"), append(slices.Clone(base), "-mcpu", "cortex_a57"),
-		append(slices.Clone(base), "-I", "src"), append(slices.Clone(base), "-lm"), append(slices.Clone(base), "-L", "lib"),
+		append(slices.Clone(base), "-mcpu", "native"),
+		append(slices.Clone(base), "-I", ".git"), append(slices.Clone(base), "-lm"), append(slices.Clone(base), "-L", "lib"),
 		append(slices.Clone(base), "-cflags", "-march=native", "--"), append(slices.Clone(base), "-target", "x86_64-linux-musl"),
-		append(slices.Clone(base), "-cflags", "-DNAME=hello", "--"), append(slices.Clone(base), "-fno-strip"),
+		append(slices.Clone(base), "-DNAME=\""+dir+"\""), append(slices.Clone(base), "-fno-strip"),
+		append(slices.Clone(base), "-cflags", "-g", "--"), append(slices.Clone(base), "-cflags", "-fsanitize=undefined", "--"),
+		append(slices.Clone(base), "-fsanitize-c=full"), append(slices.Clone(base), "-lz"), append(slices.Clone(base), "unit.o"),
 	} {
 		if p := plan(args); !p.Local() || p.CLibrary != "" || len(p.Files) > 0 {
 			t.Fatalf("unexpected worker %v: %+v", args, p)
@@ -218,10 +223,10 @@ func TestCObjectLocalBoundaries(t *testing.T) {
 		}
 	}
 	for _, source := range []string{
-		"#include \"alias.h\"",
-		"#include \"missing.h\"", "#include \"link.h\"", "#include \".git/input.h\"", "#include \"sub/../unit.h\"", "#include <stdio.h>", "#include OPTION",
-		"#if __has_include(\"x\")", "#embed \"secret\"", "__DATE__", "__TIME__", "__TIMESTAMP__", "__FILE__", "__BASE_FILE__", "__builtin_FILE()",
-		"asm(\".incbin secret\");", "/*\n#include \"unit.h\"\n*/", "??=include \"unit.h\"", "%:include \"unit.h\"", "_Pragma(\"once\")", "\x00", "\\\n", "#define FILE_NAME __FILE__",
+		"#include \"alias.h\"", "#include \"link.h\"", "#include \".git/input.h\"", "#include \"sub/../unit.h\"", "#include \"/etc/hosts\"",
+		"__DATE__", "__TIME__", "__TIMESTAMP__", "asm(\".incbin secret\");", "??=include \"unit.h\"", "%:include \"unit.h\"",
+		"#define H(x) #x\n#include H(unit.h)", "#if __has_include(UNIT)", "#define CAT(a,b) a##b\n#if CAT(__has_,include)(\"unit.h\")",
+		"#include \"../" + filepath.Base(dir) + "/unit.h\"", "char *d = \"" + dir + "/lib\";",
 	} {
 		put(t, dir, "unit.c", source)
 		if p := plan(base); !p.Local() || len(p.Files) != 0 {
@@ -249,67 +254,49 @@ func TestRelativeCInputs(t *testing.T) {
 }
 
 func TestCInputChangesAndLimits(t *testing.T) {
-	dir := scratch(t)
-	src := newSources(dir, new(Sources))
-	budget := int64(1000)
-	p := Plan{Action: Action{Args: []string{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall"}}, Dir: dir, Foreign: &Foreign{whole: true, Inputs: []string{filepath.Join(dir, "unit.c")}}}
-	p.Dir = filepath.Join(dir, "missing")
-	_ = p.tryCObject("zig", src)
-	if !p.Local() {
-		t.Fatal("accepted missing project root")
-	}
-	p.Dir = dir
+	tool, dir := cTool(t), scratch(t)
 	put(t, dir, "unit.c", "int value;")
-	for _, args := range [][]string{
-		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "--name"},
-		{"build-obj", "unit.c", "-fstrip", "-Osmall", "-target"},
-		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "-mcpu"},
-		{"build-obj", "unit.c", "-target", "aarch64-linux-musl", "-fstrip", "-Osmall", "-I"},
-	} {
-		truncated := Plan{Action: Action{Args: args}, Dir: dir, Foreign: &Foreign{whole: true, Inputs: []string{filepath.Join(dir, "unit.c")}}}
-		_ = truncated.tryCObject("zig", src)
-		if !truncated.Local() || truncated.CLibrary != "" {
-			t.Fatalf("accepted truncated flags %v: %+v", args, truncated)
-		}
+	scan := func(change func(*cScan)) error {
+		t.Helper()
+		src := newSources(dir, new(Sources))
+		c := &cScan{src: src, t: tool, arch: "aarch64-linux-musl", budget: 100, have: map[string]bool{}, dirs: map[string]error{},
+			o: observer{t: tool, names: map[string]map[string]bool{}, macros: map[string][]string{}}}
+		change(c)
+		c.file(filepath.Join(dir, "unit.c"))
+		return c.close()
 	}
-	src.files["bad"] = store.File{Path: ".."}
-	_ = p.tryCObject("zig", src)
-	if !p.Local() {
-		t.Fatal("accepted incomplete manifest")
+	if err := scan(func(*cScan) {}); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*cScan){
+		"large input":     func(c *cScan) { c.budget = 1 },
+		"earlier version": func(c *cScan) { c.src.files["unit.c"] = store.File{Path: "unit.c", Hash: store.Sum(nil)} },
+		"lost project":    func(c *cScan) { c.src.dir = filepath.Join(dir, "missing") },
+		"lost input":      func(c *cScan) { c.file(filepath.Join(dir, "gone.h")) },
+		"lost library":    func(c *cScan) { c.file(filepath.Join(tool.Lib, "include/gone.h")) },
+	} {
+		if scan(change) == nil {
+			t.Errorf("accepted %s", name)
+		}
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	name := "unit.c"
-	info, err := root.Lstat(name)
+	info, err := root.Lstat("unit.c")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if src.addC(root, name, map[string]bool{}, &budget, 128, &cSearch{}) == nil {
-		t.Fatal("accepted deep header chain")
-	}
-	if err := os.Remove(filepath.Join(dir, name)); err != nil {
+	if err := os.Remove(filepath.Join(dir, "unit.c")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := readC(root, name, info); ok {
+	if _, ok := readC(root, "unit.c", info); ok {
 		t.Fatal("accepted removed file")
 	}
-	put(t, dir, name, "int newer;")
-	if _, ok := readC(root, name, info); ok {
+	put(t, dir, "unit.c", "int newer;")
+	if _, ok := readC(root, "unit.c", info); ok {
 		t.Fatal("accepted replacement")
-	}
-	if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) == nil {
-		t.Fatal("accepted a different version of a previous input")
-	}
-	if os.Geteuid() != 0 {
-		if err := os.Chmod(filepath.Join(dir, name), 0); err != nil {
-			t.Fatal(err)
-		}
-		if src.addC(root, name, map[string]bool{}, &budget, 0, &cSearch{}) == nil {
-			t.Fatal("accepted unreadable source")
-		}
 	}
 }
 
