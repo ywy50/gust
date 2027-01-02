@@ -44,7 +44,7 @@ func TestInstalledSwiftPM(t *testing.T) {
 			}
 			bin := filepath.Dir(swift)
 			env := []string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + root, "TMPDIR=" + root, "LC_ALL=C.UTF-8",
-				"XDG_CACHE_HOME=" + root + "/cache", "GUST_CACHE_DIR=" + root + "/gust", "GUST_WORKERS=invalid", "GUST_ROUTE=remote"}
+				"XDG_CACHE_HOME=" + root + "/cache", "GUST_CACHE_DIR=" + root + "/gust", "GUST_WORKERS=-invalid", "GUST_ROUTE=remote"}
 			clang := filepath.Join(bin, "clang")
 			if engine == "native" {
 				clang = "/usr/bin/clang"

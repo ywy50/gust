@@ -68,6 +68,7 @@ With Rust 1.100.1 and two offline worker processes, the libraries compiled on di
 ## Limits
 
 - Cargo can skip fresh crates entirely. A `hit` or `cached: true` means Gust reused an earlier result. Editing just the binary leaves unchanged libraries alone.
+- A second checkout in another folder can reuse libraries if you [give both folders one name](../cookbook/traditional.md#the-same-code-in-another-folder). A library that could contain its folder compiles again.
 - Without `--release`, Cargo compiles your own crates incrementally. A crate that your machine has compiled before stays there, so an edit redoes only the changed code. After a distributed build your machine has no earlier work to reuse, so the first edit of a crate [compiles that crate in full](../cookbook/traditional.md#incremental-compilation).
 - A single crate remains one compiler job even with many code generation units. For tiny libraries, transferring the compiler and dependencies can take longer than compiling locally.
 - After an edit, a worker compiles the whole crate. Rust's incremental compilation, which redoes only the changed code inside a crate, [works on your machine only](../contracts/languages.md#what-an-edit-recompiles).

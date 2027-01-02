@@ -29,6 +29,9 @@ test('commands use the CLI settings and trace fields of this checkout',()=>{
   // The reason in the Rust paragraph is the one the coordinator reports.
   assert.ok(source('app/cargo.go').includes('errors.New("local incremental state")'));
   assert.match(build(),/<code>local<\/code> with the reason <code>local incremental state<\/code>/);
+  // A cancelled build starts nothing more on a worker, so the page shows no such step.
+  const open=source('relay/client.go').match(/func \(c \*Client\) OpenWithHello[\s\S]*?\n}/)[0];
+  assert.ok(open.indexOf('ctx.Err() != nil')>0&&open.indexOf('ctx.Err() != nil')<open.indexOf('sendJSON('));
 });
 
 test('trace and placement invariants hold for every combination of example conditions',()=>{
