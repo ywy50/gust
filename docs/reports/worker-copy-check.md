@@ -9,6 +9,17 @@ date: 2027-01-02
 
 The [original 100 pairs](worker-cache-discovery.md#which-results-could-have-been-reused) counted completed jobs. Workers returned 551 saved results out of 16,600 jobs with discovery. That is 3.32% of all jobs and 75.58% of the 729 results workers delivered. **Neither percentage tells us how many available copies Gust found.** Those builds did not record what was on each worker.
 
+## Example from the 64-program rebuild
+
+On the [input with discovery](cache-discovery/inventory-5-candidate.jsonl), workers 1 and 2 each had two verified programs. The other workers had none. The client accepted three saved programs and compiled `part11` even though worker 2 had its exact result. That is **3 of 4 available programs**, **3 of 64 numbered programs** and **3 of 70 jobs** including supporting work. Gust recorded 36 key lookups and three successful fetches. We cannot tell whether Gust would have saved time by fetching the fourth program.
+
+| Program | Verified on | Result the build used |
+| --- | --- | --- |
+| `part0` | Worker 1 | Saved result from worker 1 |
+| `part11` | Worker 2 | New compilation on the client |
+| `part13` | Worker 1 | Saved result from worker 1 |
+| `part39` | Worker 2 | Saved result from worker 2 |
+
 ## What counts as available
 
 Suppose the client finished `part12` first. Worker 3 might have finished too and kept a copy. We include that program if we verify a copy before the next build. Conversely, if worker 3 supplied the original result and all copies disappeared, we exclude it.
