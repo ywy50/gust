@@ -79,9 +79,9 @@ Transferred files still land in the content-addressed file store of both machine
 
 ### Protocol
 
-The Rust request gets two optional values: the client's number, which asks the worker to keep state, and whether to wait for a busy worker. The answer gets one: whether state was used, and how many bytes the worker keeps. Requests without the number behave as today. The Rust exchange version goes up, and client and worker always run the same Gust binary.
+The Rust request gets two optional values: the client's number, which asks the worker to keep state, and whether to wait for a busy worker. The answer gets one: whether state was used, and how many bytes the worker keeps. Requests without the number behave as before. `gust workers clear` uses the worker's cache request with a new operation. These messages are new in protocol 11. A worker refuses any other number, and the client starts its own copy of Gust there.
 
-This is separate from the [faster transfer of small files](https://github.com/ywy50/gust/pull/163). That change sends files along with a request and leaves the request's contents alone, so the two combine without new messages.
+[Small files travel with the request and the answer](hot-path.md#round-trips-per-job) as for every other job.
 
 ### Limits
 
