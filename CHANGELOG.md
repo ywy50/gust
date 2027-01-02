@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Rust libraries can be reused when you build the same code in another folder. Give both folders one name with `--remap-path-prefix=FOLDER=/name`. Libraries from outside the checkout, such as registry dependencies, need no remap. Gust had included the folder in every Rust cache key, so a second checkout compiled everything again. A library that could contain the folder, for example through `env!("CARGO_MANIFEST_DIR")`, [still compiles again](docs/cookbook/traditional.md#the-same-code-in-another-folder). Existing results stay valid in their own folder.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed

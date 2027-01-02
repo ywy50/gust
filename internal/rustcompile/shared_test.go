@@ -50,18 +50,11 @@ func TestSharedKey(t *testing.T) {
 	}
 	for _, flags := range [][2][]string{
 		{{"--remap-path-prefix", one + "=/name"}, {"--remap-path-prefix", two + "=/name"}},
-		{{remap(one, "/a=b")}, {remap(two, "/a=b")}}, // not a folder rustc would match
 		{{remap(one+"/", "")}, {remap(two+"/", "")}},
 		{{remap("/home/cargo", "/cargo"), remap(one, "/name")}, {remap("/home/cargo", "/cargo"), remap(two, "/name")}},
 		{{remap(one, "/name"), remap(one+"/leaf", "/leaf")}, {remap(two, "/name"), remap(two+"/leaf", "/leaf")}},
 	} {
 		first, second := key(sharedAction(one, flags[0]...), one), key(sharedAction(two, flags[1]...), two)
-		if strings.Contains(flags[0][0], "a=b") {
-			if first != "" || second != "" {
-				t.Errorf("%v: a remap of another folder gave a shared key", flags[0])
-			}
-			continue
-		}
 		if first == "" || first != second || first == base {
 			t.Errorf("%v: keys %q and %q, plain remap %q", flags[0], first, second, base)
 		}
@@ -99,6 +92,7 @@ func TestSharedKey(t *testing.T) {
 	for name, a := range map[string]Action{
 		"no remap":                 sharedAction(two),
 		"later remap above":        sharedAction(two, remap(two, "/name"), remap("/work", "/w")),
+		"last equals sign splits":  sharedAction(two, remap(two, "/a=b")),
 		"remap of a part":          sharedAction(two, remap(two+"/leaf", "/leaf")),
 		"relative remap":           sharedAction(two, remap(two, "/name"), remap("leaf", "/leaf")),
 		"empty remap":              sharedAction(two, remap(two, "/name"), remap("", "/x")),

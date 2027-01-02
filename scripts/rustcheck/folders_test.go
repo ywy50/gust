@@ -25,7 +25,13 @@ var folderFixture = map[string]string{
 	"reader/src/lib.rs":    "pub fn length() -> usize { length::LENGTH }\n",
 }
 
-const outsideManifest = "[package]\nname='outside'\nversion='0.1.0'\nedition='2021'\n[workspace]\n"
+// outsideFixture replaces the registry with a folder next to the checkouts.
+var outsideFixture = map[string]string{
+	"cargo/config.toml":                     "[source.crates-io]\nreplace-with='local'\n[source.local]\ndirectory='@/registry'\n",
+	"registry/outside/Cargo.toml":           "[package]\nname='outside'\nversion='0.1.0'\nedition='2021'\n",
+	"registry/outside/src/lib.rs":           "pub fn place() -> &'static str { file!() }\nfn unused() {}\n",
+	"registry/outside/.cargo-checksum.json": `{"files":{},"package":"` + strings.Repeat("0", 64) + `"}`,
+}
 
 // TestCargoFolders builds the same code in two folders with one cache. Every
 // build must equal plain Cargo in its own folder, hit or not.
@@ -61,12 +67,12 @@ func TestCargoFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outside := filepath.Join(root, "outside")
-	if err := os.MkdirAll(filepath.Join(outside, "src"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	for name, text := range map[string]string{"Cargo.toml": outsideManifest, "src/lib.rs": "pub fn place() -> &'static str { file!() }\n"} {
-		if err := os.WriteFile(filepath.Join(outside, name), []byte(text), 0600); err != nil {
+	for name, text := range outsideFixture {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(strings.ReplaceAll(text, "@", root)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,7 +90,7 @@ func TestCargoFolders(t *testing.T) {
 			manifest := strings.Replace(folderFixture["base/Cargo.toml"], "base", crate, 1) + "[dependencies]\n"
 			switch crate {
 			case "user":
-				manifest += "base={path='../base'}\ngenerated={path='../generated'}\noutside={path='" + outside + "'}\n"
+				manifest += "base={path='../base'}\ngenerated={path='../generated'}\noutside='0.1.0'\n"
 			case "reader":
 				manifest += "length={path='../length'}\n"
 			}

@@ -69,6 +69,7 @@ With Rust 1.100.1 and two offline worker processes, the libraries compiled on di
 
 - Cargo can skip fresh crates entirely. A `hit` or `cached: true` means Gust reused an earlier result. Editing just the binary leaves unchanged libraries alone.
 - Without `--release`, Cargo compiles your own crates incrementally. A crate that your machine has compiled before stays there, so an edit rebuilds only what changed. After a distributed build your machine has no earlier work to reuse, so the first edit of a crate [compiles that crate in full](../cookbook/traditional.md#incremental-builds).
+- A second checkout in another folder can reuse libraries if you [give both folders one name](../cookbook/traditional.md#the-same-code-in-another-folder). A library that could contain its folder compiles again.
 - A single crate remains one compiler job even with many code generation units. For tiny libraries, transferring the compiler and dependencies can take longer than compiling locally.
 - Linker options in `RUSTFLAGS`, such as `-C link-arg=-Wl,-z,relro,-z,now`, do not keep library crates on your machine, because rustc uses them only when it links. Workers also link programs and tests when every option has the form `-Wl,-z,KEYWORD`. Any other linker argument keeps the link on your machine.
 - Workers compile the test programs of `cargo test`. The tests themselves always run on your machine, every time. The tests of a procedural macro crate compile on your machine.
