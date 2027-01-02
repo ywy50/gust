@@ -202,6 +202,7 @@ type build struct {
 	pool                           *fleet.Pool
 	sources                        zig.Sources
 	hits, local, remote, fallbacks atomic.Int64
+	began                          time.Time
 }
 
 func getenv(key, def string) string {
@@ -459,10 +460,10 @@ func runZig(ctx context.Context, opts options, exe string, args []string) int {
 		(args[0] == "build" && !zig.BuildSupported(args[1:])) || slices.Contains(args, "--listen=-") {
 		return native()
 	}
-	b := &build{opts: opts}
+	start := time.Now()
+	b := &build{opts: opts, began: start}
 	b.ctx, b.cancel = context.WithCancel(ctx)
 	defer b.cancel()
-	start := time.Now()
 	defer func() {
 		b.report(event{Event: "summary", Hits: b.hits.Load(), Local: b.local.Load(), Remote: b.remote.Load(), Pass: b.fallbacks.Load(), Duration: time.Since(start).Milliseconds()})
 	}()
@@ -522,6 +523,13 @@ func (b *build) start(exe string, args []string) (int, error) {
 		b.pool.Unavailable = func(name string, err error) {
 			b.report(event{Event: "unavailable", Worker: name, Reason: err.Error()})
 		}
+		b.pool.Overtaken = func(attempt fleet.Done, held time.Duration, err error) {
+			reason := "client finished first"
+			if err != nil {
+				reason += ", attempt stopped: " + err.Error()
+			}
+			b.report(event{Event: "overtaken", Worker: attempt.Worker, Cached: attempt.Cached, Reason: reason, Duration: held.Milliseconds(), rustRemoteMetrics: nativeMetrics(attempt.Outcome)})
+		}
 		defer b.pool.Close()
 	}
 	b.sources.Cache = b.store.Dir
@@ -559,10 +567,11 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 				return nil, "", err
 			}
 		}
+		found := time.Now()
 		reply, path, err := b.restore(p, hit, true, true)
 		if err == nil {
 			b.store.Touch(key)
-			b.record(start, "hit", key, p, fleet.Done{}, "")
+			b.record(start, "hit", key, p, fleet.Done{}, time.Since(found), "")
 			return reply, path, nil
 		}
 		b.trace("discard   %.12s   %v", key, err)
@@ -597,7 +606,9 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 	var err error
 	switch {
 	case b.pool == nil:
+		compiling := time.Now()
 		done.Result, err = local(b.ctx)
+		done.Compile = time.Since(compiling)
 	case p.Local():
 		done, err = b.pool.Local(local)
 	default:
@@ -607,6 +618,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
+		compiled := time.Now()
 		// Recheck inputs before staging/saving; concurrent edits fall back to plain Zig.
 		if err := p.VerifySources(b.dir); err != nil {
 			return nil, "", err
@@ -646,7 +658,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 		if done.Overtook != "" {
 			reason = "finished before " + done.Overtook
 		}
-		b.record(start, kind, key, p, done, reason)
+		b.record(start, kind, key, p, done, time.Since(compiled), reason)
 		return reply, path, nil
 	}
 }

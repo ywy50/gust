@@ -77,6 +77,7 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 	}
 	key := a.Key()
 	result, hit := s.Lookup(key)
+	var reply answer
 	var snapshots map[string][]byte
 	if hit {
 		// Lookup verifies the action record and blob sizes. A same-size
@@ -97,6 +98,7 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 			return c.send(answer{Error: err.Error()})
 		}
 		defer os.RemoveAll(work)
+		staged := time.Now()
 		dir := filepath.Join(work, "src")
 		if err := s.Stage(a.Files, dir); err != nil {
 			return c.send(answer{Error: err.Error()})
@@ -113,7 +115,12 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 				return c.send(answer{Error: err.Error()})
 			}
 		}
+		queued := time.Now()
+		reply.Stage = queued.Sub(staged)
 		result, err = withCompileSlot(ctx, s, func() (store.Result, error) {
+			start := time.Now()
+			reply.Queue = start.Sub(queued)
+			defer func() { reply.Compile = time.Since(start) }()
 			return a.Compile(ctx, t, dir, cache, s)
 		})
 		if err != nil {
@@ -123,7 +130,8 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 			return c.send(answer{Error: err.Error()})
 		}
 	}
-	return c.sendResult(s, answer{Result: result, Hit: hit}, snapshots)
+	reply.Result, reply.Hit = result, hit
+	return c.sendResult(s, reply, snapshots)
 }
 
 // Zig records the absolute job path in archive members if its cache is

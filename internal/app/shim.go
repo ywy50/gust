@@ -116,7 +116,9 @@ func (b *build) handle(c net.Conn) {
 	if err != nil || dir != b.dir {
 		return
 	}
+	planned := time.Now()
 	p, err := b.sources.Plan(b.tool, b.id, b.dir, args, true)
+	p.Scan = time.Since(planned)
 	var reply []byte
 	if err == nil {
 		reply, _, err = b.compile(p)

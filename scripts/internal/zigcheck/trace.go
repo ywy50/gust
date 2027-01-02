@@ -25,14 +25,35 @@ type Event struct {
 	WireReceived                      int64 `json:"wire_received_bytes"`
 	Duration                          int64 `json:"duration_ms"`
 	Hits, Remote, Local, Pass         int
+	Spans
+}
+
+// Spans holds one Zig action's timings in milliseconds, in the order they
+// happen. Start counts from the start of the build.
+type Spans struct {
+	Start    int64 `json:"start_ms"`
+	Ready    int   `json:"ready_jobs"`
+	Raced    bool  `json:"raced"`
+	Scan     int64 `json:"scan_ms"`
+	Lookup   int64 `json:"lookup_ms"`
+	Schedule int64 `json:"schedule_ms"`
+	Connect  int64 `json:"connect_ms"`
+	Send     int64 `json:"send_ms"`
+	Stage    int64 `json:"stage_ms"`
+	Queue    int64 `json:"queue_ms"`
+	Compile  int64 `json:"compile_ms"`
+	Receive  int64 `json:"receive_ms"`
+	Restore  int64 `json:"restore_ms"`
 }
 
 type Trace struct {
 	Actions map[string]Event
 	Retries []Event
 	Passes  []Event
-	Summary Event
-	Script  *Event
+	// Worker attempts that the client finished first.
+	Overtaken []Event
+	Summary   Event
+	Script    *Event
 }
 
 func Parse(stderr []byte) (Trace, error) {
@@ -67,6 +88,8 @@ func Parse(stderr []byte) (Trace, error) {
 			result.Retries = append(result.Retries, e)
 		case "pass":
 			result.Passes = append(result.Passes, e)
+		case "overtaken":
+			result.Overtaken = append(result.Overtaken, e)
 		case "hit", "remote", "local":
 			if !store.ValidHash(e.Key) || e.Name == "" || e.Command == "" || e.Duration < 0 {
 				return result, errors.New("incomplete compile event")

@@ -95,6 +95,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `local` | Compiled on client |
 | `remote` | Completed by `worker` (`cached: true` = worker cache hit) |
 | `retry` | Worker failed; retrying locally |
+| `overtaken` | A Zig job on `worker` whose client copy finished first. The `local` event for that job has the reason `finished before` and the worker name. `duration_ms` is how long the worker held the job. A `reason` ending in `attempt stopped` means it never completed |
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `command`, `reason` and, for named Zig build steps, the artifact `name` in JSON |
@@ -102,6 +103,24 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
+
+Zig `hit`, `local` and `remote` events place each job on the build's clock. Use them to see whether jobs waited for a machine or machines waited for jobs.
+
+| Zig JSON job field | Meaning |
+| --- | --- |
+| `start_ms` | When planning finished, counted from the start of the build |
+| `scan_ms` | Planning before `start_ms`, including reading source files. Omitted below 1 ms |
+| `ready_jobs` | Jobs already waiting for a compiler slot when this one arrived |
+| `lookup_ms` | Search for a finished copy in the result directory |
+| `schedule_ms` | Wait for a client or worker slot |
+| `connect_ms` | Opening the worker stream. Reported once, by its first accepted job. Automatic routing opens streams in the background, so this overlaps other work |
+| `send_ms`, `receive_ms` | Sending the job and missing inputs, receiving the output |
+| `stage_ms`, `queue_ms` | On the worker: writing inputs, then waiting for a compile slot |
+| `compile_ms` | Running the compiler, on the client for `local` and on the worker for `remote` |
+| `restore_ms` | Checking inputs, placing the output and saving the result on the client |
+| `raced` | An idle client slot also compiled this job. The event name tells who won |
+
+An `overtaken` event carries the transfer and worker fields of the lost attempt.
 
 For portable Zig, a `remote` event with `discovered=true` identifies a verified [directory result](../designs/result-index.md). It also has `cached=true` and zero source bytes. An ordinary submission can still hit a worker cache without discovery. An unsuccessful read cannot authorize a compile. Gust tries other copies before normal scheduling.
 
