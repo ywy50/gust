@@ -148,6 +148,7 @@ func requestRust(addr string, req rustRequest, race *raceChild) (*compilerReply,
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return nil, false, nil, err
 	}
+	_ = conn.SetWriteDeadline(time.Time{}) // A race reports back much later.
 	reply, err := race.next(conn)
 	if err != nil || reply.Publish {
 		return nil, false, nil, err
