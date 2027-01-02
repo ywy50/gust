@@ -107,7 +107,7 @@ func TestBrokenPages(t *testing.T) {
 	for _, tc := range []struct{ name, from, to, want string }{
 		{"build", "\ngust zig build\n", "\ngust zig biuld\n", "Quick start/2"},
 		{"cache", "\ngust --trace zig build\n", "\ngust --no-cache zig build\n", "Quick start/3"},
-		{"unknown command", "`gust doctor`", "`gust dcotor`", "dcotor"},
+		{"unknown command", "`gust cache`", "`gust cahce`", "cahce"},
 		{"unlisted tool", "`gust ninja`", "`gust nnija`", "nnija"},
 		{"lost command", "\ngust uninstall --yes\n```", "\n```", "Update or uninstall/3"},
 	} {
