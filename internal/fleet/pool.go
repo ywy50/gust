@@ -46,8 +46,6 @@ type host struct {
 type Pool struct {
 	// Unavailable reports a background connection failure.
 	Unavailable func(name string, err error)
-	// Overtaken reports the end of a worker attempt that lost to the client.
-	Overtaken func(attempt Done, held time.Duration, err error)
 
 	ctx        context.Context
 	config     Config
@@ -143,7 +141,6 @@ func newPool(ctx context.Context, c Config, s *store.Store, hello worker.Hello) 
 		ctx: ctx, config: c, s: s, hello: hello,
 		binary:      sync.OnceValues(loadBinary),
 		Unavailable: func(string, error) {},
-		Overtaken:   func(Done, time.Duration, error) {},
 		auto:        cmp.Or(c.Route, defaultRoute) == "auto",
 		local:       &limit{free: c.Slots()}, spare: spare, cancel: cancel,
 	}

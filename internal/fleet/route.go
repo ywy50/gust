@@ -142,9 +142,18 @@ type Done struct {
 	worker.Outcome
 	Worker, Overtook string
 	Discovered       bool
-	Raced            bool          // an idle client slot also compiled the worker's action
-	Ready            int           // actions already waiting for a slot when this one arrived
-	Lookup           time.Duration // directory search before scheduling
+	Raced            bool           // an idle client slot also compiled the worker's action
+	RaceAfter        time.Duration  // the worker's head start over that second copy
+	Lost             <-chan Attempt // receives the worker's attempt after the client finished first
+	Ready            int            // actions already waiting for a slot when this one arrived
+	Lookup           time.Duration  // directory search before scheduling
+}
+
+// Attempt is a worker's work on an action that the client finished first.
+type Attempt struct {
+	Done
+	Held time.Duration // from the worker getting the action to the end of its attempt
+	Err  error
 }
 
 // Do schedules an action locally or remotely, racing idle local slots against
@@ -199,6 +208,7 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		Done
 		err error
 	}
+	assigned := time.Now()
 	remote := make(chan reply, 1)
 	p.background.Go(func() {
 		done, err := p.runRemote(p.spare, w, inputs, submit)
@@ -238,6 +248,7 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		return done, err
 	}
 
+	raceAfter := time.Since(assigned)
 	ctx, cancel := context.WithCancel(p.ctx)
 	defer cancel()
 	here := make(chan reply, 1)
@@ -250,7 +261,7 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		if r.err == nil {
 			cancel()
 			<-here // Its compiler must not write beside the restored output.
-			r.Raced = true
+			r.Raced, r.RaceAfter = true, raceAfter
 			return r.Done, nil
 		}
 		if p.ctx.Err() == nil {
@@ -259,10 +270,12 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		l := <-here
 		return l.Done, l.err
 	case l := <-here:
-		l.Overtook, l.Raced, l.Schedule = w.host.name, true, scheduled
+		l.Overtook, l.Raced, l.RaceAfter, l.Schedule = w.host.name, true, raceAfter, scheduled
+		lost := make(chan Attempt, 1)
+		l.Lost = lost
 		p.background.Go(func() {
 			r := <-remote
-			p.Overtaken(r.Done, time.Since(queued)-scheduled, r.err)
+			lost <- Attempt{r.Done, time.Since(assigned), r.err}
 		})
 		return l.Done, l.err
 	}

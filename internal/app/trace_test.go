@@ -73,8 +73,8 @@ func TestZigSpans(t *testing.T) {
 	os.Stderr = log
 	start := time.Now()
 	b := build{opts: options{json: true}, began: start.Add(-5 * time.Second)}
-	p := zig.Plan{Action: zig.Action{Args: []string{"build-exe"}}, Name: "app", Scan: 3 * time.Millisecond}
-	done := fleet.Done{Worker: "gust-1", Raced: true, Ready: 4, Lookup: 6 * time.Millisecond,
+	p := zig.Plan{Action: zig.Action{Args: []string{"build-exe"}}, Name: "app", Scan: 3 * time.Millisecond, CPU: 11 * time.Millisecond}
+	done := fleet.Done{Worker: "gust-1", Raced: true, RaceAfter: 12 * time.Millisecond, Ready: 4, Lookup: 6 * time.Millisecond,
 		Outcome: worker.Outcome{Schedule: 7 * time.Millisecond, Compile: 9 * time.Millisecond, Queue: 8 * time.Millisecond}}
 	b.record(start, "remote", "key", p, done, 2*time.Millisecond, "")
 	b.record(start, "hit", "key", p, fleet.Done{}, 0, "")
@@ -83,7 +83,7 @@ func TestZigSpans(t *testing.T) {
 		t.Fatal(err)
 	}
 	remote, hit, _ := strings.Cut(string(data), "\n")
-	for _, field := range []string{`"start_ms":5000`, `"scan_ms":3`, `"ready_jobs":4`, `"lookup_ms":6`, `"schedule_ms":7`, `"queue_ms":8`, `"compile_ms":9`, `"restore_ms":2`, `"raced":true`} {
+	for _, field := range []string{`"start_ms":5000`, `"scan_ms":3`, `"ready_jobs":4`, `"lookup_ms":6`, `"schedule_ms":7`, `"queue_ms":8`, `"compile_ms":9`, `"restore_ms":2`, `"raced":true`, `"race_after_ms":12`, `"client_cpu_ms":11`} {
 		if !strings.Contains(remote, field) {
 			t.Errorf("missing %s in %s", field, remote)
 		}

@@ -108,6 +108,14 @@ func commandLine(t Tool, line string) bool {
 	return strings.TrimSpace(line) == ""
 }
 
+type cpuCount struct{}
+
+// CountCPU adds the CPU time of every compiler run under ctx to total,
+// including one that is stopped early. Runs under ctx must not overlap.
+func CountCPU(ctx context.Context, total *time.Duration) context.Context {
+	return context.WithValue(ctx, cpuCount{}, total)
+}
+
 func (a Action) run(ctx context.Context, t Tool, dir, cache string, extra, env []string) (store.Result, Report, []byte, error) {
 	args := append([]string(nil), a.Args...)
 	if i := slices.Index(args, scriptRoot); i >= 0 {
@@ -130,7 +138,11 @@ func (a Action) run(ctx context.Context, t Tool, dir, cache string, extra, env [
 	var reply, diagnostics bytes.Buffer
 	cmd.Stdout = &reply
 	cmd.Stderr = &diagnostics
-	if err := cmd.Run(); err != nil {
+	err := cmd.Run()
+	if total, ok := ctx.Value(cpuCount{}).(*time.Duration); ok && cmd.ProcessState != nil {
+		*total += cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
+	}
+	if err != nil {
 		return store.Result{}, Report{}, nil, fmt.Errorf("zig %s: %w: %.300s", args[0], err, diagnostics.String())
 	}
 	report, err := parse(reply.Bytes(), a.Version, a.Translation())

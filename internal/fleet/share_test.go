@@ -46,17 +46,11 @@ func simulateShare(t *testing.T, c shareCase) (out shareResult) {
 	synctest.Test(t, func(t *testing.T) {
 		config := Config{LocalJobs: client, Workers: fleetOf(c.workers)}
 		var mu sync.Mutex
+		var attempts sync.WaitGroup
 		p := newPool(t.Context(), config, nil, worker.Hello{})
 		p.stopDials = true // Every stream below is already open.
 		if !c.racing {
 			p.patience = 1000 * time.Hour
-		}
-		p.Overtaken = func(_ Done, held time.Duration, err error) {
-			mu.Lock()
-			defer mu.Unlock()
-			if out.lost++; held <= 0 || err != nil {
-				t.Errorf("overtaken after %v: %v", held, err)
-			}
 		}
 		gates := map[*worker.Conn]chan struct{}{}
 		p.mu.Lock()
@@ -132,8 +126,20 @@ func simulateShare(t *testing.T, c shareCase) (out shareResult) {
 			if done.Raced {
 				out.raced++
 			}
+			if done.RaceAfter < 0 || !done.Raced && done.RaceAfter != 0 {
+				t.Errorf("race %v after %v", done.Raced, done.RaceAfter)
+			}
 			if done.Overtook != "" {
 				out.won++
+				attempts.Go(func() {
+					// A compile slower than the whole race ends it later.
+					if a := <-done.Lost; a.Err != nil || a.Worker != done.Overtook || a.Held < done.RaceAfter+done.Compile {
+						t.Errorf("client won after %v and %v, worker attempt %+v", done.RaceAfter, done.Compile, a)
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					out.lost++
+				})
 			}
 		}
 		feed(c, out.jobs, run)
@@ -148,6 +154,7 @@ func simulateShare(t *testing.T, c shareCase) (out shareResult) {
 		out.workerIdle = 1 - float64(workerTime)/(wall*float64(slots*c.workers))
 		mu.Unlock()
 		p.background.Wait() // An overtaken worker finishes its job first.
+		attempts.Wait()
 		p.cancel()
 	})
 	return out

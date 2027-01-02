@@ -523,13 +523,6 @@ func (b *build) start(exe string, args []string) (int, error) {
 		b.pool.Unavailable = func(name string, err error) {
 			b.report(event{Event: "unavailable", Worker: name, Reason: err.Error()})
 		}
-		b.pool.Overtaken = func(attempt fleet.Done, held time.Duration, err error) {
-			reason := "client finished first"
-			if err != nil {
-				reason += ", attempt stopped: " + err.Error()
-			}
-			b.report(event{Event: "overtaken", Worker: attempt.Worker, Cached: attempt.Cached, Reason: reason, Duration: held.Milliseconds(), rustRemoteMetrics: nativeMetrics(attempt.Outcome)})
-		}
 		defer b.pool.Close()
 	}
 	b.sources.Cache = b.store.Dir
@@ -581,6 +574,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 	var observed bool
 	isolate := p.IsolateC()
 	local := func(ctx context.Context) (store.Result, error) {
+		ctx = zig.CountCPU(ctx, &p.CPU)
 		job := p
 		if isolate {
 			private, err := os.MkdirTemp(filepath.Join(b.store.Dir, "tmp"), "c-object-")
@@ -654,6 +648,9 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 		if remote {
 			kind = "remote"
 			b.pool.RememberResult(key, done)
+		}
+		if done.Lost != nil {
+			b.handlers.Go(func() { b.overtaken(key, p, <-done.Lost) })
 		}
 		if done.Overtook != "" {
 			reason = "finished before " + done.Overtook

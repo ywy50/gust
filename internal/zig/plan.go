@@ -63,6 +63,8 @@ type Plan struct {
 	cLookups []cLookup
 	// Scan is how long the coordinator took to plan this action, for traces.
 	Scan time.Duration
+	// CPU is what client compilers used for this action, including stopped ones.
+	CPU time.Duration
 }
 
 // ErrScript leaves the build script to Zig, as on every system but Linux.

@@ -55,6 +55,8 @@ type zigSpans struct {
 	Lookup  int64 `json:"lookup_ms"`
 	Restore int64 `json:"restore_ms"`
 	Raced   bool  `json:"raced"`
+	After   int64 `json:"race_after_ms"`
+	CPU     int64 `json:"client_cpu_ms"`
 }
 
 type rustRemoteMetrics struct {
@@ -103,7 +105,7 @@ func (b *build) report(e event) {
 	case "retry":
 		fmt.Fprintf(os.Stderr, "gust: retrying %s locally after %s (%s)\n", e.Name, e.Worker, e.Reason)
 	case "overtaken":
-		fmt.Fprintf(os.Stderr, "gust: overtaken %s   %s   %s\n", e.Worker, d, e.Reason)
+		fmt.Fprintf(os.Stderr, "gust: overtaken %.12s   %s %s   %s   %s   %s\n", e.Key, e.Command, e.Name, e.Worker, d, e.Reason)
 	case "unavailable":
 		fmt.Fprintf(os.Stderr, "gust: continuing without %s (%s)\n", e.Worker, e.Reason)
 	case "script":
@@ -143,8 +145,17 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 		spans = nativeMetrics(done.Outcome)
 	}
 	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Scan: p.Scan.Milliseconds(), rustRemoteMetrics: spans,
-		zigSpans: &zigSpans{Start: start.Sub(b.began).Milliseconds(), Ready: done.Ready, Lookup: done.Lookup.Milliseconds(), Restore: restore.Milliseconds(), Raced: done.Raced},
+		zigSpans: &zigSpans{Start: start.Sub(b.began).Milliseconds(), Ready: done.Ready, Lookup: done.Lookup.Milliseconds(), Restore: restore.Milliseconds(), Raced: done.Raced, After: done.RaceAfter.Milliseconds(), CPU: p.CPU.Milliseconds()},
 		Worker:   done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+}
+
+func (b *build) overtaken(key string, p zig.Plan, a fleet.Attempt) {
+	reason := "client finished first"
+	if a.Err != nil {
+		reason += ", attempt stopped: " + a.Err.Error()
+	}
+	b.report(event{Event: "overtaken", Key: key, Command: p.Args[0], Name: p.Name, Worker: a.Worker, Cached: a.Cached, Reason: reason,
+		Duration: a.Held.Milliseconds(), rustRemoteMetrics: nativeMetrics(a.Outcome)})
 }
 
 // Planning can stop before the build runner's --name option. Report only
