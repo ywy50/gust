@@ -150,3 +150,42 @@ func TestRustDependencyReport(t *testing.T) {
 		}
 	}
 }
+
+func TestTestPrograms(t *testing.T) {
+	base := slices.DeleteFunc(leafArgs(), func(a string) bool { return a == "--crate-type" || a == "lib" })
+	link := func(args ...string) []string {
+		out := slices.Clone(base)
+		out[slices.Index(out, "--emit=dep-info,metadata,link")] = "--emit=dep-info,link"
+		return append(out, args...)
+	}
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		outputs []string
+		link    bool
+		reason  string
+	}{
+		{"test harness", link("--test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"own harness", link("--cfg", "test"), []string{"leaf-abc.d", "leaf-abc"}, true, ""},
+		{"check", append(slices.Clone(base), "--test"), nil, false, ""},
+		{"hardened", link("--test", "-C", "link-arg=-Wl,-z,relro,-z,now", "-C", "link-arg=-Wl,-z,max-page-size=4096"), nil, true, ""},
+		{"macro tests", link("--test", "-C", "prefer-dynamic"), nil, false, "dynamic Rust program linking"},
+		{"library named as a test", append(leafArgs(), "--test"), nil, false, "unsupported test crate type"},
+		{"repeated", link("--test", "--test"), nil, false, "unsupported compiler option"},
+		{"value", link("--test=yes"), nil, false, "unsupported compiler option"},
+		{"map file", link("--test", "-C", "link-arg=-Wl,-Map=out.map"), nil, false, "unsupported linker option"},
+		{"path after a keyword", link("--test", "-C", "link-arg=-Wl,-z,now,/tmp/extra.o"), nil, false, "unsupported linker option"},
+		{"script", link("--test", "-C", "link-arg=-Wl,-T,link.ld"), nil, false, "unsupported linker option"},
+		{"response file", link("--test", "-C", "link-arg=@args"), nil, false, "unsupported linker option"},
+		{"several arguments", link("--test", "-C", "link-args=-Wl,-z,now"), nil, false, "unsupported code generation option"},
+	} {
+		p, err := Parse(tc.args)
+		reason := ""
+		if err != nil {
+			reason = err.Error()
+		}
+		if reason != tc.reason || err == nil && (p.isNativeLink() != tc.link || tc.outputs != nil && !slices.Equal(p.outputNames(), tc.outputs)) {
+			t.Errorf("%s: link %t, outputs %v, %q", tc.name, p.isNativeLink(), p.outputNames(), reason)
+		}
+	}
+}

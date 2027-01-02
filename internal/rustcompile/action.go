@@ -2,6 +2,7 @@
 package rustcompile
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -32,6 +33,10 @@ type Invocation struct {
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 var suffix = regexp.MustCompile(`^-[a-f0-9]+$`)
 var nativeName = regexp.MustCompile(`^[a-zA-Z0-9_+.-]+$`)
+
+// hardening matches linker options that only set flags in the program, such as
+// -Wl,-z,relro,-z,now. Any other option could name a file the worker lacks.
+var hardening = regexp.MustCompile(`^-Wl(,-z,[a-z0-9-]+(=[a-z0-9]+)?)+$`)
 
 func dynamicLibrary(value string) (string, bool) {
 	kind, name, qualified := strings.Cut(value, "=")
@@ -104,7 +109,7 @@ func Parse(args []string) (Invocation, error) {
 		return p, errors.New("compiler probe without Cargo artifact messages")
 	}
 	var jsonErrors bool
-	var preferDynamic bool
+	var preferDynamic, test bool
 	seen := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -112,6 +117,12 @@ func Parse(args []string) (Invocation, error) {
 		switch key {
 		case "-":
 			return p, errors.New("compiler query")
+		case "--test":
+			if arg != key || test {
+				return p, errors.New("unsupported compiler option")
+			}
+			test = true
+			continue
 		case "--crate-name", "--crate-type", "--edition", "--out-dir", "--emit", "--error-format", "--json",
 			"--cfg", "--check-cfg", "--cap-lints", "--force-warn", "--allow", "--warn", "--deny", "--forbid",
 			"--remap-path-prefix", "--target", "-A", "-W", "-D", "-F", "-C", "-L", "-l", "--extern":
@@ -217,6 +228,11 @@ func Parse(args []string) (Invocation, error) {
 				preferDynamic = true
 			case "linker":
 				p.linker = value
+			case "link-arg":
+				if !hardening.MatchString(value) {
+					return p, errors.New("unsupported linker option")
+				}
+				continue
 			default:
 				return p, errors.New("unsupported code generation option")
 			}
@@ -230,6 +246,12 @@ func Parse(args []string) (Invocation, error) {
 		}
 		seen[key] = true
 	}
+	// Cargo names no crate type for a test. rustc then builds a program, with its
+	// own test harness for --test.
+	if test && p.kind != "" {
+		return p, errors.New("unsupported test crate type")
+	}
+	p.kind = cmp.Or(p.kind, "bin")
 	if !slices.Contains([]string{"lib", "rlib", "bin", "proc-macro"}, p.kind) {
 		return p, errors.New("linking or unsupported crate type")
 	}
