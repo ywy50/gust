@@ -44,7 +44,7 @@ test('checking off a task or publishing a release moves the page along',()=>{
   const after=roadmapTab(change('','',open.number));
   assert.ok(after.includes('You can use version '+open.number+' today.'));
   assert.ok(!after.includes('id="roadmap-'+open.number.replaceAll('.','')+'"'));
-  assert.ok(roadmapTab(change('','','1.0.0')).includes('Every planned release is out.'));
+  assert.ok(roadmapTab(change('','',roadmap().releases.at(-1).number)).includes('Every planned release is out.'));
 });
 
 test('the well-known projects show which ones have evidence',()=>{

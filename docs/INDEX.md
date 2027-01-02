@@ -145,6 +145,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | [Hare compiler stages](designs/hare.md) | Implemented |
 | [Swift Package Manager and Xcode](designs/swift.md) | Implemented |
 | [Native C and C++ from MSBuild](designs/msbuild.md) | Implemented |
+| [Render Blender scenes on workers](designs/blender-rendering.md) | Planned |
 
 ## Research
 
@@ -175,6 +176,7 @@ Primary-source notes with dates and takeaways for Gust.
 | [Hare](research/hare.md) | How do tool timestamps, imports and source paths affect a module build? |
 | [Swift Package Manager and Clang](research/swift.md) | Which compiler does SwiftPM select and what does it generate? |
 | [MSBuild](research/msbuild.md) | Which MSBuild tasks expose a native compiler? |
+| [Blender](research/blender.md) | Can frames and single images render on several computers, and how does Gust detect a wrong frame? |
 | [Command line standards](research/cli-standards.md) | Which rules from cli-anything, the CLI Spec and Gauntlet fit Gust? |
 
 ## Reports
