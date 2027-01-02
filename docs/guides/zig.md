@@ -99,6 +99,8 @@ Compare the original tests and program behavior with plain Zig. Then edit just o
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.
 
+Zig compiles everything itself with `--watch`, `--webui`, `--fuzz` or `-fincremental`. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
+
 Use this pattern for components with a small, stable interface. Generic functions and compile-time Zig types need their definitions available during compilation. Keep them in imported modules or expose a concrete, ABI-compatible function. Separate objects can reduce cross-module optimization and add transfer and linking costs. Measure a representative clean build and an edit before keeping the split.
 
 For everyday builds, `gust zig build` can reuse a worker copy before choosing where to compile. [Try changing the route and cache contents](https://ywy50.github.io/gust/?tab=routing) to follow `add.o` through a client hit, worker lookup, new compilation or retry.

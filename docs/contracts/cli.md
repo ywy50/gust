@@ -97,7 +97,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `retry` | Worker failed; retrying locally |
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
-| `pass` | Delegated to original compiler or build tool. Check `command`, `reason` and, for named Zig build steps, the artifact `name` in JSON |
+| `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
@@ -128,7 +128,16 @@ For `gust zig build` on Linux x86-64, a direct Zig 0.17.1 installation can [boot
 
 For Bazel and Buck2, `pass` describes delegation of the whole invocation and `command` identifies the client. Gust's `--local` and `--no-cache` cannot disable a client's own executor or cache. Use native logs to determine where actions ran.
 
-Gust caches pure Zig sources, declared modules, generated Zig sources in-project, `zig-pkg` packages, literal imports, `@embedFile` and, on [Linux clients](../designs/zig-c-code.md), C/C++/asm sources, libc and system libraries. Embed paths can also [join plain quoted strings](../designs/zig-workers.md#concatenated-embed-paths) with `++`. Other computed paths, symlinked or out-of-project Zig files, `@cImport`, unsupported flags and watch/incremental/interactive build-server modes pass through to Zig. Unverifiable compiler replies rerun the original command so real diagnostics appear.
+Gust caches pure Zig sources, declared modules, generated Zig sources in-project, `zig-pkg` packages, literal imports, `@embedFile` and, on [Linux clients](../designs/zig-c-code.md), C/C++/asm sources, libc and system libraries. Embed paths can also [join plain quoted strings](../designs/zig-workers.md#concatenated-embed-paths) with `++`. Other computed paths, symlinked or out-of-project Zig files, `@cImport` and unsupported flags pass through to Zig. Unverifiable compiler replies rerun the original command so real diagnostics appear.
+
+### Zig builds without the cache
+
+| Command | Trace |
+| --- | --- |
+| `gust zig build` with `--watch`, `--webui`, `--fuzz`, `--listen`, `--time-report`, `--build-runner`, `--zig-lib-dir` or `ZIG_BUILD_RUNNER` | Zig runs the whole build. One `pass` event with `command` equal to `build` and the flag in `reason`. No summary |
+| `gust zig build-exe` or another direct compile with `--listen=-` | Zig runs the command. One `pass` event with the compiler command and a reason. No summary |
+| `gust zig build -fincremental` | One `pass` event per compile step with its `name`, except steps with `incremental = false` in `build.zig`. Gust requests no workers and no extra jobs |
+| `gust zig build` with a step that sets `incremental = true` in `build.zig` (Zig 0.17) | One `pass` event for that step. Gust serves the others |
 
 Workers also accept [selected stripped release-mode C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects) built by Zig for explicit x86-64 or AArch64 Linux musl targets. Debug and native C builds, links and system dependencies stay on the client.
 
