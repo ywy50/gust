@@ -93,6 +93,27 @@ func TestGCCProgramIdentity(t *testing.T) {
 	}
 }
 
+func TestGCCFrontendDirectories(t *testing.T) {
+	for frontend, want := range map[string]bool{
+		"/usr/lib/gcc/x86_64-pc-linux-gnu/16/cc1":           true,
+		"/usr/libexec/gcc/x86_64-linux-gnu/13/cc1":          true,
+		"/usr/libexec/gcc-cross/aarch64-linux-gnu/13/cc1":   false,
+		"/usr/libexec/gcc/../../../home/builder/gcc/13/cc1": false,
+		"/usr/local/libexec/gcc/x86_64-linux-gnu/13/cc1":    false,
+	} {
+		b := Bundle{
+			Exe: "/usr/bin/gcc", Frontend: frontend, Assembler: "/usr/bin/as", Objcopy: "/usr/bin/objcopy",
+			Loader: loader, Runtime: []compiler.Library{{Name: filepath.Base(loader), Path: "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"}},
+		}
+		for _, path := range []string{b.Exe, b.Frontend, b.Assembler, b.Objcopy, locale, b.Runtime[0].Path} {
+			b.Files = append(b.Files, store.File{Path: path[1:], Hash: store.Sum([]byte(path)), Exec: true})
+		}
+		if err := b.Check(); (err == nil) != want {
+			t.Errorf("%s: %v", frontend, err)
+		}
+	}
+}
+
 func TestGCCCrossAction(t *testing.T) {
 	cross := Bundle{
 		Exe: crossDriver, Frontend: "/usr/lib/gcc/aarch64-linux-gnu/16/cc1",
