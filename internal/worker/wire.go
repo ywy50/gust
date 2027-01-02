@@ -234,6 +234,7 @@ func (c *Conn) recv(value any) error {
 		if len(data) == 0 || len(data) > store.MaxRecord {
 			return errors.New("invalid compressed control message")
 		}
+		wire = nil
 	}
 	if err := json.Unmarshal(data, value); err != nil {
 		return err
@@ -434,11 +435,14 @@ func (c *Conn) writeOutputBlob(s *store.Store, path string, f store.File, baseCa
 		done := make(chan bool, 1)
 		go func() { done <- store.Sum(data) == f.Hash }()
 		base, hash := outputBase(s, data, f, baseCandidates)
-		defer releaseBuffer(base)
 		if !<-done {
+			releaseBuffer(base)
 			return fmt.Errorf("blob changed for %q", f.Path)
 		}
-		return c.writeVerifiedOutput(data, base, hash)
+		patch, useDelta := c.deltaPatch(data, base, hash)
+		releaseBuffer(base)
+		base = nil
+		return c.writeBestOutput(data, patch, hash, useDelta)
 	}
 	if store.Sum(data) != f.Hash {
 		return fmt.Errorf("blob changed for %q", f.Path)
@@ -459,8 +463,10 @@ func (c *Conn) writeOutputData(s *store.Store, data []byte, f store.File, baseCa
 	}
 
 	base, hash := outputBase(s, data, f, baseCandidates)
-	defer releaseBuffer(base)
-	return c.writeVerifiedOutput(data, base, hash)
+	patch, useDelta := c.deltaPatch(data, base, hash)
+	releaseBuffer(base)
+	base = nil
+	return c.writeBestOutput(data, patch, hash, useDelta)
 }
 
 func outputBase(s *store.Store, data []byte, f store.File, baseCandidates []string) ([]byte, string) {
@@ -498,16 +504,29 @@ func outputBase(s *store.Store, data []byte, f store.File, baseCandidates []stri
 
 // writeVerifiedOutput encodes and frames an output after the store checks.
 func (c *Conn) writeVerifiedOutput(data, base []byte, baseHash string) error {
+	patch, useDelta := c.deltaPatch(data, base, baseHash)
+	return c.writeBestOutput(data, patch, baseHash, useDelta)
+}
+
+func (c *Conn) deltaPatch(data, base []byte, baseHash string) ([]byte, bool) {
+	if base == nil {
+		return nil, false
+	}
+	patch, err := c.encoder.Encode(baseHash, base, data)
+	if err == nil && sha256.Size+len(patch) < len(data) {
+		return patch, true
+	}
+	return nil, false
+}
+
+func (c *Conn) writeBestOutput(data, patch []byte, baseHash string, useDelta bool) error {
 	bestMode := blobRaw
 	bestPayload := data
 	var bestBase []byte
-	if base != nil {
-		patch, err := c.encoder.Encode(baseHash, base, data)
-		if err == nil && sha256.Size+len(patch) < len(data) {
-			bestMode = blobDelta
-			bestBase, _ = hex.DecodeString(baseHash) // checked against store.Sum
-			bestPayload = patch
-		}
+	if useDelta {
+		bestMode = blobDelta
+		bestBase, _ = hex.DecodeString(baseHash) // checked against store.Sum
+		bestPayload = patch
 	}
 
 	// Even a 258-byte DEFLATE match needs at least two bits (length

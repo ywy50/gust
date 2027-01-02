@@ -434,11 +434,32 @@ func readRecord(file *os.File, key string) (Result, bool) {
 
 func checkedRecord(file *os.File, key string) (Result, error) {
 	defer file.Close()
-	b, err := io.ReadAll(io.LimitReader(file, MaxRecord+sha256.Size+1))
+	st, err := file.Stat()
 	if err != nil {
 		return Result{}, err
 	}
-	if len(b) < sha256.Size || len(b) > MaxRecord+sha256.Size {
+	if !st.Mode().IsRegular() {
+		var probe [1]byte
+		_, err := file.Read(probe[:])
+		if err == nil {
+			err = ErrContent
+		}
+		return Result{}, err
+	}
+	size := st.Size()
+	if size < sha256.Size || size > MaxRecord+sha256.Size {
+		return Result{}, ErrContent
+	}
+	buf := make([]byte, size+1)
+	n, err := io.ReadFull(file, buf)
+	if err == io.EOF || err == io.ErrUnexpectedEOF {
+		err = nil
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	b := buf[:n]
+	if int64(len(b)) != size {
 		return Result{}, ErrContent
 	}
 	hash, payload := b[:sha256.Size], b[sha256.Size:]

@@ -299,9 +299,18 @@ func readC(root *os.Root, name string, info fs.FileInfo) ([]byte, bool) {
 		return nil, false
 	}
 	defer in.Close()
-	text, err := io.ReadAll(io.LimitReader(in, info.Size()+1))
+	size := info.Size()
+	if size < 0 {
+		return nil, false
+	}
+	buf := make([]byte, size+1)
+	n, err := io.ReadFull(in, buf)
+	if err == io.EOF || err == io.ErrUnexpectedEOF {
+		err = nil
+	}
+	text := buf[:n]
 	after, statErr := in.Stat()
-	return text, err == nil && statErr == nil && store.StampOf(info) == store.StampOf(after) && int64(len(text)) == info.Size()
+	return text, err == nil && statErr == nil && store.StampOf(info) == store.StampOf(after) && int64(len(text)) == size
 }
 
 // Parse and CheckInputs have verified the framing and every read. Zig 0.17
