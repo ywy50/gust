@@ -99,8 +99,8 @@ See [architecture/build.md](../architecture/build.md) for the end-to-end build f
 | `make shimbench` | Time the compiler shim |
 | `make input-check` | Reproduce the C++ and Rust input experiments |
 | `make links` | Request every external link in the documentation |
-| `make incrementalcheck` | [Compare incremental builds](verification.md#incremental-builds-in-every-language) with the plain tool in every supported language except Rust and Zig. Lists missing tools as not verified. Set `INCREMENTAL_REQUIRE=all` to fail on them |
-| `make incrementaltools` | Download pinned Gradle, Maven, sbt, C3, Hare and Swift into `.scratch/incremental-tools` for `make incrementalcheck`. Installs nothing on the system |
+| `make rebuildcheck` | [Compare selective rebuilds](verification.md#selective-rebuilds-in-every-language) with the plain tool in every supported language except Rust and Zig. Lists missing tools as not verified. Set `REBUILD_REQUIRE=all` to fail on them |
+| `make rebuildtools` | Download pinned Gradle, Maven, sbt, C3, Hare and Swift into `.scratch/rebuild-tools` for `make rebuildcheck`. Installs nothing on the system |
 | `make jvmcheck` | Measure [JVM shared caches](#jvm-build-checks) with real Gradle, Maven and sbt. Downloads build dependencies |
 | `make go-latest` | Compare the pinned Go version with the official feed |
 | `make clean` | Remove `bin` and `dist` |

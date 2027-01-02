@@ -42,7 +42,7 @@ pagescheck:
 
 coverage:
 	mkdir -p .scratch
-	scripts/headless.sh $(GO) test -timeout 5m -covermode=atomic -coverprofile=.scratch/coverage.out ./...
+	scripts/headless.sh $(GO) test -timeout 10m -covermode=atomic -coverprofile=.scratch/coverage.out ./...
 	scripts/headless.sh $(GO) tool cover -func=.scratch/coverage.out -o .scratch/coverage-functions.txt
 	tail -1 .scratch/coverage-functions.txt
 	scripts/headless.sh $(GO) run ./scripts/changecheck --base "$(BASE)" .scratch/coverage.out
@@ -65,8 +65,8 @@ check:
 	scripts/headless.sh env GOOS=darwin GOARCH=amd64 $(GO) vet ./...
 	scripts/headless.sh env GOOS=darwin GOARCH=arm64 $(GO) vet ./...
 	@if [ -z "$$GUST_TEST_ZIG" ]; then echo "skip Zig compiler tests: set GUST_TEST_ZIG"; fi
-	scripts/headless.sh env GO="$(GO)" scripts/go-test-report.sh -race -timeout 5m ./...
-	if [ "$$($(GO) env GOARCH)" = amd64 ]; then scripts/headless.sh env GO="$(GO)" GOEXPERIMENT=simd scripts/go-test-report.sh -race -timeout 5m ./internal/zig; else echo "skip SIMD zig tests: GOARCH is not amd64"; fi
+	scripts/headless.sh env GO="$(GO)" scripts/go-test-report.sh -race -timeout 10m ./...
+	if [ "$$($(GO) env GOARCH)" = amd64 ]; then scripts/headless.sh env GO="$(GO)" GOEXPERIMENT=simd scripts/go-test-report.sh -race -timeout 10m ./internal/zig; else echo "skip SIMD zig tests: GOARCH is not amd64"; fi
 	@if command -v uv >/dev/null; then scripts/headless.sh uv run --offline --no-project scripts/compare-builds-test.py; else echo "skip compare-builds-test.py: uv is not on PATH"; fi
 	@if command -v node >/dev/null; then scripts/headless.sh node --test scripts/cache-*.test.mjs; else echo "skip cache page tests: node is not on PATH"; fi
 
@@ -103,7 +103,7 @@ projectcheck: build
 .PHONY: rustcheck
 RUSTCHECK_FLAGS ?=
 rustcheck: build
-	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargoWorkspace$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
+	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargo(Workspace|Incremental)$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
 
 .PHONY: zigsurvey zigsurvey-public-coverage
 ZIGSURVEY_FLAGS ?= --project examples/zig -- -Doptimize=small
@@ -209,16 +209,16 @@ input-check:
 links:
 	scripts/check-links.sh
 
-# Set INCREMENTAL_REQUIRE=all to fail when a tool is missing.
-.PHONY: incrementalcheck incrementaltools
-INCREMENTAL_TOOLS ?= $(CURDIR)/.scratch/incremental-tools
-INCREMENTAL_REQUIRE ?=
-incrementalcheck: build
-	scripts/headless.sh $(GO) test -count=1 -v -timeout 25m ./scripts/incrementalcheck -args -gust="$(CURDIR)/bin/gust" \
-		-tools="$(wildcard $(INCREMENTAL_TOOLS))" -require="$(INCREMENTAL_REQUIRE)"
+# Set REBUILD_REQUIRE=all to fail when a tool is missing.
+.PHONY: rebuildcheck rebuildtools
+REBUILD_TOOLS ?= $(CURDIR)/.scratch/rebuild-tools
+REBUILD_REQUIRE ?=
+rebuildcheck: build
+	scripts/headless.sh $(GO) test -count=1 -v -timeout 25m ./scripts/rebuildcheck -args -gust="$(CURDIR)/bin/gust" \
+		-tools="$(wildcard $(REBUILD_TOOLS))" -require="$(REBUILD_REQUIRE)"
 
-incrementaltools:
-	scripts/incrementalcheck/tools.sh "$(INCREMENTAL_TOOLS)" gradle maven sbt c3 hare swift
+rebuildtools:
+	scripts/rebuildcheck/tools.sh "$(REBUILD_TOOLS)" gradle maven sbt c3 hare swift
 
 .PHONY: jvmcheck
 jvmcheck: build

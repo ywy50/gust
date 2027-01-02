@@ -1,4 +1,4 @@
-package incrementalcheck
+package rebuildcheck
 
 const ninja = `rule cc
   command = $cc -O2 -c $in -o $out
@@ -278,7 +278,7 @@ fn String text()
 }
 `
 
-// c3c has no incremental build. It compiles the whole program on every call,
+// c3c has no selective rebuild. It compiles the whole program on every call,
 // so only Gust's trace shows whether a compile was replaced by a hit.
 var c3Check = check{
 	name:    "C3 program",

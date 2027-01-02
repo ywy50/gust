@@ -1,6 +1,6 @@
-// Package incrementalcheck compares each language's own incremental build with
+// Package rebuildcheck compares each language's own selective rebuilds with
 // and without Gust. Counts come from the build tool's log and Gust's trace.
-package incrementalcheck
+package rebuildcheck
 
 import (
 	"bytes"
@@ -30,7 +30,7 @@ var (
 var steps = [4]string{"first", "unchanged", "edit", "undo"}
 
 // Every build runs with this worker. It is a local process in a sandbox.
-const worker = "gust-incremental"
+const worker = "gust-rebuild"
 
 type check struct {
 	name    string
@@ -77,12 +77,12 @@ type result struct {
 	log           string
 }
 
-func TestIncremental(t *testing.T) {
+func TestSelectiveRebuilds(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("the simulated workers need Linux amd64")
 	}
 	if *gust == "" {
-		t.Skip("make incrementalcheck opts in to real build tools and dependency downloads")
+		t.Skip("make rebuildcheck opts in to real build tools and dependency downloads")
 	}
 	bin, err := filepath.Abs(*gust)
 	if err != nil {
@@ -201,7 +201,7 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 			t.Fatal(err)
 		}
 	}
-	root := filepath.Join(os.TempDir(), "gust-incremental-"+strings.ReplaceAll(c.name, " ", "-"))
+	root := filepath.Join(os.TempDir(), "gust-rebuild-"+strings.ReplaceAll(c.name, " ", "-"))
 	must(os.Mkdir(root, 0700))
 	defer os.RemoveAll(root)
 	driver, err := exec.LookPath(c.tools[0])
