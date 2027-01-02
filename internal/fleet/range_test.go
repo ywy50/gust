@@ -76,12 +76,12 @@ func TestRangeProviders(t *testing.T) {
 	isolatedConfig(t)
 	for _, provider := range []string{"ssh", "/bin/true {name} {script}"} {
 		t.Setenv("GUST_PROVIDER", provider)
-		c, err := LoadRanges("rack9-node9..rack9-node11", "")
+		c, err := LoadRanges("9rack-node9..9rack-node11", "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd, err := c.Exec(t.Context(), "rack9-node10", "true")
-		if err != nil || !slices.Contains(cmd.Args, "rack9-node10") {
+		cmd, err := c.Exec(t.Context(), "9rack-node10", "true")
+		if err != nil || !slices.Contains(cmd.Args, "9rack-node10") {
 			t.Fatal(cmd, err)
 		}
 		t.Setenv("GUST_WORKER_BIN", "/missing-compiler")
@@ -93,7 +93,7 @@ func TestRangeProviders(t *testing.T) {
 		}
 		t.Setenv("GUST_PROVIDER", "sortie")
 		if _, err := LoadPool("", ""); err == nil {
-			t.Fatal("provider override accepted foreign names")
+			t.Fatal("Sortie accepted machine names that it refuses")
 		}
 	}
 }
