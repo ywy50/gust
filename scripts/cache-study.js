@@ -28,4 +28,38 @@ function summary(rows) {
     median:k=>quantile(rows.map(r=>r[k]),0.5),
     p95:k=>quantile(rows.map(r=>r[k]),0.95)};
 }
-if(typeof module!=='undefined') module.exports={paired,summary,quantile,rate};
+// Aggregate trials have no action keys. Compare counts within each trial,
+// without turning an equality into evidence of a particular file's identity.
+function workerCounts(rows){
+  const first=rows.filter(r=>r.Phase==='first'),again=rows.filter(r=>r.Phase==='fresh');
+  if(first.length!==again.length||first.some((r,i)=>r.Trial!==again[i].Trial||r.Seed!==again[i].Seed))
+    throw Error('Unmatched original and repeated builds');
+  const original=summary(first),rebuilt=summary(again);
+  return {
+    supplied:original.worker+original.remote,compiled:original.remote,alreadyCached:original.worker,
+    local:original.local,completed:rebuilt.worker+rebuilt.remote,hits:rebuilt.worker,
+    reads:rebuilt.total('result_fetches'),accepted:rebuilt.total('result_hits'),
+    ordinary:rebuilt.worker-rebuilt.total('result_hits'),
+    matches:first.filter((r,i)=>r.RemoteCompiles+r.WorkerHits===again[i].result_hits).length,
+    trials:first.length
+  };
+}
+
+// A numbered program has a stable position on both builds of the same input.
+// Count recoveries from any worker, independently of who won the first race.
+function supplierGroups(origin,outcomes){
+  if(!origin.length||origin.length!==outcomes.length||/[^L1-4]/.test(origin)||/[^L1-4a-dA-D]/.test(outcomes))
+    throw Error('Expected matched original and empty-client program placements');
+  const group=()=>({total:0,reused:0,local:0,remote:0});
+  const client=group(),worker=group();
+  for(let i=0;i<origin.length;i++){
+    const g=origin[i]==='L'?client:worker;
+    g.total++;
+    const c=outcomes[i];
+    if(c==='L')g.local++;
+    else if(c<='4')g.remote++;
+    else g.reused++;
+  }
+  return {client,worker};
+}
+if(typeof module!=='undefined') module.exports={paired,summary,quantile,rate,workerCounts,supplierGroups};

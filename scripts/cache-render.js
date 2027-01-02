@@ -64,18 +64,38 @@ function showAnswer(){
     return;
   }
   const [a,b]=pair('natural').map(summary);
-  const first=summary(pair('natural','first')[1]);
+  const counts=armNames.map(arm=>workerCounts(data.natural[arm]));
+  const [,now]=counts;
   const faster=1-b.median('WallUS')/a.median('WallUS');
-  byId('answer').innerHTML='<p class="answer"><b>Yes, but only a little so far.</b> When the same code was built again in a fresh copy of the project, the new version of Gust reused '+
-    short(100*b.hit)+'% of the compile jobs. The old version reused '+short(100*a.hit)+'%.</p>'+
-    '<p>The typical build took '+short(100*Math.abs(faster))+'% '+(faster>0?'less':'more')+' time, and the machines exchanged '+short(traffic(b)/traffic(a))+' times as much data.</p>'+
-    '<p>Other machines can only send back what they compiled earlier. When the code was new, they compiled just '+short(100*first.remote/(first.remote+first.local))+'% of it. The computer running the build did the rest, and a fresh copy starts without those results.</p>';
+  byId('answer').innerHTML='<p class="answer"><b>Yes. The new version recorded '+fmt(now.hits)+' hits across '+fmt(b.eligible)+
+    ' jobs ('+short(100*b.hit)+'%).</b> That counts every job, including those originally built on your computer.</p>'+
+    '<p>Workers supplied '+fmt(now.supplied)+' original results. Your computer supplied '+fmt(now.local)+' results. On the rebuilds, Gust fetched '+
+    fmt(now.accepted)+' of '+fmt(now.reads)+' copies it requested using its directory of known results. Workers found '+
+    fmt(now.ordinary)+' more cached results when asked to compile.</p>'+
+    '<p>The typical rebuild took '+short(100*Math.abs(faster))+'% '+(faster>0?'less':'more')+' time, and the machines exchanged '+short(traffic(b)/traffic(a))+' times as much data.</p>';
   const reused=s=>fmt(s.client+s.worker)+' of '+fmt(s.eligible)+' ('+short(100*s.hit)+'%)';
   byId('summary').innerHTML=table('',['','Old version','New version'],[
-    ['Jobs reused',reused(a),reused(b)],
+    ['Hits across all jobs',reused(a),reused(b)],
+    ['Hits among worker results',...counts.map(s=>s.completed?fmt(s.hits)+' of '+fmt(s.completed)+' ('+short(100*s.hits/s.completed)+'%)':'None returned')],
+    ['Successful directory fetches',...counts.map(s=>s.reads?fmt(s.accepted)+' of '+fmt(s.reads):'No directory')],
     ['Typical (median) build time',...[a,b].map(s=>fmt(s.median('WallUS')/1e6)+' s')],
     ['Data exchanged between machines, all 100 builds',...[a,b].map(s=>fmt(traffic(s)/1e6)+' MB')]
   ]);
+  byId('count-match').textContent='Workers originally compiled '+fmt(now.compiled)+' new results and supplied '+fmt(now.alreadyCached)+
+    ' cached results. They did '+short(100*now.compiled/(now.local+now.compiled))+'% of the new compilation. On the rebuilds Gust checked '+
+    fmt(b.total('result_lookups'))+' keys and requested '+fmt(now.reads)+' copies. In '+fmt(now.matches)+' of '+fmt(now.trials)+
+    ' trials, the first worker total matched the number of successful directory fetches. These logs cannot tell us which individual jobs matched.';
+  const tracked=data.loads.flatMap(({profile,runs})=>{
+    const cells=armNames.map(side=>{
+      const run=runs.find(r=>r.side===side),fresh=run?.replay?.[2];
+      if(!fresh?.verified)return null;
+      const {worker}=supplierGroups(run.result.origin,fresh.reuse.outcomes);
+      return worker.total?fmt(worker.reused)+' of '+fmt(worker.total)+' ('+percent(worker.reused/worker.total)+')':'None supplied';
+    });
+    return cells.some(Boolean)?[['<a href="?tab=rebuilds&trial='+profile.trial+'">'+parserTitle(profile)+'</a>',...cells.map(v=>v??'Pending')]]:[];
+  });
+  byId('recovery-table').innerHTML=table('Numbered programs recovered from any worker cache on the same inputs.',
+    ['Separate rebuild tests','Old version','New version'],tracked);
 }
 // Both tables stay put, so readers can compare without choosing anything.
 function showOverview(){
@@ -121,8 +141,8 @@ function studyCosts(){
     '<section><h2>What the reuse rate does not tell you</h2>'+
     item('Workers compiled only '+percent(initial.remote/(initial.remote+initial.local))+' of new code',
       'When the code was new, workers compiled '+fmt(initial.remote)+' results and the client '+fmt(initial.local)+'. All four workers took part in '+first.filter(r=>compilingVMs(r)===4).length+' of 100 builds. These counts cannot show whether the machines were busy at the same time.','?route=natural#proof','Main test, build 1, new version')+
-    item('Only '+percent(b.hit)+' of all jobs were reused',
-      'Of the '+fmt(b.worker+b.remote)+' results that workers returned, '+percent(b.worker/(b.worker+b.remote))+' were reused. That sounds high because it ignores the '+fmt(b.local)+' jobs the client compiled. Across all '+fmt(b.eligible)+' jobs, reuse from workers rose from '+fmt(a.worker)+' to '+fmt(b.worker)+'.','?route=natural#explore','Main test, build 3')+
+    item('What '+percent(b.hit)+' leaves out',
+      'Of the '+fmt(b.worker+b.remote)+' results workers returned, '+percent(b.worker/(b.worker+b.remote))+' were reused. That excludes the '+fmt(b.local)+' jobs compiled on the client. Across all '+fmt(b.eligible)+' jobs, worker hits rose from '+fmt(a.worker)+' to '+fmt(b.worker)+'. Neither rate tells us which other copies were available. Only later trials tracked individual programs.','?tab=cache#recovery','Compare programs with known suppliers')+
     item(slower('natural')+' of 100 builds got slower',
       'The median build time fell by '+percent(1-b.median('WallUS')/a.median('WallUS'))+'. The slow end got slightly worse: the 95th percentile went from '+fmt(a.p95('WallUS')/1e6)+' to '+seconds(b.p95('WallUS'))+'. CPU use was only measured on the client.','?route=natural#explore','Main test, build 3')+
     item('The eight-program project used a worker in '+fmt(small[1].contacts)+' of 100 builds',
