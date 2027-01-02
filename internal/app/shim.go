@@ -189,7 +189,7 @@ func (b *build) runGraph(cmd *exec.Cmd) (int, error) {
 		}
 	}()
 	cmd.Env = append(os.Environ(), socketEnv+"="+addr, realEnv+"="+b.tool.Exe)
-	code := run(cmd)
+	code := run(interruptible(cmd))
 	ln.Close()
 	<-done
 	b.cancel()

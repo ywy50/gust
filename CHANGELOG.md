@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Ctrl+C during `gust zig build` always exits with 130, as in plain Zig. Gust could kill Zig first and exit with 137.
 - A worker checks its Zig and library again after each compile. Updating them while a connection stayed open could store a result under the key of the previous version.
 - Gust no longer remembers the fingerprint of a Zig library edited in the last two seconds. Another quick edit could leave the same file times and reuse a result of the previous library.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.

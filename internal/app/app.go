@@ -422,6 +422,14 @@ func own(ctx context.Context, opts options, args []string, version, revision str
 	return 0, nil
 }
 
+// interruptible gives a cancelled Zig the signal that Ctrl+C also sends to it.
+// A kill could arrive first and change the exit code.
+func interruptible(cmd *exec.Cmd) *exec.Cmd {
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
 func run(cmd *exec.Cmd) int {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return runWithStreams(cmd)
@@ -455,7 +463,7 @@ func zigBuildArgs(args []string, config fleet.Config, cpus int) []string {
 }
 
 func runZig(ctx context.Context, opts options, exe string, args []string) int {
-	native := func() int { return run(exec.CommandContext(ctx, exe, args...)) }
+	native := func() int { return run(interruptible(exec.CommandContext(ctx, exe, args...))) }
 	if len(args) == 0 || opts.bypass || (!zig.IsCompile(args) && args[0] != "build" && args[0] != "run") {
 		return native()
 	}

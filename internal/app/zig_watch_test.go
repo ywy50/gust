@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -272,8 +273,13 @@ func TestZigWatch(t *testing.T) {
 // interrupt does what Ctrl+C does and checks that nothing survives.
 func (w *watching) interrupt() {
 	w.t.Helper()
+	w.stop(-w.cmd.Process.Pid, syscall.SIGINT)
+}
+
+func (w *watching) stop(target int, signal syscall.Signal) {
+	w.t.Helper()
 	children := descendants(w.cmd.Process.Pid)
-	if err := syscall.Kill(-w.cmd.Process.Pid, syscall.SIGINT); err != nil {
+	if err := syscall.Kill(target, signal); err != nil {
 		w.t.Fatal(err)
 	}
 	select {
@@ -382,21 +388,34 @@ pub fn main() void {
 
 func TestZigWatchStopsDuringCompile(t *testing.T) {
 	t.Parallel()
-	p := newZigProject(t, scratchOn(t, false), slowProject)
-	if err := os.Symlink("served.zig", filepath.Join(p.root, "project/passed.zig")); err != nil {
-		t.Fatal(err)
-	}
-	tmp := filepath.Join(p.root, "tmp")
-	if err := os.Mkdir(tmp, 0700); err != nil {
-		t.Fatal(err)
-	}
-	p.env = append(p.env, "TMPDIR="+tmp)
-	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
-	w.compiler("served")
-	w.compiler("passed")
-	w.interrupt()
-	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
-		t.Errorf("left %v, %v", left, err)
+	for _, group := range []bool{true, false} {
+		t.Run(fmt.Sprintf("group=%t", group), func(t *testing.T) {
+			t.Parallel()
+			p := newZigProject(t, scratchOn(t, false), slowProject)
+			p.write("passed.zig", "pub fn main() void {}\n")
+			if group { // Zig compiles it. Like plain Zig, that compiler only ends with its group.
+				if err := errors.Join(os.Remove(filepath.Join(p.root, "project/passed.zig")), os.Symlink("served.zig", filepath.Join(p.root, "project/passed.zig"))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tmp := filepath.Join(p.root, "tmp")
+			if err := os.Mkdir(tmp, 0700); err != nil {
+				t.Fatal(err)
+			}
+			p.env = append(p.env, "TMPDIR="+tmp)
+			w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
+			w.compiler("served")
+			if group {
+				w.compiler("passed")
+				w.interrupt()
+			} else {
+				w.until("finished step", func() bool { return strings.Contains(summarize(w.steps(0)), "local passed") })
+				w.stop(w.cmd.Process.Pid, syscall.SIGTERM)
+			}
+			if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
+				t.Errorf("left %v, %v", left, err)
+			}
+		})
 	}
 }
 
