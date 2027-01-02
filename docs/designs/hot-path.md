@@ -148,6 +148,8 @@ On a connection with a 235 ms round trip, each question and answer costs a small
 
 **Extra traffic.** Files the other side already had are wasted bytes. `spare_sent_bytes` and `spare_received_bytes` [report them per job](../contracts/cli.md). Jobs that start together can each send the same new input.
 
+When the client [finishes its own copy first](scheduling.md), the worker still sends its outputs. Before protocol 10 the client skipped them if its own compile had produced the same bytes. Those jobs end in a `local` event, which reports no transfer. The output limit bounds the loss for each of them.
+
 **Toolchain check.** The first job on a new stream still waits for the verified toolchain before it sends an action. That round trip stays.
 
 **Versions.** The greeting carries the protocol number, and a worker refuses any other. The client also starts its own uploaded worker binary, stored under its SHA-256. [Kept sessions](sessions.md) are keyed by the full remote command, which contains that digest, so a client never receives a session that another Gust build opened.
