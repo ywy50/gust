@@ -1,15 +1,17 @@
 ---
 kind: research
-topic: native incremental builds and how a cache can work with them
+topic: selective rebuilds and incremental compilation, and how a cache can work with them
 audience: contributors
 date: 2027-01-02
 ---
 
-# Which languages rebuild only what changed, and what can Gust add?
+# Which languages recompile only what changed, and what can Gust add?
+
+**Two terms:** a *selective rebuild* skips unchanged files, packages or crates and works with workers. *Incremental compilation* skips unchanged code inside one of them, using the compiler's state, and works on the client only. The Zig and Rust sections are about incremental compilation. [Other languages](#other-languages) lists mostly selective rebuilds.
 
 Read 2027-01-02 in the linked sources. **Tested** = run locally on Linux x86-64 with Zig 0.17.1 or rustc 1.100.1. **Reported** = one person's account. The [design](../designs/incremental-builds.md) uses these findings.
 
-## Zig keeps and expands incremental builds
+## Zig keeps and expands incremental compilation
 
 Zig is not removing incremental compilation or `--watch`.
 
@@ -87,7 +89,7 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 
 - **Mechanism.** rustc reuses results inside one crate. Cargo turns this on for `dev` and `test` builds of workspace members and path dependencies ([profiles](https://doc.rust-lang.org/nightly/cargo/reference/profiles.html)). It is off for release builds and, since Cargo 1.99, when `CI` is set ([change](https://github.com/rust-lang/cargo/pull/17220)).
 - **State.** A directory on disk, valid only for the same compiler build and source path ([file format](https://github.com/rust-lang/rust/blob/master/compiler/rustc_incremental/src/persist/file_format.rs)).
-- **Removing `-C incremental` changes the program.** Gust did this for crates sent to workers until [the fix](../designs/incremental-builds.md#6-rust-incremental-builds). In a real distributed build at commit `3872b4c` with one simulated worker and Rust 1.101.0, 13 of 90 files differed from plain Cargo (**tested** 2027-01-03). They were the libraries, metadata, build script, procedural macro and program from the worker, plus the test programs linked against them. The [check](../../scripts/rustcheck/incremental_test.go) fails on that commit. With the fix it passes on the simulated worker, and its first part passed on enrolled Sortie workers at commit `1c8556f`. That part compares a distributed build, a second build and a rebuild from the cache. Without the option, rustc splits a crate into [at most 16 parts instead of 256](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/session.rs). An earlier emulation with a compiler wrapper agreed (**tested**, Rust 1.100.1):
+- **Removing `-C incremental` changes the program.** Gust did this for crates sent to workers until [the fix](../designs/incremental-builds.md#6-rust-incremental-compilation). In a real distributed build at commit `3872b4c` with one simulated worker and Rust 1.101.0, 13 of 90 files differed from plain Cargo (**tested** 2027-01-03). They were the libraries, metadata, build script, procedural macro and program from the worker, plus the test programs linked against them. The [check](../../scripts/rustcheck/incremental_test.go) fails on that commit. With the fix it passes on the simulated worker, and its first part passed on enrolled Sortie workers at commit `1c8556f`. That part compares a distributed build, a second build and a rebuild from the cache. Without the option, rustc splits a crate into [at most 16 parts instead of 256](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/session.rs). An earlier emulation with a compiler wrapper agreed (**tested**, Rust 1.100.1):
 
 | How the library crate was compiled | Executable equals plain Cargo |
 | --- | --- |
@@ -96,7 +98,7 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 | `-C incremental` pointing at a new empty directory | Yes |
 | `CARGO_INCREMENTAL=0` for the workspace | No |
 
-- **Two plain incremental builds never give the same `.rlib`.** rustc adds [seven random characters](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/config.rs) to the name of each object in the archive. Everything else is equal: the objects themselves, `.rmeta`, programs and dependency files (**tested**). Comparisons must mask those characters.
+- **Two plain builds with incremental compilation never give the same `.rlib`.** rustc adds [seven random characters](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/config.rs) to the name of each object in the archive. Everything else is equal: the objects themselves, `.rmeta`, programs and dependency files (**tested**). Comparisons must mask those characters.
 - **The directory's path does not reach the output.** rustc marks the option as [untracked](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/options.rs), so it is not part of the crate hash.
 - **When rustc reuses state.** It takes the newest [finished session](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_incremental/src/persist/fs.rs) in `incremental/<crate name>-<hash>/`. It ignores unfinished sessions, whose names end in `-working`, and starts empty when `dep-graph.bin` is missing or its header names another compiler version.
 - **Which setting wins.** Cargo takes `CARGO_INCREMENTAL` first, where only `1` means on, then `build.incremental`, then the profile ([source](https://github.com/rust-lang/cargo/blob/HEAD/src/workspace/profiles.rs)).
