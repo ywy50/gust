@@ -505,7 +505,7 @@ func (p Plan) Before(s *store.Store) map[string]inputState {
 		}
 	}
 	if p.Foreign.projectCache != "" && p.Foreign.projectCache != p.Cache {
-		p.Foreign.configHeaders(known)
+		p.Foreign.generatedHeaders(known)
 	}
 	return known
 }

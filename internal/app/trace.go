@@ -78,9 +78,6 @@ func (b *build) report(e event) {
 		return
 	}
 	d := time.Duration(e.Duration) * time.Millisecond
-	if e.IncrementalDisabled && b.opts.trace {
-		fmt.Fprintf(os.Stderr, "gust: rustc      %s   remote incremental disabled\n", e.Name)
-	}
 	switch e.Event {
 	case "summary":
 		workers := ""

@@ -2,6 +2,7 @@
 package rustcompile
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -23,7 +24,7 @@ type Invocation struct {
 	dynamic, static       []string
 	kind, linker          string
 	lto                   bool
-	incremental           bool
+	incremental           string
 	emissions             []string
 	suffix                string
 	emit                  int
@@ -32,6 +33,14 @@ type Invocation struct {
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 var suffix = regexp.MustCompile(`^-[a-f0-9]+$`)
 var nativeName = regexp.MustCompile(`^[a-zA-Z0-9_+.-]+$`)
+
+// hardening matches linker options that only set flags in the program, such as
+// -Wl,-z,relro,-z,now. Any other option could name a file the worker lacks.
+var hardening = regexp.MustCompile(`^-Wl(,-z,[a-z0-9-]+(=[a-z0-9]+)?)+$`)
+
+// joinedLint matches a lint level without a space, such as -Dwarnings or the
+// -Adead_code_pub_in_binary that Cargo passes for a library's unit tests.
+var joinedLint = regexp.MustCompile(`^-[AWDF][a-zA-Z0-9_:-]+$`)
 
 func dynamicLibrary(value string) (string, bool) {
 	kind, name, qualified := strings.Cut(value, "=")
@@ -104,14 +113,27 @@ func Parse(args []string) (Invocation, error) {
 		return p, errors.New("compiler probe without Cargo artifact messages")
 	}
 	var jsonErrors bool
-	var preferDynamic bool
+	var preferDynamic, test, linkArgs bool
 	seen := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		key, value, inline := strings.Cut(arg, "=")
+		// RUSTFLAGS can also use the joined form.
+		if rest, ok := strings.CutPrefix(arg, "-Clink-arg"); ok {
+			key, value, inline = "-C", "link-arg"+rest, true
+		}
+		if joinedLint.MatchString(arg) {
+			continue
+		}
 		switch key {
 		case "-":
 			return p, errors.New("compiler query")
+		case "--test":
+			if arg != key || test {
+				return p, errors.New("unsupported compiler option")
+			}
+			test = true
+			continue
 		case "--crate-name", "--crate-type", "--edition", "--out-dir", "--emit", "--error-format", "--json",
 			"--cfg", "--check-cfg", "--cap-lints", "--force-warn", "--allow", "--warn", "--deny", "--forbid",
 			"--remap-path-prefix", "--target", "-A", "-W", "-D", "-F", "-C", "-L", "-l", "--extern":
@@ -209,11 +231,18 @@ func Parse(args []string) (Invocation, error) {
 			case "lto":
 				p.lto = value != "off" && value != "no"
 			case "incremental":
-				p.incremental = true
+				p.incremental = value
+				if value == "" {
+					return p, errors.New("unsupported incremental directory")
+				}
 			case "prefer-dynamic":
 				preferDynamic = true
 			case "linker":
 				p.linker = value
+			case "link-arg", "link-args":
+				// Cargo passes these to every crate, and they can repeat.
+				linkArgs = linkArgs || option == "link-args" || !hardening.MatchString(value)
+				continue
 			default:
 				return p, errors.New("unsupported code generation option")
 			}
@@ -227,8 +256,18 @@ func Parse(args []string) (Invocation, error) {
 		}
 		seen[key] = true
 	}
+	// Cargo names no crate type for a test. rustc then builds a program, with its
+	// own test harness for --test.
+	if test && p.kind != "" {
+		return p, errors.New("unsupported test crate type")
+	}
+	p.kind = cmp.Or(p.kind, "bin")
 	if !slices.Contains([]string{"lib", "rlib", "bin", "proc-macro"}, p.kind) {
 		return p, errors.New("linking or unsupported crate type")
+	}
+	// Without a link, rustc ignores the linker's arguments.
+	if linkArgs && p.isNativeLink() {
+		return p, errors.New("linker arguments need the client")
 	}
 	if p.linker != "" && !p.isNativeLink() {
 		return p, errors.New("unsupported code generation option")
@@ -240,6 +279,12 @@ func Parse(args []string) (Invocation, error) {
 		!jsonErrors || !artifacts || !slices.Contains(p.emissions, "dep-info") || len(p.emissions) < 2 ||
 		!suffix.MatchString(p.suffix) && !(p.kind == "bin" && p.suffix == "") {
 		return p, errors.New("unsupported Cargo compiler invocation")
+	}
+	// Cargo keeps this directory beside deps, build and examples. Any other
+	// one comes from the user's own flags and stays on the client.
+	if p.incremental != "" && (!sandboxPath(p.incremental) || filepath.Base(p.incremental) != "incremental" ||
+		!below(p.OutDir, filepath.Dir(p.incremental)) || p.OutDir == p.incremental || below(p.OutDir, p.incremental)) {
+		return p, errors.New("unsupported incremental directory")
 	}
 	return p, nil
 }
@@ -277,34 +322,6 @@ func sourceAt(dir, name string) string {
 	return filepath.Join(dir, name)
 }
 
-// ForRemote removes Cargo's incremental directory from a remote invocation.
-// The wrapper retains the original arguments for local execution.
-func ForRemote(args []string) ([]string, bool) {
-	var clean []string
-	for i := 0; i < len(args); i++ {
-		if args[i] == "-C" && i+1 < len(args) && strings.HasPrefix(args[i+1], "incremental=") {
-			if clean == nil {
-				clean = append(make([]string, 0, len(args)), args[:i]...)
-			}
-			i++
-			continue
-		}
-		if strings.HasPrefix(args[i], "-C=incremental=") {
-			if clean == nil {
-				clean = append(make([]string, 0, len(args)), args[:i]...)
-			}
-			continue
-		}
-		if clean != nil {
-			clean = append(clean, args[i])
-		}
-	}
-	if clean == nil {
-		return args, false
-	}
-	return clean, true
-}
-
 type Variable struct {
 	Name  string
 	Value *string
@@ -332,6 +349,8 @@ type Action struct {
 	ProbeTime                          time.Duration `json:"-"`
 }
 
+// Key covers the incremental option. Entries from before workers received it
+// have keys without the option and never match an incremental request.
 func (a Action) Key() string {
 	b, _ := json.Marshal(a)
 	if len(a.PackageFiles) != 0 {
@@ -350,7 +369,7 @@ func (a Action) Validate() (Invocation, error) {
 	root := filepath.Dir(filepath.Dir(a.Compiler))
 	source := sourceAt(a.Dir, p.Source)
 	if !sandboxPath(a.Dir) || !sandboxPath(root) || !strings.HasSuffix(a.Compiler, "/bin/rustc") ||
-		p.incremental || !sandboxPath(a.PackageDir) || !sandboxPath(p.OutDir) || !a.sourceInput(source) ||
+		p.holdsState(a.Dir) || !sandboxPath(a.PackageDir) || !sandboxPath(p.OutDir) || !a.sourceInput(source) ||
 		below(a.Dir, p.OutDir) || a.Dir == p.OutDir ||
 		below(a.Compiler, p.OutDir) || p.OutDir == root ||
 		!slices.Contains([]string{"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-x86-64.so.2"}, a.Interpreter) ||
@@ -407,6 +426,9 @@ func (a Action) Validate() (Invocation, error) {
 		path := "/" + f.Path
 		if privateInput(path) {
 			return p, errors.New("private Rust input")
+		}
+		if p.holdsState(path) {
+			return p, errors.New("Rust input inside the incremental directory")
 		}
 		switch {
 		case sources[path] || packageFiles[path]:

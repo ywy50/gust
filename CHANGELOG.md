@@ -4,7 +4,42 @@
 
 ### Fixed
 
-- Static libraries that Zig builds from C code are again byte for byte what Zig builds alone. Compiled through Gust, they named a random directory in Gust's cache, so two builds differed and everything linked against them missed the cache. Existing Linux C and system-library cache entries rebuild once. C code for macOS and Windows with debug information can store the paths of its objects. Gust now [leaves those builds to Zig](docs/designs/zig-c-code.md#names-in-static-libraries).
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
+
+### Added
+
+- JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.
+
+### Changed
+
+- On Linux, Zig C builds can now be cached when an `#include` names a macro that is undefined, has several definitions or uses angle brackets, as in mbedTLS and libpng. Gust watches [every header the macro could name](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions). Existing Linux C and system-library cache entries rebuild once.
+
+## 0.10.3 - 2027-01-03
+
+### Fixed
+
+- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
+- Every setting that turns Cargo's incremental builds on now keeps the affected crates on your machine. Before, only `CARGO_INCREMENTAL=1` did. Crates your machine has already compiled incrementally stay there too, so an edit rebuilds only what changed.
+- Test programs compile and link on workers. Cargo builds them with `--test`, which Gust did not accept, so `cargo test` compiled all of them on your machine. This covers unit tests, integration tests, tests with `harness = false` and `cargo check --tests`. [Tests always run on your machine](docs/guides/rust.md#limits), and Gust never stores their outcome. They can use hardening options such as `-C link-arg=-Wl,-z,relro,-z,now`, as can other linked programs. Any other linker argument keeps the link on your machine. Lint levels written without a space, such as `-Dwarnings`, no longer keep a crate local.
+
+### Changed
+
+- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-builds). Rust events no longer have an `incremental_disabled` field.
+
+## 0.10.2 - 2027-01-03
+
+### Upgrade
+
+- On Linux, Zig builds with C or system-library dependencies and GCC compiles rebuild once. The new entries record header dependencies that earlier releases missed. Pure Zig cache keys are unchanged.
+- Gust refuses a worker file or cache directory that belongs to another user, and a worker file that group or others can write. Run `chmod go-w` on your own worker file if Gust rejects it after the update.
+- Rust packages that load procedural macros compile on the client unless you [opt in](docs/cookbook/traditional.md#procedural-macro-inputs).
+
+### Fixed
+
+- Rust library crates use workers and the cache when `RUSTFLAGS` contains linker options such as `-C link-arg=-Wl,-z,relro,-z,now`. Cargo passes them to every crate, and Gust had kept every crate local because of them. Linked programs still stay on the client with these options.
+- C code in Zig builds for macOS and Windows with debug information can store the paths of its objects. Gust [leaves those builds to Zig](docs/designs/zig-c-code.md#names-in-static-libraries), so no path of Gust's cache reaches an output. Version 0.10.1 was not affected.
+- Direct Zig compiles for macOS and other Apple systems with `-femit-bin=PATH` match plain Zig. The signature of an Apple silicon program contains its filename, and Gust had signed the default name. A dynamic library contains the whole path as its install name, which Gust had replaced, so programs could fail to find it. Zig now compiles these alone, except programs that keep their default filename. It also compiles renamed static libraries alone with Zig 0.16, which labels their contents after the output.
+- GCC compiles can use workers and Gust's object cache on Ubuntu 24.04. Gust did not accept `/usr/libexec/gcc`, where that release keeps `cc1` and `cc1plus`, so every C and C++ compile stayed local.
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
 - Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.
@@ -39,7 +74,6 @@
 
 ### Changed
 
-- On Linux, Zig C builds can now be cached when an `#include` names a macro that is undefined, has several definitions or uses angle brackets, as in mbedTLS and libpng. Gust watches [every header the macro could name](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions). Existing Linux C and system-library cache entries rebuild once.
 - Traces now report [every Zig build that stays with Zig](docs/contracts/cli.md#zig-builds-without-the-cache), with the reason. `gust zig build -fincremental` reports each compile step. Text `pass` lines name the step.
 - `make check` prints each skipped Go test, the skip count, and a skip line when Zig is missing for `zig fmt`. Pages freshness now treats worker wire, toolchain, slot and `scripts/build.sh` changes as view updates.
 - `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.
@@ -57,8 +91,6 @@
 - Linux Zig builds with C or system-library dependencies rebuild once. Gust now ignores ordinary string constants during header discovery and checks for a shadowing header beside each use of a quoted include macro. Compilation misses use a fresh Zig local cache for C, C++ and assembly so that a new header takes effect even with the project's existing cache.
 
 ### Added
-
-- JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 

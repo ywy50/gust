@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"unicode/utf8"
 
 	"gust/internal/store"
@@ -18,51 +18,48 @@ import (
 
 var configDigest = regexp.MustCompile("^[a-f0-9]{32}$")
 
-// Zig's addConfigHeader writes one header just before invoking the compiler.
-// Snapshot only declared, single-header directories in the project cache.
-// The ordinary post-compile check still needs the same bytes.
-func (f *Foreign) configHeaders(known map[string]inputState) {
+// Zig's build system writes configuration headers and installed header trees
+// into its cache just before it invokes the compiler. Snapshot the declared
+// include directories there. The ordinary post-compile check still needs the
+// same bytes in the same files.
+func (f *Foreign) generatedHeaders(known map[string]inputState) {
 	root, err := os.OpenRoot(f.projectCache)
 	if err != nil {
 		return
 	}
 	defer root.Close()
-	prefix := filepath.Join(f.projectCache, "o") + "/"
-	budget := int64(64 << 20)
+	files, budget := 10_000, int64(64<<20)
 	for _, dir := range f.Search {
-		digest, ok := strings.CutPrefix(dir, prefix)
-		if !ok || !configDigest.MatchString(digest) {
+		sub, ok := strings.CutPrefix(dir, f.projectCache+"/")
+		digest, _, _ := strings.Cut(strings.TrimPrefix(sub, "o/"), "/")
+		if !ok || !strings.HasPrefix(sub, "o/") || !configDigest.MatchString(digest) {
 			continue
 		}
-		budget -= configHeader(root, digest, budget, known)
+		if real, err := filepath.EvalSymlinks(dir); err != nil || real != dir {
+			continue
+		}
+		// An error ends this directory. Its other files keep the timestamp check.
+		_ = fs.WalkDir(root.FS(), sub, func(name string, d fs.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return err // also skips links
+			}
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			if files--; files < 0 || info.Size() > budget {
+				return fs.SkipAll
+			}
+			data, ok := readC(root, name, info)
+			if !ok {
+				return nil
+			}
+			budget -= info.Size()
+			stamp := store.StampOf(info)
+			known[filepath.Join(f.projectCache, name)] = inputState{store.Sum(data), fileID{stamp.Dev, stamp.Ino}}
+			return nil
+		})
 	}
-}
-
-func configHeader(root *os.Root, digest string, budget int64, known map[string]inputState) int64 {
-	sub := filepath.Join("o", digest)
-	d, err := root.OpenFile(sub, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
-	if err != nil {
-		return 0
-	}
-	defer d.Close()
-	files, err := d.Readdir(2)
-	if err != nil || len(files) != 1 || !files[0].Mode().IsRegular() ||
-		filepath.Ext(files[0].Name()) != ".h" || files[0].Size() > budget {
-		return 0
-	}
-	name := files[0].Name()
-	dir := filepath.Join(root.Name(), sub)
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || real != dir {
-		return 0
-	}
-	data, ok := readC(root, filepath.Join(sub, name), files[0])
-	if !ok {
-		return 0
-	}
-	stamp := store.StampOf(files[0])
-	known[filepath.Join(dir, name)] = inputState{store.Sum(data), fileID{stamp.Dev, stamp.Ino}}
-	return int64(len(data))
 }
 
 type headerUse struct{ macro, dir string }
