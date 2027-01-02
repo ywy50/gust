@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Cache hits for C3 and Cosmopolitan compiles, and successful native links, now fail when compiler or linker output cannot be written. `gust workers clear` reports a keeper disconnect failure instead of treating it as success.
 - Native x86-64 GNU/Linux Rust links with `GUST_LINKER=auto` or `lld` now [keep rustc's verified LLD prefix](docs/reports/rust-links.md#bundled-lld-through-gcc) even when PATH lacks a usable LLD.
 - Rust packages loading procedural macros now compile locally by default. This prevents silent changes when a macro uses a private input. [Self-contained consumers](docs/cookbook/traditional.md#procedural-macro-inputs) can opt in and rebuild once with fresh keys.
 - On Linux, Zig C builds now detect when two headers become links to one file or separate copies, even when their bytes match. Gust verifies leading `../` in header names and leaves ambiguous parent paths uncached. Existing Linux C, translation and system-library cache entries rebuild once.

@@ -49,8 +49,11 @@ func runC3(ctx context.Context, opts options, args []string) int {
 	current := func() bool { return p.Current(cache, dir, exe) }
 	if r, ok := s.Lookup(p.Key); ok && current() && p.Restore(s, dir, r) == nil {
 		s.Touch(p.Key)
-		os.Stdout.Write(r.Reply)
 		e.Event, e.Cached = "hit", true
+		if _, err := os.Stdout.Write(r.Reply); err != nil {
+			e.Reason = err.Error()
+			return 1
+		}
 		return 0
 	}
 	if p.Portable && !opts.local {
@@ -72,7 +75,10 @@ func runC3(ctx context.Context, opts options, args []string) int {
 				if s.Save(p.Key, done.Result) != nil {
 					e.Reason = "cache write failed"
 				}
-				os.Stdout.Write(done.Result.Reply)
+				if _, err := os.Stdout.Write(done.Result.Reply); err != nil {
+					e.Reason = err.Error()
+					return 1
+				}
 				return 0
 			}
 			if done.Worker != "" {

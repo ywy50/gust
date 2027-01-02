@@ -95,11 +95,11 @@ func Run(ctx context.Context, s *store.Store, dir, exe string, args, env []strin
 	if hit, ok := s.Lookup(key); ok {
 		if reply, err := restoreOutputs(s, inv, hit); err == nil {
 			s.Touch(key)
-			if len(reply.Stdout) > 0 {
-				_, _ = stdout.Write(reply.Stdout)
+			if _, err := stdout.Write(reply.Stdout); err != nil {
+				return 1, Outcome{Event: "hit", Key: key, Name: name, Duration: time.Since(start), Reason: err.Error()}
 			}
-			if len(reply.Stderr) > 0 {
-				_, _ = stderr.Write(reply.Stderr)
+			if _, err := stderr.Write(reply.Stderr); err != nil {
+				return 1, Outcome{Event: "hit", Key: key, Name: name, Duration: time.Since(start), Reason: err.Error()}
 			}
 			return 0, Outcome{Event: "hit", Key: key, Name: name, Duration: time.Since(start)}
 		} else {

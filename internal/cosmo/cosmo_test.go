@@ -525,3 +525,38 @@ func TestColorFlag(t *testing.T) {
 		}
 	}
 }
+
+type closedWriter struct{}
+
+func (closedWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestCosmoHitReportsWriteFailure(t *testing.T) {
+	m := newMockToolchain(t)
+	s, err := store.Open(filepath.Join(t.TempDir(), "cache"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj := t.TempDir()
+	if err := os.WriteFile(filepath.Join(proj, "main.c"), []byte("int main(void){return 0;}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(proj, "build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-c", "-DWARN=1", "-o", "build/main.o", "main.c"}
+	var out, errBuf bytes.Buffer
+	code, res := Run(t.Context(), s, proj, filepath.Join(m.bin, "cosmocc"), args, nil, nil, &out, &errBuf)
+	if code != 0 || res.Event != "local" {
+		t.Fatalf("cold compile: code=%d res=%+v", code, res)
+	}
+	if err := os.RemoveAll(filepath.Join(proj, "build")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(proj, "build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, res = Run(t.Context(), s, proj, filepath.Join(m.bin, "cosmocc"), args, nil, nil, io.Discard, closedWriter{})
+	if code != 1 || res.Event != "hit" || res.Reason == "" {
+		t.Fatalf("hit write failure: code=%d res=%+v", code, res)
+	}
+}

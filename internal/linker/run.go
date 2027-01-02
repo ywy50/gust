@@ -131,10 +131,16 @@ func attempt(ctx context.Context, driver string, args []string, name, flag strin
 	}
 	var exit *exec.ExitError
 	if err == nil || errors.As(err, &exit) && canceled(exitCode(err)) {
+		var copyErr error
 		for i, stream := range []*os.File{os.Stdout, os.Stderr} {
-			_, _ = io.Copy(stream, io.NewSectionReader(output[i], 0, 1<<63-1))
+			if _, e := io.Copy(stream, io.NewSectionReader(output[i], 0, 1<<63-1)); e != nil && copyErr == nil {
+				copyErr = e
+			}
 		}
 		if err == nil {
+			if copyErr != nil {
+				return 1
+			}
 			return 0
 		}
 		return exitCode(err)

@@ -138,8 +138,9 @@ func workers(ctx context.Context, opts options, p parsed) (int, error) {
 		if err := config.Save(); err != nil {
 			return 0, err
 		}
-		// A keeper that does not answer ends by itself when idle.
-		_, _ = fleet.Disconnect()
+		if _, err := fleet.Disconnect(); err != nil {
+			return 0, report.As("network", "The sessions close by themselves when idle", err)
+		}
 		return show(config, p.json)
 	case "workers set":
 		opts.names = strings.Join(p.args, ",")

@@ -111,7 +111,7 @@ var commands = []command{
 		{Name: "--rustc", Type: "path", Description: "Save an absolute Rust compiler executable for Cargo"}, jsonOption}, result: workerReport{}, errors: []string{"config", "internal"}},
 	{name: "workers check", about: "Connect and compare compilers", effects: idempotent, options: []option{jsonOption}, result: workerReport{}, errors: []string{"config", "not_found", "internal"}},
 	{name: "workers disconnect", about: "Close sessions kept open between builds", effects: idempotent, options: []option{jsonOption}, result: closedReport{}, errors: []string{"network"}},
-	{name: "workers clear", about: "Forget the selection and disconnect", effects: idempotent, options: []option{jsonOption}, result: workerReport{}, errors: []string{"internal"}},
+	{name: "workers clear", about: "Forget the selection and disconnect", effects: idempotent, options: []option{jsonOption}, result: workerReport{}, errors: []string{"network", "internal"}},
 	{name: "cache stats", about: "Show the location and size of the cache", effects: readOnly, options: []option{cacheWorker, jsonOption}, result: cacheReport{}, errors: []string{"config", "network", "internal"}},
 	{name: "cache verify", about: "Check every entry and remove damaged ones", effects: idempotent, options: []option{jsonOption}, result: cacheReport{}, errors: []string{"internal"}},
 	{name: "cache prune", about: "Remove the least recently used results above a size", effects: idempotent, options: []option{
