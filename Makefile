@@ -58,7 +58,7 @@ check:
 		echo 'make check: gofmt these files' >&2; \
 		exit 1; \
 	fi
-	@if command -v zig >/dev/null; then zig fmt --check scripts internal/zig internal/shim examples; else echo "skip zig fmt: zig is not on PATH"; fi
+	@if command -v zig >/dev/null; then zig fmt --check scripts internal/zig internal/shim examples && zig fmt --check --ast-check --exclude scripts/projectcheck/build.zig scripts internal/zig internal/shim examples; else echo "skip zig fmt: zig is not on PATH"; fi
 	scripts/headless.sh $(GO) mod tidy -diff
 	scripts/headless.sh $(GO) vet ./...
 	scripts/headless.sh env GOOS=linux GOARCH=arm64 $(GO) vet ./...
