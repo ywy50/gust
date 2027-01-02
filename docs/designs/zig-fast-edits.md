@@ -167,4 +167,4 @@ No speed is claimed. This protocol is committed before the first timed run, and 
 
 - **Starting the compiler in the background after a clean build.** It would make the first edit fast too, at the cost of a second compile that may never be used.
 - **Libraries, objects and programs with C code.** Zig does not update native inputs.
-- **Retire this** once `zig build` [keeps its own compiler](../research/incremental-builds.md#zig-keeps-and-expands-incremental-builds) without `--watch`.
+- **Retire this** once `zig build` [keeps its own compiler](../research/incremental-builds.md#zig-keeps-and-expands-incremental-compilation) without `--watch`.
