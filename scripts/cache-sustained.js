@@ -171,6 +171,7 @@ if(page==='sustained'){
     byId('workload-link').href='?tab=sustained&trial='+profile.trial;
     byId('load-rebuild').href='?tab=rebuilds&trial='+profile.trial;
     byId('load-rebuild').hidden=!runs.some(r=>r.replay?.[2]?.verified);
+    byId('load-copies').hidden=!runs.some(r=>r.inventory?.recovery);
     byId('load-rebuild').textContent='Check how many of these same worker programs came back from cache';
     byId('workload-note').textContent=parserTask(profile);
     byId('load-source').innerHTML=parserSources(profile);

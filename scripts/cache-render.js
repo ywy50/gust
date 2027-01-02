@@ -400,4 +400,3 @@ function reveal(){
   target.scrollIntoView();
 }
 onhashchange=reveal;
-reveal();

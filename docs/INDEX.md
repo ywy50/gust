@@ -181,6 +181,7 @@ Primary-source notes with dates and takeaways for Gust.
 - [What Zig compiled](reports/zig-workloads.md) · [Source bytes and lines per program and project](reports/zig-workloads.md#source-size) · [What each comparison tests](reports/zig-workloads.md#what-the-comparisons-test)
 - [8,192 Zig programs with 66-field JSON parsers](reports/json-66.md) · [Five-machine measurements](https://ywy50.github.io/gust/?tab=sustained&trial=8) · [Rebuilding the same 8,192 programs](https://ywy50.github.io/gust/?tab=rebuilds&trial=8)
 - [Rebuilding the same code](reports/large-programs.md#rebuilding-the-309-programs) · [Which worker returned each program?](https://ywy50.github.io/gust/?tab=rebuilds&trial=7) · [Reproduce the comparison](reports/worker-cache-discovery.md#rebuild-the-same-inputs)
+- [Checking the files on each worker before rebuilding](reports/worker-copy-check.md) · [Available programs reused](https://ywy50.github.io/gust/?tab=cache#availability) · [Per-program CSV and timings](https://ywy50.github.io/gust/?tab=rebuilds#verified-copies) · [Definitions and controls](designs/sustained-compilation.md#measure-copies-independently-before-a-rebuild)
 
 - [What happened when four workers joined a timed 8,192-program build?](reports/live-load.md)
 

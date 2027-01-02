@@ -48,7 +48,7 @@ We checked the first and third build of each trial again. On the first builds wi
 
 The [newer experiments](https://ywy50.github.io/gust/?tab=rebuilds) match each numbered program on the same input and revision. Among programs whose first accepted result came from a worker, count a recovery when **any** worker returns the program from cache. Show new local and worker compilations separately. Track hits on programs originally supplied by the client in a different group. A worker can save a copy even if the client wins a race. The six supporting jobs are excluded from the program comparison and included in whole-build totals.
 
-Previously supplying a program does not prove a worker still has it, is reachable or should win a scheduling decision. Entries can disappear and local compilation can be faster. A free client can start before opening a gateway. Measuring every available opportunity requires an independent record of valid copies and scheduling eligibility at the decision, including copies Gust did not request. The current data cannot establish that upper bound or prove an optimal placement.
+Previously supplying a program does not prove a worker still has it, is reachable or should win a scheduling decision. Entries can disappear and local compilation can be faster. A free client can start before opening a gateway. The [separate check of all four worker stores](worker-copy-check.md) measures which numbered programs had a verified copy just before rebuilding. It includes programs Gust never requested. It cannot establish availability at the exact scheduling decision or prove an optimal placement.
 
 ### Clean checkout after building the same code
 
