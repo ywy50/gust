@@ -232,10 +232,6 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		reply.ReplySize = replyFile.Size
 	}
 	reply.Spare = c.spare
-	c.choosePush(&reply, replyFile)
-	if err := c.send(reply); err != nil {
-		return err
-	}
 	resolveBases := func(packed []byte) []string {
 		var out []string
 		seen := make(map[string]bool)
@@ -247,29 +243,38 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		}
 		return out
 	}
-	writeFiles := func(withReply bool, indexes []int, replyBases, bases []byte) error {
-		if withReply {
-			if err := c.writeOutputData(s, replyData, replyFile, resolveBases(replyBases)); err != nil {
-				return err
-			}
+	replyBases, bases := resolveBases(c.extras.ReplyBases), resolveBases(c.extras.Bases)
+	write := func(idx int) error {
+		if idx < 0 {
+			return c.writeOutputData(s, replyData, replyFile, replyBases)
 		}
-		if len(indexes) > 0 {
-			held := resolveBases(bases)
-			for _, idx := range indexes {
-				f := reply.Result.Files[idx]
-				if data, ok := snapshots[f.Hash]; ok {
-					if err := c.writeOutputData(s, data, f, held); err != nil {
-						return err
-					}
-					delete(snapshots, f.Hash)
-				} else if err := c.writeOutputBlob(s, s.Blob(f.Hash), f, held); err != nil {
-					return err
-				}
-			}
+		f := reply.Result.Files[idx]
+		if data, ok := snapshots[f.Hash]; ok {
+			delete(snapshots, f.Hash)
+			return c.writeOutputData(s, data, f, bases)
 		}
-		return c.out.Flush()
+		return c.writeOutputBlob(s, s.Blob(f.Hash), f, bases)
 	}
-	if err := writeFiles(reply.PushReply, reply.Push, c.extras.ReplyBases, c.extras.Bases); err != nil {
+	encoded, err := c.encodeOutputs(&reply, replyFile, write)
+	if err != nil {
+		return err
+	}
+	if err := c.send(reply); err != nil {
+		return err
+	}
+	if reply.PushReply {
+		if _, err := c.out.Write(encoded[-1]); err != nil {
+			return err
+		}
+		delete(encoded, -1)
+	}
+	for _, idx := range reply.Push {
+		if _, err := c.out.Write(encoded[idx]); err != nil {
+			return err
+		}
+		delete(encoded, idx)
+	}
+	if err := c.out.Flush(); err != nil {
 		return err
 	}
 
@@ -292,7 +297,22 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		seenIdx[idx] = true
 	}
 
-	return writeFiles(fetch.NeedReply, fetch.Need, fetch.ReplyBases, fetch.Bases)
+	replyBases, bases = resolveBases(fetch.ReplyBases), resolveBases(fetch.Bases)
+	need := fetch.Need
+	if fetch.NeedReply {
+		need = append([]int{-1}, need...)
+	}
+	for _, idx := range need {
+		if data, ok := encoded[idx]; ok {
+			if _, err := c.out.Write(data); err != nil {
+				return err
+			}
+			delete(encoded, idx)
+		} else if err := write(idx); err != nil {
+			return err
+		}
+	}
+	return c.out.Flush()
 }
 
 func validBlob(s *store.Store, f store.File) bool {

@@ -306,6 +306,8 @@ func TestWorkerRoundTrips(t *testing.T) {
 			t.Helper()
 			if got := f.measure(call); got != trips {
 				t.Errorf("%s: %.2f round trips, expected %.0f", name, got, trips)
+			} else {
+				t.Logf("%s: %.0f", name, got)
 			}
 		}
 		job := func() { f.compile() }
@@ -341,7 +343,7 @@ func TestWorkerRoundTrips(t *testing.T) {
 			}
 		})
 		f.write("main.zig", "again")
-		f.outputs(map[string][]byte{"unit.o": noise(1, 300<<10), "unit.h": noise(2, 90<<10), "unit.pdb": noise(3, 200<<10)})
+		f.outputs(map[string][]byte{"unit.o": noise(1, 100<<10), "unit.h": noise(2, 60<<10), "unit.pdb": noise(3, 40<<10)})
 		want("several outputs", 1, job)
 
 		// A project larger than the speculative limit, with one edited file.
@@ -355,11 +357,17 @@ func TestWorkerRoundTrips(t *testing.T) {
 		f.write("main.zig", source.String())
 		f.outputs(map[string][]byte{"unit.o": []byte("object 4")})
 		want("more new input than the limit", 2, job)
-		f.write("part7.bin", "edited")
+		f.write("part7.bin", "an edit")
 		f.outputs(map[string][]byte{"unit.o": []byte("object 5")})
 		want("one edit in a large project", 1, job)
-		f.write("part8.bin", "edited")
+		f.write("part8.bin", "another edit")
 		f.outputs(map[string][]byte{"unit.o": noise(4, 5<<20)})
-		t.Logf("output over the limit: %.2f round trips", f.measure(job))
+		// One to ask, one to fetch, and five in which the 1 MiB stream window is full.
+		want("5 MiB output", 7, job)
+		changed := noise(4, 5<<20)
+		copy(changed[2<<20:], "edited")
+		f.write("part9.bin", "one more edit")
+		f.outputs(map[string][]byte{"unit.o": changed})
+		want("small change in a 5 MiB output", 1, job)
 	})
 }

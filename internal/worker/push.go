@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"compress/flate"
@@ -20,7 +21,8 @@ import (
 const (
 	pushInputCap   = 128 << 10 // uncompressed source bytes sent with one request
 	pushInputFiles = 256
-	pushOutputCap  = 4 << 20 // uncompressed output bytes sent with one answer
+	pushOutputRaw  = 16 << 20  // uncompressed output bytes encoded before asking
+	pushOutputCap  = 256 << 10 // encoded bytes of them sent with one answer
 )
 
 type pushedFile struct {
@@ -194,28 +196,63 @@ func (c *Conn) storePushed(s *store.Store, inputs []store.File) error {
 	return nil
 }
 
-// choosePush announces outputs to send with the answer. It leaves out files
-// that the client says it holds and whatever exceeds the limit.
-func (c *Conn) choosePush(reply *answer, replyFile store.File) {
-	left := int64(pushOutputCap)
-	if replyFile.Hash != "" && replyFile.Size <= left && !hinted(c.extras.ReplyBases, replyFile.Hash) {
-		reply.PushReply = true
-		left -= replyFile.Size
+// encodeOutputs prepares outputs before asking the client, and announces those
+// that fit the limit. An output can be many megabytes and still differ from a
+// file the client holds by a few kilobytes, so only encoding tells its cost.
+// The caller keeps the others until the client has chosen. The key -1 is the
+// compiler reply. Files that the client says it holds are left out.
+func (c *Conn) encodeOutputs(reply *answer, replyFile store.File, write func(index int) error) (map[int][]byte, error) {
+	encoded := make(map[int][]byte)
+	raw := int64(pushOutputRaw)
+	encode := func(index int, f store.File) (bool, error) {
+		if f.Size > raw {
+			return false, nil
+		}
+		raw -= f.Size
+		var buf bytes.Buffer
+		out := c.out
+		c.out = bufio.NewWriterSize(&buf, 4<<10)
+		err := write(index)
+		if err == nil {
+			err = c.out.Flush()
+		}
+		c.out = out
+		if err != nil {
+			return false, err
+		}
+		encoded[index] = buf.Bytes()
+		if reply.PushBytes+int64(buf.Len()) > pushOutputCap {
+			return false, nil
+		}
+		reply.PushBytes += int64(buf.Len())
+		return true, nil
+	}
+	var err error
+	if replyFile.Hash != "" && !hinted(c.extras.ReplyBases, replyFile.Hash) {
+		if reply.PushReply, err = encode(-1, replyFile); err != nil {
+			return nil, err
+		}
 	}
 	seen := make(map[string]bool, len(reply.Result.Files))
 	for i, f := range reply.Result.Files {
-		if seen[f.Hash] || f.Size > left || hinted(c.extras.Bases, f.Hash) {
+		if seen[f.Hash] || hinted(c.extras.Bases, f.Hash) {
 			continue
 		}
 		seen[f.Hash] = true
-		reply.Push = append(reply.Push, i)
-		left -= f.Size
+		push, err := encode(i, f)
+		if err != nil {
+			return nil, err
+		}
+		if push {
+			reply.Push = append(reply.Push, i)
+		}
 	}
+	return encoded, nil
 }
 
 // checkPush rejects an announcement the worker could not have made.
 func (a answer) checkPush() error {
-	left := int64(pushOutputCap)
+	left := int64(pushOutputRaw)
 	if a.PushReply {
 		left -= a.ReplySize
 	}
@@ -228,6 +265,9 @@ func (a answer) checkPush() error {
 		last = i
 		left -= a.Result.Files[i].Size
 		valid = valid && left >= 0
+	}
+	if a.PushBytes < 0 || a.PushBytes > pushOutputCap || (a.PushBytes != 0) != (a.PushReply || len(a.Push) != 0) {
+		return errors.New("invalid files with worker answer")
 	}
 	if !valid || left < 0 || (a.PushReply || len(a.Push) != 0) && (a.Error != "" || a.Failure != "" || len(a.Need) != 0) {
 		return errors.New("invalid files with worker answer")

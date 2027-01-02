@@ -78,7 +78,8 @@ func TestPushedInputsAreChecked(t *testing.T) {
 		"too many hints":    request(t, p.Action, extras{Bases: make([]byte, (maxBasisHints+1)*prefixBytes)}, nil),
 		"too many replies":  request(t, p.Action, extras{ReplyBases: make([]byte, (maxReplyHints+1)*prefixBytes)}, nil),
 	} {
-		if s, _, err := take(wire); err == nil || s.Has(file) {
+		// Trailing bytes show up after the file itself has passed its check.
+		if s, _, err := take(wire); err == nil || s.Has(file) && !(strings.HasPrefix(name, "trailing") && validBlob(s, file)) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
@@ -96,11 +97,14 @@ func TestPushedOutputsAreChecked(t *testing.T) {
 	p := plan(t)
 	first, second := artifact("unit.o", "object"), artifact("unit.h", "header")
 	reply := zigReply(p.Version, "\x05main.zig")
-	long := zigReply(p.Version, append([]string{"\x05main.zig"}, strings.Repeat("\x01lib/std.zig\x00", 40)+"\x01lib/std.zig")...)
+	long := zigReply(p.Version, strings.Split(strings.Repeat("\x05main.zig ", 40)+"\x05main.zig", " ")...)
 	result := store.Result{Reply: reply, Files: []store.File{first, second}}
 	object, header := compressed(t, "object"), compressed(t, "header")
 	submit := func(a answer, bodies ...[]byte) (*store.Store, Outcome, []byte, error) {
 		s := testStore(t)
+		for i := range min(len(a.Push)+map[bool]int{true: 1}[a.PushReply], len(bodies)) {
+			a.PushBytes += int64(len(bodies[i]))
+		}
 		var sent bytes.Buffer
 		out, err := NewConn(bytes.NewReader(slices.Concat(packet(t, a), slices.Concat(bodies...))), &sent).Submit(s, p)
 		return s, out, sent.Bytes(), err
@@ -122,7 +126,7 @@ func TestPushedOutputsAreChecked(t *testing.T) {
 	}
 
 	big := artifact("big.o", "x")
-	big.Size = pushOutputCap
+	big.Size = pushOutputRaw
 	bad := slices.Clone(object)
 	bad[len(bad)-1] ^= 1
 	unknown := slices.Concat([]byte{blobDelta}, rawHash(t, store.Sum(nil)), []byte{1, 0})
@@ -136,6 +140,8 @@ func TestPushedOutputsAreChecked(t *testing.T) {
 		"wrong digest":      {answer{Result: result, Push: []int{0}}, compressed(t, "abject")},
 		"oversized body":    {answer{Result: result, Push: []int{0}}, compressed(t, strings.Repeat("object", 1<<15))},
 		"unknown base":      {answer{Result: result, Push: []int{0}}, unknown},
+		"wrong length":      {answer{Result: result, Push: []int{0}, PushBytes: 1}, object},
+		"too much to send":  {answer{Result: result, Push: []int{0}, PushBytes: pushOutputCap}, object},
 		"index past end":    {answer{Result: result, Push: []int{2}}, object},
 		"negative index":    {answer{Result: result, Push: []int{-1}}, object},
 		"repeated index":    {answer{Result: result, Push: []int{0, 0}}, slices.Concat(object, object)},
@@ -148,7 +154,9 @@ func TestPushedOutputsAreChecked(t *testing.T) {
 		"negative spare":    {answer{Result: result, Spare: -1}, nil},
 	} {
 		s, _, _, err := submit(c.answer, c.body)
-		if err == nil || errors.Is(err, ErrAction) || s.Has(first) {
+		// A wrong length shows up after the output itself has passed its check.
+		kept := err != nil && s.Has(first) && !(strings.Contains(err.Error(), "invalid length") && validBlob(s, first))
+		if err == nil || errors.Is(err, ErrAction) || kept {
 			t.Errorf("%s: accepted or kept the stream: %v", name, err)
 		}
 	}

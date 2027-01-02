@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -81,6 +82,7 @@ type answer struct {
 	ReplySize             int64         `json:",omitempty"`
 	Push                  []int         `json:",omitempty"` // indexes of outputs that follow
 	PushReply             bool          `json:",omitempty"` // the reply follows first
+	PushBytes             int64         `json:",omitempty"` // encoded length of what follows
 	Spare                 int64         `json:",omitempty"` // input bytes sent unasked that the worker had
 	Queue, Compile, Stage time.Duration `json:",omitempty"`
 }
@@ -1058,6 +1060,7 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 	out.SpareSent = response.Spare
 	out.Sent += pushed - response.Spare
 
+	before := c.inBytes()
 	reply := response.Result.Reply
 	var replyFile store.File
 	needReply := false
@@ -1108,6 +1111,9 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 			return out, err
 		}
 	}
+	if c.inBytes()-before != response.PushBytes {
+		return out, errors.New("invalid length of files with worker answer")
+	}
 	out.Receive += time.Since(start)
 
 	seenHash := make(map[string]bool, len(response.Result.Files))
@@ -1130,10 +1136,12 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 	if needReply {
 		fetch.NeedReply = true
 		fetch.ReplyBases, allowedReplyBases = basisFor(s).candidates(s, meta, []store.File{replyFile}, maxReplyHints)
+		maps.Copy(allowedReplyBases, heldReplies) // It may be encoded already.
 	}
 	if len(needIdx) > 0 {
 		fetch.Need = needIdx
 		fetch.Bases, allowedBases = basisFor(s).candidates(s, meta, needFiles, maxBasisHints)
+		maps.Copy(allowedBases, heldFiles)
 	}
 	start = time.Now()
 	if err := c.send(fetch); err != nil {
