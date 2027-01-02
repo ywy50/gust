@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +53,7 @@ func TestPortableCLink(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const zigRoot = "extern fn run() c_int;\npub fn main() u8 { return if (run() == 0) 0 else 1; }\n"
 	write("src/main.c", `/* A comment
    over two lines. */
 #include <stdio.h>
@@ -70,7 +70,7 @@ func TestPortableCLink(t *testing.T) {
 #define EXTRA 0
 #endif
 extern int half, archived(void), fromzig(void);
-int main(void) { return printf("%d %d %d %d\\n", VALUE + EXTRA, half, archived(), fromzig()) < 0; }
+int run(void) { return printf("%d %d %d %d\\n", VALUE + EXTRA, half, archived(), fromzig()) < 0; }
 `)
 	write("src/config.h", "#if VARIANT == 1\n#define VALUE_HEADER <parts/one.h>\n#else\n#define VALUE_HEADER \"two.h\"\n#endif\n")
 	write("include/parts/one.h", "#define VALUE 1\n")
@@ -78,7 +78,7 @@ int main(void) { return printf("%d %d %d %d\\n", VALUE + EXTRA, half, archived()
 	write("first/unused.h", "#error unrelated\n")
 	write("src/half.S", "#include \"half.h\"\n.data\n.globl half\nhalf: .long HALF\n")
 	write("src/half.h", "#define HALF 7\n")
-	write("src/extra.zig", "export fn fromzig() c_int { return 9; }\n")
+	write("src/extra.zig", zigRoot+"export fn fromzig() c_int { return 9; }\n")
 	write("lib/archived.c", "int archived(void) { return 5; }\n")
 	plain := func(args ...string) {
 		t.Helper()
@@ -118,7 +118,7 @@ int main(void) { return printf("%d %d %d %d\\n", VALUE + EXTRA, half, archived()
 		{"bundled", "ReleaseSmall", "first/features.h", "#include_next <features.h>\n#define EXTRA 200\n", "212 7 5 9\n"},
 		{"remove", "ReleaseSmall", "first/parts/one.h", "", "211 7 5 9\n"},
 		{"assembly", "ReleaseSmall", "src/half.h", "#define HALF 8\n", "211 8 5 9\n"},
-		{"zig", "ReleaseSmall", "src/extra.zig", "export fn fromzig() c_int { return 10; }\n", "211 8 5 10\n"},
+		{"zig", "ReleaseSmall", "src/extra.zig", zigRoot + "export fn fromzig() c_int { return 10; }\n", "211 8 5 10\n"},
 	} {
 		if phase.text != "" {
 			write(phase.file, phase.text)

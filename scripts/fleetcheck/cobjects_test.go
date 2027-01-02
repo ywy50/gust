@@ -105,7 +105,7 @@ func TestCDirectRefusesBadBuilds(t *testing.T) {
 echo '{"event":"summary","remote":1}' >&2
 `, store.Sum(nil))
 	local := fmt.Sprintf(`case "$*" in
-  *" -I .") echo original >direct.o; echo '{"event":"local","command":"build-obj","name":"unit0","key":"%s"}' >&2; echo '{"event":"summary","local":1}' >&2; exit 0 ;;
+  *" -L .") echo original >direct.o; echo '{"event":"local","command":"build-obj","name":"unit0","key":"%s"}' >&2; echo '{"event":"summary","local":1}' >&2; exit 0 ;;
 esac
 `, store.Sum(nil))
 	for _, tc := range []struct{ label, zig, gust, want string }{
