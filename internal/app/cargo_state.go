@@ -6,12 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"gust/internal/fleet"
@@ -34,25 +35,41 @@ func openRustStates(cache string) (*rustStates, error) {
 	if err := os.MkdirAll(r.dir, 0700); err != nil {
 		return nil, err
 	}
-	var id [32]byte
-	_, _ = rand.Read(id[:])
-	path := filepath.Join(r.dir, "client")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err == nil {
-		_, err = f.WriteString(hex.EncodeToString(id[:]))
-		err = errors.Join(err, f.Close())
-	}
-	if err != nil && !errors.Is(err, fs.ErrExist) {
-		return nil, err
-	}
-	data, err := os.ReadFile(path)
+	// Builds that start together must agree on one number.
+	lock, err := os.OpenFile(filepath.Join(r.dir, "client.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
 	}
-	if r.client = string(data); !store.ValidHash(r.client) {
-		return nil, fmt.Errorf("damaged client number in %s", path)
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return nil, err
+	}
+	if r.readClient() == nil {
+		return r, nil
+	}
+	// The workers delete what they kept for a damaged number because of its age.
+	var id [32]byte
+	_, _ = rand.Read(id[:])
+	r.client = hex.EncodeToString(id[:])
+	if err := store.Atomic(filepath.Join(r.dir, "client"), 0600, func(out io.Writer) error {
+		_, err := io.WriteString(out, r.client)
+		return err
+	}); err != nil {
+		return nil, err
 	}
 	return r, nil
+}
+
+func (r *rustStates) readClient() error {
+	data, err := os.ReadFile(filepath.Join(r.dir, "client"))
+	if err != nil {
+		return err
+	}
+	if !store.ValidHash(string(data)) {
+		return errors.New("damaged client number")
+	}
+	r.client = string(data)
+	return nil
 }
 
 func (r *rustStates) worker(key string) string {
@@ -61,7 +78,10 @@ func (r *rustStates) worker(key string) string {
 }
 
 func (r *rustStates) set(key, worker string) error {
-	return os.WriteFile(filepath.Join(r.dir, key), []byte(worker), 0600)
+	return store.Atomic(filepath.Join(r.dir, key), 0600, func(out io.Writer) error {
+		_, err := io.WriteString(out, worker)
+		return err
+	})
 }
 
 // prune forgets crates whose state the worker has deleted because of its age.
@@ -80,21 +100,29 @@ func (r *rustStates) records() []os.DirEntry {
 
 // forgetRustStates deletes this client's incremental state from every worker
 // that the client remembers. It must run while the workers are still enrolled.
-func forgetRustStates(ctx context.Context) error {
+// Whatever goes wrong here, the workers delete the state because of its age.
+func forgetRustStates(ctx context.Context) {
+	warn := func(format string, args ...any) {
+		fmt.Fprintf(os.Stderr, "gust: "+format+". Workers delete it after %d days without use, at their next Rust build\n",
+			append(args, rustcompile.StateAge/(24*time.Hour))...)
+	}
 	cache, err := store.UserDir()
 	if err != nil {
-		return err
+		warn("could not find the record of Rust compiler state on workers: %v", err)
+		return
 	}
-	if _, err := os.Stat(rustStateDir(cache)); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	r, err := openRustStates(cache)
-	if err != nil {
-		return err
-	}
+	r := &rustStates{dir: rustStateDir(cache)}
 	workers := map[string]bool{}
 	for _, entry := range r.records() {
-		workers[r.worker(entry.Name())] = true
+		if name := r.worker(entry.Name()); name != "" {
+			workers[name] = true
+		}
+	}
+	if len(workers) != 0 {
+		if err := r.readClient(); err != nil {
+			warn("could not delete Rust compiler state on workers: %v", err)
+			clear(workers)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -113,10 +141,11 @@ func forgetRustStates(ctx context.Context) error {
 	wg.Wait()
 	if len(failed) != 0 {
 		slices.Sort(failed)
-		fmt.Fprintf(os.Stderr, "gust: could not delete Rust compiler state on %s. It is deleted there after %d days without use, at the next Rust build\n",
-			strings.Join(failed, ", "), rustcompile.StateAge/(24*time.Hour))
+		warn("could not delete Rust compiler state on %s", strings.Join(failed, ", "))
 	}
-	return os.RemoveAll(r.dir)
+	if err := os.RemoveAll(r.dir); err != nil {
+		warn("could not delete the record of Rust compiler state on workers: %v", err)
+	}
 }
 
 func (e event) stateNote() string {

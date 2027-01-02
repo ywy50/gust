@@ -116,6 +116,9 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 | Two jobs want the same state | The first one uses it. The second compiles in full |
 | Compile error | The client shows its own compiler's messages, as today. The state is kept |
 | Build cancelled during a compile | The worker deletes the state |
+| The client's number is damaged, for example after a full disk | The next build creates a new number, and crates compile in full once. Workers delete the old state because of its age |
+| Kept state on a worker is damaged | The worker deletes it at the next check of the limits, or when a job asks for it |
+| `gust workers clear` cannot delete state | It prints a warning and still forgets the workers |
 | Source edited during a compile | The result is discarded, as today. The state stays valid, because rustc compares it with the source each time |
 
 ## Implementation steps

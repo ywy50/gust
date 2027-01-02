@@ -178,3 +178,47 @@ func TestStateLimits(t *testing.T) {
 		t.Error("disk limit", err)
 	}
 }
+
+// A damaged directory has no size, so it must not escape the limits.
+func TestSweepDropsDamagedStates(t *testing.T) {
+	s, client := stateStore(t), store.Sum(nil)
+	good := Action{Args: []string{"good"}}
+	keepState(t, s, client, good, "x")
+	dir := filepath.Join(stateRoot(s), client)
+	var damaged []string
+	for _, name := range []string{"empty record", "broken record", "no record", "record is a directory"} {
+		a := Action{Args: []string{name}}
+		keepState(t, s, client, a, "x")
+		path := filepath.Join(dir, a.StateKey())
+		record := filepath.Join(path, "state.json")
+		err := os.Remove(record)
+		switch {
+		case err != nil:
+		case name == "empty record":
+			err = os.WriteFile(record, nil, 0600)
+		case name == "broken record":
+			err = os.WriteFile(record, []byte("{"), 0600)
+		case name == "record is a directory":
+			err = os.Mkdir(record, 0700)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		damaged = append(damaged, path)
+	}
+	// Files that nobody put there must not stop the others from being checked.
+	for _, path := range []string{filepath.Join(stateRoot(s), "0-stray"), filepath.Join(dir, "0-stray")} {
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = SweepStates(s, time.Now())
+	for _, path := range damaged {
+		if _, err := os.Lstat(path); err == nil {
+			t.Errorf("damaged state survived: %s", path)
+		}
+	}
+	if !HasKept(s, client, good) {
+		t.Error("intact state was deleted")
+	}
+}

@@ -154,12 +154,14 @@ func dropState(path string) error {
 	err = syscall.Rename(path, own)
 	if errors.Is(err, fs.ErrNotExist) {
 		err = nil
+	} else if err != nil {
+		err = os.RemoveAll(path)
 	}
 	return errors.Join(err, os.RemoveAll(own))
 }
 
 // SweepStates deletes the oldest states beyond the limits, and what jobs that
-// were killed left behind.
+// were killed left behind. One entry it cannot delete does not stop it.
 func SweepStates(s *store.Store, now time.Time) error {
 	clients, err := os.ReadDir(stateRoot(s))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -175,11 +177,13 @@ func SweepStates(s *store.Store, now time.Time) error {
 	}
 	var all []kept
 	var total int64
+	var failed []error
 	for _, client := range clients {
 		dir := filepath.Join(stateRoot(s), client.Name())
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return err
+			failed = append(failed, err)
+			continue
 		}
 		for _, entry := range entries {
 			path := filepath.Join(dir, entry.Name())
@@ -189,14 +193,17 @@ func SweepStates(s *store.Store, now time.Time) error {
 			}
 			if strings.HasPrefix(entry.Name(), "busy-") {
 				if now.Sub(info.ModTime()) > stateAbandoned {
-					if err := os.RemoveAll(path); err != nil {
-						return err
-					}
+					failed = append(failed, os.RemoveAll(path))
 				}
 				continue
 			}
 			r, err := readState(path)
 			if err != nil {
+				// Keep publishes a complete directory. Without a record it is
+				// damaged, unless another job has just taken it.
+				if _, gone := os.Lstat(path); !errors.Is(gone, fs.ErrNotExist) {
+					failed = append(failed, dropState(path))
+				}
 				continue
 			}
 			all = append(all, kept{path, info.ModTime(), r.Bytes})
@@ -214,13 +221,11 @@ func SweepStates(s *store.Store, now time.Time) error {
 	for i, k := range all {
 		used += k.bytes
 		if i >= stateCount || used > limit || now.Sub(k.used) > StateAge {
-			if err := dropState(k.path); err != nil {
-				return err
-			}
+			failed = append(failed, dropState(k.path))
 			used -= k.bytes
 		}
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
 // ForgetStates deletes everything kept for one client.
