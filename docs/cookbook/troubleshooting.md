@@ -47,6 +47,7 @@ C-code `local` messages beginning with `not cached` (output used, not stored):
 | `… changed around the time of the build` | None unless rewritten every build |
 | `the result contains the time of the build` | Remove `__DATE__`/`__TIME__`/`__TIMESTAMP__` |
 | `… includes files through the assembler` / `… uses a macro in __has_include` | Inputs cannot be enumerated |
+| `computed include macro …` / `computed include directive` | Include the header by name, or through a macro that is just `"name.h"` or `<name.h>` |
 | `foreign inputs were not observed` | None; the worker result is used, and a later local compile can cache it |
 
 ## Nothing runs on the workers
