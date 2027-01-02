@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
 - `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
 
 ## 0.10.3 - 2027-01-03
