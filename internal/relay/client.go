@@ -164,6 +164,9 @@ func (c *Client) Open(ctx context.Context, r Request) (*Stream, bool, error) {
 // OpenWithHello queues one source-free greeting while the command starts.
 // The server installs the receive window before launching the command.
 func (c *Client) OpenWithHello(ctx context.Context, r Request, greeting []byte) (*Stream, bool, error) {
+	if ctx.Err() != nil {
+		return nil, false, context.Cause(ctx)
+	}
 	if len(greeting) > maxData {
 		return nil, false, errors.New("relay greeting exceeds one data frame")
 	}

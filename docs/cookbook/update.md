@@ -18,13 +18,24 @@ gust update --check
 
 ## Install a release
 
-Updates to the latest stable release (keeps newer local versions; dev/dirty builds require `--version`; explicit tags also allow downgrades; older releases without `gust update` can upgrade via [release-install.sh](../../RELEASES.md#install-a-verified-binary)):
+Updates to the latest stable release (keeps newer local versions; [development builds](#replace-a-development-build), including builds with uncommitted changes, require `--version`; explicit tags also allow downgrades; older releases without `gust update` can upgrade via [release-install.sh](../../RELEASES.md#install-a-verified-binary)):
 
 ```sh
 gust update
 gust version
 gust update --version v0.5.0
 ```
+
+## Replace a development build
+
+A plain `gust update` never replaces a Gust you built yourself. It changes nothing, exits with code 2 and prints the command that installs the latest release:
+
+```text
+gust: Not updated: this is a development build (3872b4cd9b7b). To replace it with v0.10.3, run:
+      gust update --version v0.10.3
+```
+
+With `--json`, the error's `hint` contains only that command. `gust update --check` also names the development build and prints the command, but exits with code 0 because the check succeeded.
 
 ## Use a local package
 

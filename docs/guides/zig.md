@@ -113,6 +113,8 @@ A `local` or `pass` event can be expected even for independent jobs. Host librar
 
 With `-fincremental`, Zig compiles everything itself. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
 
+After an edit, a worker compiles the whole program, library or object that contains it. Only the Zig compiler on your own machine can redo just the changed code, with `-fincremental`. See [what an edit recompiles](../contracts/languages.md#what-an-edit-recompiles).
+
 Use this pattern for components with a small, stable interface. Generic functions and compile-time Zig types need their definitions available during compilation. Keep them in imported modules or expose a concrete, ABI-compatible function. Separate objects can reduce cross-module optimization and add transfer and linking costs. Measure a representative clean build and an edit before keeping the split.
 
 For everyday builds, `gust zig build` can reuse a worker copy before choosing where to compile. [Try changing the route and cache contents](https://ywy50.github.io/gust/?tab=routing) to follow `add.o` through a client hit, worker lookup, new compilation or retry.
