@@ -325,7 +325,11 @@ func TestWorkerRoundTrips(t *testing.T) {
 			f.pool.mu.Unlock()
 			real.machine.client, real.machine.t = h.machine.client, h.machine.t
 		}
-		want("first job on a new stream", 2, job)
+		want("first job on a new stream", 2, func() {
+			if out := f.compile(); out.Connect != f.trip {
+				t.Errorf("connecting took %v, expected %v", out.Connect, f.trip)
+			}
+		})
 		f.write("main.zig", "edited")
 		f.outputs(map[string][]byte{"unit.o": []byte("object 2")})
 		want("later job with new input and output", 1, job)

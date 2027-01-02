@@ -917,9 +917,13 @@ type Outcome struct {
 
 // Submit serializes one action; workers may fetch only declared action hashes.
 func (c *Conn) Submit(s *store.Store, p zig.Plan) (Outcome, error) {
-	return c.submit(s, p.Action, p.Dir, p.Files, func(result store.Result) error {
+	connect := c.ConnectTime
+	c.ConnectTime = 0
+	out, err := c.submit(s, p.Action, p.Dir, p.Files, func(result store.Result) error {
 		return checkReply(p.Action, result.Reply)
 	})
+	out.Connect = connect
+	return out, err
 }
 
 func (c *Conn) SubmitRust(s *store.Store, a rustcompile.Action) (Outcome, error) {
