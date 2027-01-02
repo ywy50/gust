@@ -1,10 +1,23 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="Gust shares a build between your computer and others, and keeps finished files so nobody compiles them twice. See how it works and what we measured.">
 <title>How Gust works</title>
+<meta name="description" content="Gust spreads a build over your computer and others, and reuses files that are already compiled. See how it works.">
+<!-- Chat apps read only the first part of the page, so these stay above the styles. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gust">
+<meta property="og:title" content="Gust: share your build with other computers">
+<meta property="og:description" content="Gust spreads a build over your computer and others, and reuses files that are already compiled. See how it works.">
+<meta property="og:url" content="https://ywy50.github.io/gust/">
+<meta property="og:image" content="https://ywy50.github.io/gust/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Your computer shares a build with two workers">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1d2b33;--muted:#566670;--line:#dde4e8;--soft:#f5f8f9;--link:#0b5c8a;--client:#3f74c4;--worker:#0a8a74;--miss:#d9dfe3;--bad:#a24412}
@@ -361,6 +374,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 }
 @media print{button,select,.top nav{display:none}*{print-color-adjust:exact}}
 </style>
+</head>
+<body>
 
 <header>
  <div class="top"><div class="wrap">
@@ -1074,4 +1089,5 @@ const data=/*observations*/;
 /*render*/
 /*routing*/
 </script>
+</body>
 </html>
