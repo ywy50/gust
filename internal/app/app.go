@@ -569,6 +569,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 	}
 	var facts []zig.Fact
 	var doubt error
+	var observed bool
 	isolate := p.IsolateC()
 	local := func(ctx context.Context) (store.Result, error) {
 		job := p
@@ -584,6 +585,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 			var result store.Result
 			var err error
 			result, facts, doubt, err = job.CompileForeign(ctx, b.tool, b.store)
+			observed = err == nil
 			return result, err
 		}
 		return job.Compile(ctx, b.tool, b.dir, job.Cache, b.store)
@@ -627,6 +629,10 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 			err = b.store.Save(key, done.Result)
 		case doubt != nil:
 			reason = "not cached: " + doubt.Error()
+		case !observed:
+			// Remote and discovered results skip the local Observe pass.
+			// Empty notes would match every later Recall.
+			reason = "not cached: foreign inputs were not observed"
 		default:
 			err = p.Remember(b.store, facts, done.Result)
 		}
