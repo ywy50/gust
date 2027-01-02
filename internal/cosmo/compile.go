@@ -50,44 +50,42 @@ type inputDigest struct {
 // Run caches or replays one Cosmopolitan compile via s (unsupported/failed calls pass through verbatim).
 func Run(ctx context.Context, s *store.Store, dir, exe string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, Outcome) {
 	start := time.Now()
+	pass := func(name, reason string) (int, Outcome) {
+		return passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr),
+			Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: reason}
+	}
 	driver, ok := Identify(exe)
 	if !ok {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: filepath.Base(exe), Duration: time.Since(start), Reason: "not a Cosmopolitan compiler"}
+		return pass(filepath.Base(exe), "not a Cosmopolitan compiler")
 	}
 	inv, err := Parse(driver, dir, args, env)
 	if err != nil {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: driver.Name, Duration: time.Since(start), Reason: err.Error()}
+		return pass(driver.Name, err.Error())
 	}
 	name := filepath.Base(inv.SourceArg)
 	if color := colorFlag(args, env, stderr); color != "" {
 		args = append(slices.Clone(args), color)
 		if inv, err = Parse(driver, dir, args, env); err != nil {
-			return passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr), Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: err.Error()}
+			return pass(name, err.Error())
 		}
 	}
 	if err := checkOutputDestinations(inv); err != nil {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: err.Error()}
+		return pass(name, err.Error())
 	}
 
 	toolID, err := Fingerprint(s.Dir, exe, driver, inv.CXX, inv.UseClang)
 	if err != nil {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: err.Error()}
+		return pass(name, err.Error())
 	}
 	deps, err := Discover(ctx, exe, inv, env)
 	if err != nil {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: err.Error()}
+		return pass(name, err.Error())
 	}
 	// A project can live beside the toolchain, so exempt only its headers.
 	ownHeaders := filepath.Join(filepath.Dir(filepath.Dir(exe)), "include") + string(filepath.Separator)
 	inputs, err := hashInputs(deps, ownHeaders)
 	if err != nil {
-		code := passthrough(ctx, dir, exe, args, env, stdin, stdout, stderr)
-		return code, Outcome{Event: "pass", Name: name, Duration: time.Since(start), Reason: err.Error()}
+		return pass(name, err.Error())
 	}
 
 	key := actionKey(inv, toolID, inputs)
