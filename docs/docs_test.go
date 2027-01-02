@@ -22,6 +22,11 @@ func read(t *testing.T, name string) string {
 var link = regexp.MustCompile(`\]\(([^) ]+)\)`)
 var title = regexp.MustCompile(`(?m)^#+ (.+)$`)
 var punctuation = regexp.MustCompile("[^a-z0-9_ -]")
+var frontMatter = map[string]*regexp.Regexp{
+	"kind":     regexp.MustCompile(`(?m)^kind: [^\s]`),
+	"topic":    regexp.MustCompile(`(?m)^topic: [^\s]`),
+	"audience": regexp.MustCompile(`(?m)^audience: [^\s]`),
+}
 
 func withoutCode(text string) string {
 	var out strings.Builder
@@ -102,7 +107,7 @@ func TestHandbook(t *testing.T) {
 			return nil
 		}
 		for _, key := range []string{"kind", "topic", "audience"} {
-			if !regexp.MustCompile("(?m)^" + key + ": [^\\s]").MatchString(parts[1]) {
+			if !frontMatter[key].MatchString(parts[1]) {
 				t.Errorf("%s needs %s", path, key)
 			}
 		}

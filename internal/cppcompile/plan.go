@@ -278,6 +278,31 @@ type Planner struct {
 	facts map[string]fact
 	// macros holds the results of uses by file and macro name.
 	macros map[string]use
+	// useRE and defineRE hold compiled patterns keyed by macro name.
+	useRE, defineRE map[string]*regexp.Regexp
+}
+
+// compiled returns a cached pattern. The expression depends on the macro name,
+// so each name is compiled once for this Planner.
+func (pl *Planner) compiled(cache *map[string]*regexp.Regexp, name, expr string) *regexp.Regexp {
+	pl.mu.Lock()
+	if re := (*cache)[name]; re != nil {
+		pl.mu.Unlock()
+		return re
+	}
+	pl.mu.Unlock()
+	re := regexp.MustCompile(expr)
+	pl.mu.Lock()
+	if *cache == nil {
+		*cache = make(map[string]*regexp.Regexp)
+	}
+	if existing := (*cache)[name]; existing != nil {
+		re = existing
+	} else {
+		(*cache)[name] = re
+	}
+	pl.mu.Unlock()
+	return re
 }
 
 func (pl *Planner) fact(path string) (fact, error) {
@@ -696,8 +721,8 @@ type origin struct {
 	fact
 }
 
-var definitionOf = func(name string) *regexp.Regexp {
-	return regexp.MustCompile(`(?m)^[ \t]*#[ \t]*define[ \t]+` + name + `[ \t]+(<[^>\n]+>|"[^"\n]+")`)
+func (pl *Planner) definitionOf(name string) *regexp.Regexp {
+	return pl.compiled(&pl.defineRE, name, `(?m)^[ \t]*#[ \t]*define[ \t]+`+name+`[ \t]+(<[^>\n]+>|"[^"\n]+")`)
 }
 
 // queries resolves existence queries across all search dirs (active branch unknown).
@@ -747,7 +772,7 @@ func (pl *Planner) queries(args, dirs []string, read []origin, add func(string) 
 		}
 	}
 	for name := range computed {
-		pattern, found := definitionOf(name), false
+		pattern, found := pl.definitionOf(name), false
 		for _, o := range read {
 			data, err := contents(o)
 			if err != nil {
@@ -812,7 +837,7 @@ func (pl *Planner) uses(o origin, macro string) (use, error) {
 		return found, err
 	}
 	if bytes.Contains(data, []byte(macro)) {
-		pattern := regexp.MustCompile(`\b` + macro + `\b[ \t]*(\(?)[ \t]*(<[^>\n]+>|"[^"\n]+"|[A-Za-z_][A-Za-z0-9_]*)?`)
+		pattern := pl.compiled(&pl.useRE, macro, `\b`+macro+`\b[ \t]*(\(?)[ \t]*(<[^>\n]+>|"[^"\n]+"|[A-Za-z_][A-Za-z0-9_]*)?`)
 		for _, m := range pattern.FindAllSubmatchIndex(data, -1) {
 			before := data[lineStart(data, m[0]):m[0]]
 			if commented(before) || definition.Match(before) {

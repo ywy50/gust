@@ -395,7 +395,6 @@ func (c *check) uncached() error {
 
 // mistakes checks that errors and warnings look the same as without Gust.
 func (c *check) mistakes() error {
-	hidden := regexp.MustCompile(`(?m)^(gust: .*|.*(--listen=-|failed command|--seed|build command failed).*|.*[0-9]+(ms|us|s|M|G|K)\b.*)$`)
 	for _, x := range []struct{ name, text string }{
 		{"error", "int mul(int a, int b) { return missing; }\n"},
 		{"warning", "#warning careful\nint mul(int a, int b) { return a * b + 1; }\n"},
@@ -410,7 +409,7 @@ func (c *check) mistakes() error {
 				return err
 			}
 			log, err := cmd.CombinedOutput()
-			output[i], failed[i] = strings.TrimSpace(hidden.ReplaceAllString(string(log), "")), err != nil
+			output[i], failed[i] = strings.TrimSpace(hiddenLog.ReplaceAllString(string(log), "")), err != nil
 		}
 		if output[0] != output[1] || failed[0] != failed[1] || failed[0] != (x.name == "error") {
 			return fmt.Errorf("a C %s looks different with Gust\n--- Zig\n%s\n--- Gust\n%s", x.name, output[0], output[1])
@@ -422,6 +421,9 @@ func (c *check) mistakes() error {
 
 var opened = regexp.MustCompile(`^(\d+) (?:openat|open)\([^"]*"([^"]+)".*?(?:= (\d+)|<unfinished)`)
 var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*= 0`)
+var usrLib = regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`)
+var linkerLib = regexp.MustCompile(`/(libisl|libmpc|libmpfr|libgmp|libzstd|libz)\.so`)
+var hiddenLog = regexp.MustCompile(`(?m)^(gust: .*|.*(--listen=-|failed command|--seed|build command failed).*|.*[0-9]+(ms|us|s|M|G|K)\b.*)$`)
 
 // traced cross-checks strace-opened Zig files against stored notes.
 func (c *check) traced() error {
@@ -490,7 +492,7 @@ func (c *check) traced() error {
 		if st, err := os.Stat(real); err != nil || !st.Mode().IsRegular() {
 			continue
 		}
-		if !strings.HasPrefix(real, "/usr/include/") && !strings.HasPrefix(real, "/usr/local/") && !regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`).MatchString(real) && !strings.HasPrefix(real, filepath.Join(c.root, "project")+"/") {
+		if !strings.HasPrefix(real, "/usr/include/") && !strings.HasPrefix(real, "/usr/local/") && !usrLib.MatchString(real) && !strings.HasPrefix(real, filepath.Join(c.root, "project")+"/") {
 			continue
 		}
 		if strings.HasPrefix(real, lib) || strings.Contains(real, "/.zig-cache/") || strings.HasSuffix(real, ".zig") || strings.HasSuffix(real, ".zon") {
@@ -503,7 +505,7 @@ func (c *check) traced() error {
 	}
 	// Shared trace includes CC's dynamic-linker libs, which are not program inputs.
 	missing = slices.DeleteFunc(missing, func(path string) bool {
-		return regexp.MustCompile(`/(libisl|libmpc|libmpfr|libgmp|libzstd|libz)\.so`).MatchString(path)
+		return linkerLib.MatchString(path)
 	})
 	if len(missing) > 0 {
 		return fmt.Errorf("Zig opened files that the notes do not mention:\n  %s", strings.Join(missing, "\n  "))
