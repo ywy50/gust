@@ -93,6 +93,10 @@ gust cache verify
 GUST_CACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/gust-cache.XXXXXXXX") gust --trace zig build
 ```
 
+## Gust was not updated
+
+`Not updated: this is a development build` means that you run a Gust you compiled yourself, and it is still installed. Run the command below the message to [replace it with the release](update.md#replace-a-development-build).
+
 ## Report a problem
 
 Include `gust doctor` output, the command, and `--trace` output with private paths and names removed.
