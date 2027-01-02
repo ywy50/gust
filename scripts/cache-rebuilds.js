@@ -141,7 +141,7 @@ function renderInventory(loads){
     return inv?.recovery?show(inv.recovery,inv):'Pending';
   });
   const recovered=r=>r.available?fmt(r.served)+' of '+fmt(r.available)+' ('+percent(r.served/r.available)+')':'No verified copies';
-  const counts=table('Programs reused from a verified worker out of all programs with a verified copy.',head,
+  const counts=table('Programs reused from a verified copy out of all available programs.',head,
     projects.map(p=>[fmt(p.profile.size)+' programs',...pair(p,recovered)]));
   if(page==='cache'){
     byId('availability').hidden=false;

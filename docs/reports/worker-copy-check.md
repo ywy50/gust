@@ -9,7 +9,31 @@ date: 2027-01-02
 
 The [original 100 pairs](worker-cache-discovery.md#which-results-could-have-been-reused) counted completed jobs. Workers returned 551 saved results out of 16,600 jobs with discovery. That is 3.32% of all jobs and 75.58% of the 729 results workers delivered. **Neither percentage tells us how many available copies Gust found.** Those builds did not record what was on each worker.
 
-## Example from the 64-program rebuild
+## The 64-program rebuild
+
+**With discovery Gust reused 3 of 4 available programs. Without discovery it reused 0 of 7.** This agrees with the prediction for this pair. Three of the seven programs without discovery originally came from the client. The four workers had still saved copies. The client compiled all seven again.
+
+| Measurement | [Without discovery](cache-discovery/inventory-5-baseline.jsonl) | [With discovery](cache-discovery/inventory-5-candidate.jsonl) |
+| --- | ---: | ---: |
+| Original seed | 800000844 | 800000941 |
+| Verified programs on workers 1, 2, 3 and 4 | 3, 2, 1, 1 | 2, 2, 0, 0 |
+| Available programs reused | 0 of 7 | 3 of 4 |
+| Available programs recompiled on the client | 7 | 1 |
+| Numbered programs compiled on client / workers | 60 / 4 | 59 / 2 |
+| All jobs reused / compiled | 1 / 69 | 3 / 67 |
+| Plain Zig | 44.490 seconds | 49.772 seconds |
+| Gust with workers off | 44.499 seconds | 52.460 seconds |
+| Inspection outside the build clock | 1.172 seconds | 2.022 seconds |
+| Automatic, client Gust cache empty | 47.783 seconds | 42.487 seconds |
+| Automatic, client Gust cache retained | 151.35 ms | 124.60 ms |
+| Client CPU during the empty-cache rebuild | 1,058.22 seconds | 892.25 seconds |
+| Sampled worker compiler CPU | 46.37 seconds | 22.90 seconds |
+| Accepted worker jobs | 245,430 bytes | 136,811 bytes |
+| Directory messages | 0 bytes | 6,751 bytes |
+
+The single baseline hit was a supporting job, outside the 64 programs we checked. With the local Gust store retained, both versions restored all 70 jobs without requesting a worker. Relative to its own workers-off control, the automatic empty-client rebuild took 7.38% longer without discovery and 19.01% less time with discovery. These are observations after inspection and cannot establish a general speedup.
+
+### Which of the four saved programs did discovery reuse?
 
 On the [input with discovery](cache-discovery/inventory-5-candidate.jsonl), workers 1 and 2 each had two verified programs. The other workers had none. The client accepted three saved programs and compiled `part11` even though worker 2 had its exact result. That is **3 of 4 available programs**, **3 of 64 numbered programs** and **3 of 70 jobs** including supporting work. Gust recorded 36 key lookups and three successful fetches. We cannot tell whether Gust would have saved time by fetching the fourth program.
 

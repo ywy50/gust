@@ -673,14 +673,14 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   </details>
  </section>
  <section id="verified-copies" hidden>
-  <h2>How many available programs did Gust reuse?</h2>
-  <p>In a separate test we checked the files on all four workers just before rebuilding. We counted a program once if any worker had a verified copy. A hit counts here only if a worker we verified sent back its saved copy.</p>
+  <h2>How many saved programs did Gust reuse?</h2>
+  <p>We checked all four workers before a separate rebuild. A program was available if at least one worker had a verified copy. We counted it once, even if several workers had it.</p>
   <table class="plain copy-counts" id="copies-table"></table>
   <p class="note">These programs each parse 258 JSON fields. Each version ran once per project with an empty local Gust cache. The workers kept their own files. Checking them can make later reads faster.</p>
   <details id="copy-outcomes">
    <summary>Which available programs did Gust compile again?</summary>
    <div class="inside">
-    <p>The first four outcomes account for every program with a verified copy. A different worker may have gained a copy after we checked. The last row counts hits outside that set.</p>
+    <p>The first four rows cover all available programs. We credit reuse only when a worker we verified for that program returned its saved copy. Another worker may have gained a copy after inspection. The last row covers programs missing from all four caches when we checked.</p>
     <table class="plain copy-counts" id="copies-outcomes"></table>
     <button id="copies-download">Download the four checks and outcome for each program as CSV</button>
    </div>
@@ -1034,7 +1034,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section>
   <div id="answer"></div>
   <div class="scroll" tabindex="0" role="region" aria-label="Main result"><table id="summary"></table></div>
-  <p class="note">100 rebuilds per version, each with an empty local Gust store and 166 jobs. We know which fetches succeeded. <a href="#recovery">Only the newer experiments tracked individual programs.</a> See <a href="?tab=caveats">costs and limits</a>.</p>
+  <p class="note">100 rebuilds per version, each with an empty local Gust cache and 166 jobs. Later experiments tracked <a href="#recovery">which programs came back</a> and <a href="#availability">what the workers had saved</a>. See <a href="?tab=caveats">costs and limits</a>.</p>
   <details id="denominators">
    <summary>How can every fetch succeed when so few jobs hit?</summary>
    <div class="inside">
@@ -1052,7 +1052,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  </section>
  <section id="availability" hidden>
   <h2>What was actually on the workers?</h2>
-  <p>We checked all four caches before separate rebuilds. The total here includes every program with a verified copy, even if your computer supplied it the first time.</p>
+  <p>We checked all four caches before separate rebuilds. A program counts as available if a worker had a verified copy, even if the client supplied it the first time.</p>
   <table class="plain copy-counts" id="available-table"></table>
   <p class="note">One rebuild per setting. These later checks cannot tell us what was available during the original 100 trials. <a href="?tab=rebuilds#verified-copies">See the checks and individual programs</a>.</p>
  </section>
