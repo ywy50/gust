@@ -526,7 +526,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		return local(err)
 	}
 	if err := b.store.Save(key, out.Result); err != nil {
-		b.report(event{Event: "cache", Reason: "could not record Rust result"})
+		b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
 	}
 	b.report(event{Event: "remote", Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,

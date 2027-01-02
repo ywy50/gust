@@ -420,7 +420,7 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 		return nil, err
 	}
 	if err := b.cache.Save(key, done.Result); err != nil {
-		report(event{Event: "cache", Reason: "could not record GCC result"})
+		report(event{Event: "cache", Reason: "could not record GCC result: " + err.Error()})
 	}
 	var inputs, outputs int64
 	for _, file := range a.Files {

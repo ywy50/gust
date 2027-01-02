@@ -58,7 +58,7 @@ func Plan(ctx context.Context, t Tool, dir string, p Invocation, env []string, p
 	err = cmd.Run()
 	a.ProbeTime = time.Since(probeStart)
 	if err != nil {
-		return a, errors.New("Rust dependency scan failed")
+		return a, fmt.Errorf("Rust dependency scan failed: %w", err)
 	}
 	deps, err := readDependencies(path, dir)
 	if err != nil {

@@ -3,6 +3,7 @@ package cppcompile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,14 +36,14 @@ func (t *Tool) frontendArgs(ctx context.Context, args ...string) ([]string, erro
 	var log strings.Builder
 	cmd.Stderr = &log
 	if err := cmd.Run(); err != nil {
-		return nil, errors.New("could not resolve native CPU options")
+		return nil, fmt.Errorf("could not resolve native CPU options: %w: %.240s", err, log.String())
 	}
 	for line := range strings.SplitSeq(log.String(), "\n") {
 		if strings.HasPrefix(line, " ") && strings.Contains(line, "/cc1 ") {
 			return strings.Fields(strings.ReplaceAll(line, `"`, "")), nil
 		}
 	}
-	return nil, errors.New("could not resolve native CPU options")
+	return nil, fmt.Errorf("could not resolve native CPU options: %.240s", log.String())
 }
 
 func (t *Tool) detectNative(ctx context.Context) (Native, error) {

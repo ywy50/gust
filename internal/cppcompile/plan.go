@@ -494,7 +494,7 @@ func (pl *Planner) Plan(ctx context.Context, t *Tool, dir string, args, env []st
 	var output, log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &log
 	if err := cmd.Run(); err != nil {
-		return a, nil, fmt.Errorf("%s dependency scan failed", t.compilerName())
+		return a, nil, fmt.Errorf("%s dependency scan failed: %w: %.240s", t.compilerName(), err, log.String())
 	}
 	if !t.Clang && gccPCH.Match(log.Bytes()) {
 		return a, nil, errors.New("GCC precompiled headers stay local")

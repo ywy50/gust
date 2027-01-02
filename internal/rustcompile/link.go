@@ -150,7 +150,10 @@ func planNativeLink(ctx context.Context, t Tool, p Invocation, env []string, dep
 		Flavor        string          `json:"linker-flavor"`
 		SelfContained json.RawMessage `json:"link-self-contained"`
 	}
-	if err != nil || json.Unmarshal(output, &spec) != nil {
+	if err != nil {
+		return nil, fmt.Errorf("unable to identify the Rust linker driver: %w", err)
+	}
+	if json.Unmarshal(output, &spec) != nil {
 		return nil, errors.New("unable to identify the Rust linker driver")
 	}
 	if spec.Linker == "" {

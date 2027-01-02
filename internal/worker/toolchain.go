@@ -34,7 +34,10 @@ func resolveTool(ctx context.Context, s *store.Store, h Hello) (zig.Tool, error)
 			return zero, err
 		}
 		output, err := exec.CommandContext(ctx, path, "version").Output()
-		if err != nil || strings.TrimSpace(string(output)) != h.Version {
+		if err != nil {
+			return zero, fmt.Errorf("zig version: %w", err)
+		}
+		if strings.TrimSpace(string(output)) != h.Version {
 			return zero, errors.New("wrong Zig version")
 		}
 		t := zig.Tool{Exe: path, Lib: filepath.Join(filepath.Dir(path), "lib"), Version: h.Version, Global: filepath.Join(s.Dir, "zig", h.ToolID)}
@@ -96,7 +99,7 @@ func download(ctx context.Context, dir, version string) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	url := "https://ziglang.org/download/" + version + "/zig-x86_64-linux-" + version + ".tar.xz"
-	cmd := exec.CommandContext(ctx, "curl", "-q", "--proto", "=https", "--fail", "--silent", "--show-error", "--max-filesize", "100000000", "--retry", "2", "--output", archive, url)
+	cmd := exec.CommandContext(ctx, "curl", "-q", "--proto", "=https", "--fail", "--silent", "--show-error", "--connect-timeout", "15", "--max-filesize", "100000000", "--retry", "2", "--output", archive, url)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("download Zig %s: %w: %.240s", version, err, b)
 	}

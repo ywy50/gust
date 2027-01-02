@@ -100,7 +100,7 @@ func (p Invocation) clangDryRun(cmd *exec.Cmd) (string, error) {
 	cmd.Args = append(slices.Clone(cmd.Args), "-###")
 	data, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", errors.New("Clang driver discovery failed")
+		return "", fmt.Errorf("Clang driver discovery failed: %w: %.240s", err, data)
 	}
 	return p.driverDigest(string(data))
 }

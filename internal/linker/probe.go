@@ -144,8 +144,11 @@ func qualify(ctx context.Context, driver, name, flag, marker string, extra ...st
 		cmd.Dir = dir
 		cmd.WaitDelay = time.Second
 		out, err := cmd.CombinedOutput()
-		if err != nil || !hasBanner(string(out), name) || !native(output) {
-			return "", fmt.Errorf("%s link probe failed or did not identify %s", lang, name)
+		if err != nil {
+			return "", fmt.Errorf("%s link probe failed: %w: %.240s", lang, err, out)
+		}
+		if !hasBanner(string(out), name) || !native(output) {
+			return "", fmt.Errorf("%s link probe failed or did not identify %s: %.240s", lang, name, out)
 		}
 		if err := exec.CommandContext(ctx, output).Run(); err != nil {
 			return "", fmt.Errorf("%s run probe failed: %w", lang, err)
