@@ -783,6 +783,13 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
    </div>
   </details>
+  <details id="calc-pass">
+   <summary>Which builds does Zig compile alone?</summary>
+   <div class="inside">
+    <p>With <code>--watch</code>, <code>--webui</code>, <code>--fuzz</code> or an editor's build server, Gust starts Zig and stays out of the way. The trace has one <code>pass</code> event that names the flag.</p>
+    <p>With <code>-fincremental</code>, Zig keeps its own unfinished work for the next edit. Nobody else can use that, so every compile step is a <code>pass</code> event. A single step can also choose this in <code>build.zig</code>. Gust still caches the other steps.</p>
+   </div>
+  </details>
   <details id="calc-scale">
    <summary>Would ten more workers help this build?</summary>
    <div class="inside">
@@ -930,6 +937,13 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
   </div>
  </details>
+ <details id="routing-pass">
+  <summary>When does Gust not look for a copy?</summary>
+  <div class="inside">
+   <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
+   <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
+  </div>
+ </details>
  <details id="routing-directory">
   <summary>How does Gust find and verify a worker copy?</summary>
   <div class="inside">
@@ -990,6 +1004,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
+   <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
    <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>

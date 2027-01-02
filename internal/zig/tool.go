@@ -152,17 +152,43 @@ func writeSource(cache, name string, data []byte) (string, error) {
 	return path, store.Atomic(path, 0600, func(w io.Writer) error { _, err := w.Write(data); return err })
 }
 
-func BuildSupported(args []string) bool {
+// BuildSupported reports whether Gust can serve this zig build. The reason
+// explains a build that stays with Zig. Commands that compile nothing in the
+// project, such as --help, have no reason.
+func BuildSupported(args []string) (ok bool, reason string) {
 	for _, s := range args {
 		if s == "--" {
 			break
 		}
-		switch strings.SplitN(s, "=", 2)[0] {
-		case "--watch", "--webui", "--fuzz", "--listen", "--time-report", "-fincremental", "--build-runner", "--zig-lib", "--zig-lib-dir", "--help", "-h", "--list-steps", "-l", "--fetch", "--print-configuration", "--print-configuration-path":
-			return false
+		switch flag, _, _ := strings.Cut(s, "="); flag {
+		case "--help", "-h", "--list-steps", "-l", "--fetch", "--print-configuration", "--print-configuration-path":
+			return false, ""
+		case "--watch", "--webui", "--fuzz", "--listen", "--time-report", "--build-runner", "--zig-lib", "--zig-lib-dir":
+			if reason == "" {
+				reason = flag + " stays with Zig"
+			}
 		}
 	}
-	return os.Getenv("ZIG_BUILD_RUNNER") == ""
+	if reason == "" && os.Getenv("ZIG_BUILD_RUNNER") != "" {
+		reason = "ZIG_BUILD_RUNNER stays with Zig"
+	}
+	return reason == "", reason
+}
+
+// Incremental reports whether zig build -fincremental covers every step that
+// does not choose for itself in build.zig.
+func Incremental(args []string) (on bool) {
+	for _, s := range args {
+		switch s {
+		case "--":
+			return on
+		case "-fincremental":
+			on = true
+		case "-fno-incremental":
+			on = false
+		}
+	}
+	return on
 }
 
 // Runner swaps only the compiler path, keeping graph, packages, install, and execution local.

@@ -114,6 +114,7 @@ func (b *build) handle(c net.Conn) {
 	_ = c.SetReadDeadline(time.Time{})
 	dir, err := filepath.EvalSymlinks(cwd)
 	if err != nil || dir != b.dir {
+		b.fallback(errors.New("the compiler runs in another directory"), args...)
 		return
 	}
 	args, err = zig.ExpandArguments(b.dir, args)

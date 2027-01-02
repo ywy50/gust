@@ -41,7 +41,7 @@ func (t Tool) findMaker(ctx context.Context, cache, key, id, shim string, args [
 // A native CPU query can create one object directory concurrently with
 // discovery. Bound the check even for a global cache with millions of jobs.
 func (t Tool) canBootstrap(args []string) bool {
-	if !compactNative || t.Version != "0.17.1" || !BuildSupported(args) || !ownLibrary(t.Exe, t.Lib) {
+	if ok, _ := BuildSupported(args); !ok || !compactNative || t.Version != "0.17.1" || !ownLibrary(t.Exe, t.Lib) {
 		return false
 	}
 	for _, name := range []string{"ZIG_DEBUG_CMD", "ZIG_LIB_DIR", "ZIG_BUILD_RUNNER"} {

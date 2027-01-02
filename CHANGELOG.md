@@ -38,6 +38,7 @@
 
 ### Changed
 
+- Traces now report [every Zig build that stays with Zig](docs/contracts/cli.md#zig-builds-without-the-cache), with the reason. `gust zig build -fincremental` reports each compile step. Text `pass` lines name the step.
 - `make check` prints each skipped Go test, the skip count, and a skip line when Zig is missing for `zig fmt`. Pages freshness now treats worker wire, toolchain, slot and `scripts/build.sh` changes as view updates.
 - `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.
 - `make check` now also runs `zig fmt --ast-check` on those Zig sources when Zig is installed. [`scripts/projectcheck/build.zig`](scripts/projectcheck/build.zig) stays out of the AST check because `SIZE` is substituted before Zig compiles the generated project.

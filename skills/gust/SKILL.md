@@ -107,6 +107,8 @@ For `command` equal to `translate-c`, expect a local translation or a client hit
 
 Linux Zig executables linked to project shared libraries can show `local` followed by `hit`, even with workers enabled. Changing `-rpath` or the library's bytes invalidates the link. Use the [shared library checks](../../docs/cookbook/verification.md#shared-library-consumers) to verify this path.
 
+`gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` stays with Zig. Expect one `pass` event with `command: "build"` and no summary. With `-fincremental`, or `incremental = true` on a step in `build.zig`, expect one `pass` event per step.
+
 Zig 0.17.1 can spend most of a first build compiling Maker before the first `script` event. On Linux x86-64 Gust can compile the installed Maker with Zig's self-hosted backend when the global object cache starts empty. Keep this setup separate from project action counts.
 
 For Clang and Clang++ in Make, CMake or Ninja, check `command` equal to `clang`. Confirm `remote` and the worker name. Native CPU flags and driver configuration files keep jobs local. [Clang verification](../../docs/cookbook/traditional.md#clang-workers) compares native and AArch64 objects without executing foreign code.
