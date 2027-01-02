@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Rust library crates use workers and the cache when `RUSTFLAGS` contains linker options such as `-C link-arg=-Wl,-z,relro,-z,now`. Cargo passes them to every crate, and Gust had kept every crate local because of them. Linked programs still stay on the client with these options.
 - C code in Zig builds for macOS and Windows with debug information can store the paths of its objects. Gust [leaves those builds to Zig](docs/designs/zig-c-code.md#names-in-static-libraries), so no path of Gust's cache reaches an output. Version 0.10.1 was not affected.
 - Direct Zig compiles for macOS and other Apple systems with `-femit-bin=PATH` match plain Zig. The signature of an Apple silicon program contains its filename, and Gust had signed the default name. A dynamic library contains the whole path as its install name, which Gust had replaced, so programs could fail to find it. Zig now compiles these alone, except programs that keep their default filename. It also compiles renamed static libraries alone with Zig 0.16, which labels their contents after the output.
 - GCC compiles can use workers and Gust's object cache on Ubuntu 24.04. Gust did not accept `/usr/libexec/gcc`, where that release keeps `cc1` and `cc1plus`, so every C and C++ compile stayed local.
