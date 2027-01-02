@@ -464,7 +464,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <p>Both builds check your computer first. Suppose only worker 2 has a saved copy.</p>
  <div><b>Without discovery</b><a id="build-baseline"></a><span>Gust picks a worker first. If it picks worker 1, that worker compiles the file again.</span></div>
  <div><b>With discovery</b><a id="build-candidate"></a><span>Gust can look up who has the file. Worker 2 checks its copy and sends it back.</span></div>
- <p class="note">Both are development builds after v0.10.1. The links show the exact code tested.</p>
+ <p class="note">Both are development builds between versions 0.10.1 and 0.10.2. The links show the exact code tested. Discovery is part of Gust since 0.10.2. We have not repeated these tests with a released version.</p>
 </aside>
 
 <main id="sustained-view" class="wrap" hidden>
@@ -855,13 +855,15 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section><h2>When the client and workers race</h2><p id="screen-cost"></p><p id="screen-directory"></p><a href="?tab=sustained#pilot-details">See the bigger builds and results from each worker</a></section>
  <section>
   <h2>Costs found in earlier tests</h2>
-  <p>These come from other changes to Gust. Each had its own project and its own starting point, so the numbers cannot be compared with each other.</p>
-  <article class="item"><h3>The very first Zig build got slower</h3><div><p>With Zig’s cache empty, eight debug programs took 54.619 seconds on Gust 0.10.1 and 56.173 seconds after the changes. With a warm cache, times fell from 1.446 seconds to 1.412 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">Three rounds of measurements</a></div></article>
+  <p>These come from other changes to Gust. Each had its own project and its own starting point, so the numbers cannot be compared with each other. Unless a result names a version, it comes from a development build between 0.10.1 and 0.10.2. We have not measured these again since.</p>
+  <article class="item"><h3>The very first Zig build got slower, then much faster</h3><div><p>With Zig’s cache empty, eight debug programs took 54.619 seconds on Gust 0.10.1 and 56.173 seconds on a development build for 0.10.2. A later development build for 0.10.2 fixed that. In a separate test it took 9.42 seconds, where the build before it took 67.25 seconds. With Zig’s cache filled, it took 3.32 seconds instead of 3.23 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">First test</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#first-maker-compilation">Separate test</a></div></article>
   <article class="item"><h3>Building four debug programs took 20.6% longer than plain Zig</h3><div><p>With two local jobs at a time, delaying worker connections cut median time from 2.63 seconds to 1.52 seconds. Plain Zig took 1.26 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#short-queues-after-0101">Scheduling comparison</a></div></article>
   <article class="item"><h3>A first build with simulated workers took over twice as long</h3><div><p>Building 64 programs took 5.431 seconds with four simulated workers and 2.207 seconds with plain Zig. A clean rebuild reused all 70 jobs from the client’s cache. Each ran once.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/project-coverage.md#clean-rebuild-of-64-programs">Project coverage</a></div></article>
+  <details id="single-steps"><summary>Single steps: worker setup, packing and linking</summary><div class="inside">
   <article class="item"><h3>Preparing a worker uses less memory, but one save got slower</h3><div><p>Four simultaneous requests to save a patch base allocated 99.86% fewer bytes. A single request took 0.69 ms longer. This is one step of setting up a worker.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-setup.md">Patch base measurements</a></div></article>
-  <article class="item"><h3>Faster packing did not shrink the data</h3><div><p>After a one-byte edit to a 256 KiB file, Gust sends 49 bytes, as it did before. Encoding them takes 99.65% less time, or 83.41% less once reading and checking the stored file are included. Network delay is not included.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/wire.md#incremental-output-processing">Transfer measurements</a></div></article>
+  <article class="item"><h3>Faster packing did not shrink the data</h3><div><p>This change came with version 0.10.0. After a one-byte edit to a 256 KiB file, Gust sends 49 bytes, as it did before. Encoding them takes 99.65% less time, or 83.41% less once reading and checking the stored file are included. Network delay is not included.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/wire.md#incremental-output-processing">Transfer measurements</a></div></article>
   <article class="item"><h3>Linking with half the memory takes almost twice as long</h3><div><p>When memory is short, peak use by the LLD linker fell 49.0% for G++ and 48.9% for Clang++. Linking took 1.81 and 1.94 times as long. Memory was sampled, so short peaks may be missing.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/linkers.md#concurrent-native-links">Linking several programs at once</a></div></article>
+  </div></details>
  </section>
  <section>
   <h2>How far can you trust this for large fleets?</h2>
@@ -1067,7 +1069,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>Is this the same for C, C++, Rust and Go?</summary>
   <div class="inside">
    <p><b>Mostly.</b> Your computer also goes first, and workers take what is left. But it does not start a second try right away. It waits until a worker has had the file for a minute.</p>
-   <p>Cargo starts only as many jobs as your computer has processors. Ask for more to leave work for others, for example <code>gust cargo build -j 32</code>. For Make and CMake, Gust usually raises the number itself.</p>
+   <p>Cargo starts only as many jobs as your computer has processors. Ask for more to leave work for others, for example <code>gust cargo build -j 32</code> with 16 processors. For ordinary Make and CMake builds, Gust raises the number itself if you do not set one.</p>
    <p>Workers also compile and link test programs, for example those of <code>cargo test</code>. The tests themselves always run on your computer. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md">See what workers can do in each language</a>.</p>
   </div>
  </details>
@@ -1084,6 +1086,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  </footer>
 </main>
 <main id="languages-view" class="wrap" hidden>
+ <p><a href="https://github.com/ywy50/gust#quick-start">Install Gust</a> first. You can start with your own computer alone. Gust then reuses what it compiled before, and you can add workers later.</p>
 <!--languages-->
  <footer><p>These guides come from <a href="https://github.com/ywy50/gust/blob/main/docs/guides/README.md">docs/guides</a>. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md">All supported languages and build tools</a></p></footer>
 </main>
