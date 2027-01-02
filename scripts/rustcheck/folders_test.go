@@ -109,6 +109,7 @@ func TestCargoFolders(t *testing.T) {
 	local := []string{"GUST_WORKERS=off"}
 	// The folders appear as @ here.
 	const remap = "--remap-path-prefix=@=/name"
+	const joined = " -Cdebuginfo=2 -Cstrip=none -Copt-level=1 -C opt-level=2"
 	const nested = " --remap-path-prefix=@/base=/base"
 	covered := []string{"base", "user", "outside"}
 	for _, tc := range []struct {
@@ -129,6 +130,8 @@ func TestCargoFolders(t *testing.T) {
 		{name: "one remap more", first: remap, second: remap + nested, settings: local},
 		{name: "a later remap above the checkout", first: remap + " --remap-path-prefix=" + root + "=/root", second: remap + " --remap-path-prefix=" + root + "=/root", settings: local, hits: []string{"outside"}},
 		{name: "an earlier remap above the checkout", first: "--remap-path-prefix=" + root + "=/root " + remap, second: "--remap-path-prefix=" + root + "=/root " + remap, settings: local, hits: covered},
+		{name: "joined options that repeat Cargo's", first: remap + joined, second: remap + joined, settings: local, hits: covered},
+		{name: "joined options on workers", first: remap + joined, second: remap + joined, settings: []string{"GUST_ROUTE=remote"}, hits: covered},
 		{name: "workers", first: remap, second: remap, settings: []string{"GUST_ROUTE=remote"}, hits: covered},
 	} {
 		t.Logf("case %q", tc.name)

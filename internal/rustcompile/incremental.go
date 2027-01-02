@@ -24,7 +24,7 @@ func withoutIncremental(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		if args[i] == "-C" && i+1 < len(args) && strings.HasPrefix(args[i+1], "incremental=") {
 			i++
-		} else if !strings.HasPrefix(args[i], "-C=incremental=") {
+		} else if !strings.HasPrefix(args[i], "-C=incremental=") && !strings.HasPrefix(args[i], "-Cincremental=") {
 			kept = append(kept, args[i])
 		}
 	}

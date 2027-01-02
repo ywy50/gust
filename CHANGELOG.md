@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Rust crates use the cache and workers when `RUSTFLAGS` contains options without a space, such as `-Cdebuginfo=2`, or repeats an option that Cargo already passes, such as `-C opt-level=1`. Gust had left every crate of such a build to your local compiler.
 - The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
 - The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
 - The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.

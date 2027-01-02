@@ -120,9 +120,9 @@ func Parse(args []string) (Invocation, error) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		key, value, inline := strings.Cut(arg, "=")
-		// RUSTFLAGS can also use the joined form.
-		if rest, ok := strings.CutPrefix(arg, "-Clink-arg"); ok {
-			key, value, inline = "-C", "link-arg"+rest, true
+		// RUSTFLAGS can also use the joined form, such as -Cdebuginfo=2.
+		if rest, ok := strings.CutPrefix(arg, "-C"); ok && rest != "" && rest[0] != '=' {
+			key, value, inline = "-C", rest, true
 		}
 		if joinedLint.MatchString(arg) {
 			continue
@@ -234,6 +234,8 @@ func Parse(args []string) (Invocation, error) {
 				p.suffix = value
 			case "metadata", "opt-level", "panic", "embed-bitcode", "strip", "debuginfo",
 				"debug-assertions", "overflow-checks", "codegen-units", "linker-plugin-lto":
+				// RUSTFLAGS can repeat what Cargo passes. rustc uses the last value.
+				continue
 			case "lto":
 				p.lto = value != "off" && value != "no"
 			case "incremental":

@@ -222,7 +222,44 @@ func TestLinkerArguments(t *testing.T) {
 			t.Errorf("%s: the action lost the option", tc.kind)
 		}
 	}
-	if _, err := Parse(append(leafArgs(), "-Clinker=/tmp/cc")); err == nil {
-		t.Error("accepted another joined option")
+}
+
+// RUSTFLAGS come after Cargo's own options, and rustc uses the last value.
+func TestJoinedOptions(t *testing.T) {
+	cargo := append(leafArgs(), "-C", "opt-level=3", "-C", "debuginfo=1", "-C", "strip=debuginfo")
+	for option, want := range map[string]string{
+		"-Cdebuginfo=2":       "",
+		"-Copt-level=1":       "",
+		"-Cstrip=none":        "",
+		"-Ccodegen-units=1":   "",
+		"-Cpanic=abort":       "",
+		"-Coverflow-checks":   "",
+		"-Clto=fat":           "",
+		"-Clink-arg=-pie":     "",
+		"-Clinker=/tmp/cc":    "unsupported code generation option",
+		"-Ctarget-cpu=native": "unsupported code generation option",
+		"-Csave-temps":        "unsupported code generation option",
+		"-Cprefer-dynamic":    "dynamic Rust program linking",
+		// These name files that Gust has to find.
+		"-Cextra-filename=-def": "repeated compiler option",
+		"-g":                    "unsupported compiler option",
+	} {
+		separate := []string{option}
+		if rest, ok := strings.CutPrefix(option, "-C"); ok {
+			separate = []string{"-C", rest}
+		}
+		for _, args := range [][]string{{option}, separate} {
+			_, err := Parse(append(slices.Clone(cargo), args...))
+			if err == nil && want != "" || err != nil && err.Error() != want {
+				t.Errorf("%q: %v, want %q", args, err, want)
+			}
+		}
+	}
+	p, err := Parse(append(leafArgs(), "-Clto=fat"))
+	if err != nil || !p.lto {
+		t.Errorf("joined LTO option ignored: %v", err)
+	}
+	if (Action{Args: append(leafArgs(), "-Cdebuginfo=2")}).Key() == (Action{Args: append(leafArgs(), "-Cdebuginfo=1")}).Key() {
+		t.Error("a joined option is not part of the key")
 	}
 }
