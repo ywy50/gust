@@ -70,7 +70,7 @@ func TestPortableCLink(t *testing.T) {
 #define EXTRA 0
 #endif
 extern int half, archived(void), fromzig(void);
-int run(void) { return printf("%d %d %d %d\\n", VALUE + EXTRA, half, archived(), fromzig()) < 0; }
+int run(void) { return printf("%d %d %d %d\n", VALUE + EXTRA, half, archived(), fromzig()) < 0; }
 `)
 	write("src/config.h", "#if VARIANT == 1\n#define VALUE_HEADER <parts/one.h>\n#else\n#define VALUE_HEADER \"two.h\"\n#endif\n")
 	write("include/parts/one.h", "#define VALUE 1\n")
