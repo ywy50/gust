@@ -149,7 +149,7 @@ See how to structure one program for parallel builds and verify which machines c
 
 Any Linux x86-64 host reachable via a command can serve as a worker. Enroll workers once:
 
-[Sortie](https://github.com/maci0/sortie) sessions (default, prefixed `gust-`):
+[Sortie](https://github.com/maci0/sortie) sessions (default), by [session name](docs/contracts/configuration.md#worker-names):
 
 ```sh
 gust workers set gust-1 gust-2

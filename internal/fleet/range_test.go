@@ -16,10 +16,10 @@ func TestRangeEnrollment(t *testing.T) {
 	isolatedConfig(t)
 	for _, bad := range []string{
 		"", "off", "gust-1", "gust-1..", "gust-3..gust-2", "gust-1..gust-1", "gust-a..gust-b",
-		"gust-1..other-2", "other-1..other-2", "gust-1..gust-02", "gust-01..gust-2",
+		"gust-1..other-2", "-other-1..-other-2", "1..2", "bc-1..bc-2", "gust-1..gust-02", "gust-01..gust-2",
 		"gust-1..gust-2..gust-4", "gust-1..gust-3, gust-4", "gust-1..gust-3,", "gust-1..gust-3,gust-4..gust-6",
 		"gust-1..gust-3,gust-2", "gust-1..gust-3,gust-3", "gust-01..gust-03,gust-01",
-		"gust-1..gust-3,gust-a,gust-a", "gust-1..gust-3,other", "gust-1..gust-9999999999999999999999999",
+		"gust-1..gust-3,gust-a,gust-a", "gust-1..gust-3,-other", "gust-1..gust-9999999999999999999999999",
 		"gust-0..gust-" + strconv.Itoa(math.MaxInt),
 	} {
 		if c, err := LoadRanges(bad, ""); err == nil {

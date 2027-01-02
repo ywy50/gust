@@ -22,7 +22,7 @@ func TestAutomaticSharedSetupFailure(t *testing.T) {
 				case "login":
 					c.Via = "gateway"
 				case "enrollment":
-					c.Workers = append(c.Workers, "invalid")
+					c.Workers = append(c.Workers, "-invalid")
 				case "provider":
 					c.Sortie = filepath.Join(t.TempDir(), "missing-gust-test-provider")
 				case "missing-ssh":

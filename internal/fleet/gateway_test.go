@@ -151,7 +151,7 @@ func TestLostRelayIsOpenedOnceMore(t *testing.T) {
 }
 
 func TestRelayRunsOnlySortie(t *testing.T) {
-	for _, name := range []string{"other", "gust-1;id", "", "-gust-1"} {
+	for _, name := range []string{"1-other", "gust-1;id", "", "-gust-1"} {
 		if _, err := (Config{Workers: []string{name}}).Exec(t.Context(), name, "true"); err == nil {
 			t.Errorf("accepted session %q", name)
 		}

@@ -23,7 +23,7 @@ audience: users, contributors, agents
 | **Pass-through** | Action returned to the original compiler because Gust could not verify it safely |
 | **PRD** | Product requirements document |
 | **Retry** | Local compilation after worker failure |
-| **Session** | Open worker connection. Sortie names begin with `gust-` |
+| **Session** | Open worker connection. With Sortie, also the machine behind it, which has a [session name](contracts/configuration.md#worker-names) |
 | **Shim** | Compiler entry point that forwards eligible calls to the coordinator. The default is the embedded Zig binary; Gust uses the Go fallback when that payload is absent or `GUST_ZIG_SHIM=go` |
 | **Worker** | Remote Gust process compiling actions on a session |
 | **Worker hit** | Result already cached on the worker (client still fetches outputs) |

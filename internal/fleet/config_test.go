@@ -70,7 +70,7 @@ func TestConfigEnrollment(t *testing.T) {
 	if info.Mode().Perm() != 0600 {
 		t.Fatalf("saved file mode: %v", info.Mode())
 	}
-	if err := (Config{Workers: []string{"not-enrolled"}}).Save(); err == nil {
+	if err := (Config{Workers: []string{"-not-a-name"}}).Save(); err == nil {
 		t.Fatal("invalid session was saved")
 	}
 	if got, err := Load("", ""); err != nil || !reflect.DeepEqual(got, saved) {
