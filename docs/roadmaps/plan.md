@@ -307,7 +307,7 @@ The [real-tool check](../cookbook/development.md#jvm-build-checks) verifies [del
 
 [Anneal release build](../reports/rust-rebuilds.md#anneal-release-build) matched plain Cargo byte for byte on cold and cached local builds and preserved Cargo subcommand output.
 
-**Anneal remote execution.** Run the pinned public checkout's tests and Lean checks on a dedicated Sortie session. Record worker-side execution and verdicts separately from compiler placement and local test evidence. The 2027-01-02 launch returned HTTP 401 from Grok and rolled back. Provisioning remains blocked on a valid provider login or an explicitly allocated session.
+**Anneal remote execution.** [Verified on a dedicated Sortie session](../reports/rust-rebuilds.md#anneal-tests-and-lean-checks-on-sortie). All 531 library tests and the separately rerun pinned Lean proof check passed through Gust on the remote host.
 
 - [x] **Compiler wrapper**. Auto `sccache` for `gust cargo`/`rustc` preserving explicit wrappers and incremental builds ([traditional.md](../cookbook/traditional.md)).
 - [x] **Direct Rust workers**. [Design](../designs/rust-workers.md). Local-first overflow ([rust-routing.md](../reports/rust-routing.md)), [local cache across worker and job counts](../../internal/app/cargo_cache_test.go), kept Cargo sessions ([rust-rebuilds.md](../reports/rust-rebuilds.md)), saved portable `--rustc`, Debian/Ubuntu GCC links, [bundled sysroot upload](../../internal/worker/rust_test.go) and [verified mount reuse](../../internal/rustcompile/sysroot_test.go).
