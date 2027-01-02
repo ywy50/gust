@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+
 ### Changed
 
 - On Linux, more Zig projects with C code are restored after a clean build, for example mbedTLS, zstd and libpng. Gust now understands [includes through a macro](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions) that is undefined, has several definitions or uses angle brackets, `__has_include` under another name, and conditions that paste names with `##`. It watches every header such code could name. Existing Linux C and system-library cache entries rebuild once.
