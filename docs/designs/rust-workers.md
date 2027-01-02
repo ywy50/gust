@@ -29,6 +29,51 @@ Supports Linux x86-64 libraries, proc-macro producers, and executables/build scr
 
 Locally compiled libraries also cache under the same action key after verifying dep-info, inputs, and outputs, excluding proc-macro consumers and links. With enrolled workers this includes incremental crates that had no state when they compiled, because rustc then started as empty as it does on a worker. Without workers, incremental crates skip the scan and the cache.
 
+### Results in another folder
+
+**Two checkouts of the same code can share a library if the checkout's folder cannot reach it.** That is the case when `--remap-path-prefix=FOLDER=/name` gives both folders the same name, and for packages outside the checkout, such as those from a registry.
+
+**Problem.** The action key contains every absolute path of the command: the source, the target directory, dependencies, the package folder and the remap option. Gust 0.10.3 therefore never finds a Rust result in a second checkout, with or without a remap.
+
+**Evidence, tested 2027-01-03** with plain rustc and Cargo 1.70.0, 1.85.0, 1.95.0 and 1.101.0 in two folders with names of different length, without debug information and with `debuginfo=1` or `2`:
+
+| Library | `.rlib` and `.rmeta` in both folders |
+| --- | --- |
+| No remap, source inside the checkout | Different |
+| Remapped checkout | Equal. Cargo also keeps the filenames and `-C metadata` equal, because it leaves `RUSTFLAGS` with a remap out of its hash |
+| Remapped checkout, with a second remap for a folder inside it | Equal |
+| Remapped checkout, followed by a remap for a folder above it | Different. The last match wins, so the checkout's own name appears |
+| Remapped checkout, source includes `OUT_DIR` | Equal in this test. Code could still store the value of `env!("OUT_DIR")` |
+| Remapped checkout, source stores the length of `env!("CARGO_MANIFEST_DIR")` | Different, and the folder itself appears nowhere in the file |
+| No remap, source outside the checkout, output and dependencies inside it | Equal |
+
+The `.d` file and rustc's artifact messages name the real folder in every case.
+
+**A second key.** The action key stays as it is, for the client, the workers and every existing entry. If it finds nothing, the client computes a shared key from the same action with one change: a fixed marker replaces the checkout's folder in these places only.
+
+- the working, package, generated and workspace directories and the directories of `..` paths
+- the paths of all inputs
+- the source, `--out-dir`, `-L` and `--extern` arguments
+- the `FOLDER` part of a remap
+
+Everything else stays literal, including other folders, the number and order of remaps, their target names, compiler settings and the values of `env!` variables. A crate that reads `env!("CARGO_MANIFEST_DIR")` or `env!("OUT_DIR")` therefore has another key in another folder and compiles again. So does a library that depends on one whose bytes changed.
+
+**Which folder.** The innermost remapped folder that contains Cargo's workspace, or else the workspace.
+
+**When there is a shared key.** All of these must be true. Otherwise only the action key applies.
+
+1. No procedural macro, link or incremental compilation is involved. Macros can read the folder without telling rustc, and incremental output contains random characters.
+2. For the working directory and each source inside the folder, the last matching remap is for this folder or one inside it. Without such a remap, all of them must be outside the folder.
+3. Every remapped folder is an absolute path that Gust can compare. The checkout's path contains only letters, digits and `/ . _ + @ , ~ -`, so it looks the same in every file that names it.
+
+**Storing.** Gust replaces the folder by the marker in the `.d` file and the artifact messages. It stores nothing under the shared key if the folder appears in a library, in a warning or anywhere else. This search is a second guard. It cannot see a hash or a length, which is why the conditions above come first.
+
+**Using.** The second checkout scans its dependencies, as for any lookup. Gust fills its own folder into the `.d` file and the messages, compares the dependencies and variables in the `.d` file with the scan, and rechecks all inputs before it writes the files.
+
+**Workers** run rustc at the client's paths, so their output can be shared in the same way. Their own cache keeps the action key. Another client with another folder does not benefit from it.
+
+**Existing entries** stay valid in their folder. They are not copied to the shared key, so the first build in a second checkout after an update compiles once.
+
 ## Settings
 
 Checks client cache first, then uses the Zig [scheduler](scheduling.md) (`auto` default, local slots first, overflow remote, [routing measurements](../reports/rust-routing.md)). Idle clients overtake remote jobs held >1 min. Racing would risk concurrent writes to Cargo's outputs. Gust preserves Cargo's job count because raising it would alter `NUM_JOBS` and compiler threads.
