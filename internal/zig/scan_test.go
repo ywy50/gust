@@ -117,6 +117,27 @@ func TestSkipAtEveryBoundary(t *testing.T) {
 	}
 }
 
+func TestSkipPlainAtUnalignedStarts(t *testing.T) {
+	for off := 1; off < 32; off++ {
+		for size := range 130 {
+			for _, c := range []byte("/\\\"'@") {
+				for at := range size + 1 {
+					// The bytes after the slice contain a token. Reading them
+					// would produce a wrong offset.
+					raw := append(bytes.Repeat([]byte{'x'}, off+size), "@@@@"...)
+					data := raw[off : off+size]
+					if at < size {
+						data[at] = c
+					}
+					if got := skipPlain(data); got != at || skipTable(data) != at {
+						t.Fatalf("off %d size %d, token %q at %d, got %d", off, size, c, at, got)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestSkipMixedTokens(t *testing.T) {
 	tokens := []byte("/\\\"'@")
 	for size := range 130 {
