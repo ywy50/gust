@@ -292,3 +292,19 @@ func TestOneShotAndUnsafeDirectories(t *testing.T) {
 		}
 	}
 }
+
+func TestIdleSeconds(t *testing.T) {
+	for _, c := range []struct {
+		in   time.Duration
+		want int64
+	}{
+		{0, 0},
+		{time.Second, 1},
+		{1500 * time.Millisecond, 2},
+		{10 * time.Minute, 600},
+	} {
+		if got := idleSeconds(c.in); got != c.want {
+			t.Errorf("idleSeconds(%s)=%d, want %d", c.in, got, c.want)
+		}
+	}
+}

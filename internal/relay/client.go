@@ -241,7 +241,7 @@ func (c *Client) Detach(ctx context.Context, wait time.Duration) ([]string, erro
 		return nil, errors.New("the relay connection is still in use")
 	}
 	c.alive.fail(io.EOF)
-	if err := c.w.sendJSON(bye, 0, parting{int64(wait / time.Second)}, nil); err != nil {
+	if err := c.w.sendJSON(bye, 0, parting{idleSeconds(wait)}, nil); err != nil {
 		return nil, err
 	}
 	select {

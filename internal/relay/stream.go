@@ -70,6 +70,15 @@ type response struct{ Reused bool }
 // parting says how many seconds the connection may wait for the next hello.
 type parting struct{ Wait int64 }
 
+// idleSeconds rounds a keepalive up so a fractional second is not truncated
+// away before the relay stores the wait.
+func idleSeconds(d time.Duration) int64 {
+	if d <= 0 {
+		return 0
+	}
+	return int64((d + time.Second - 1) / time.Second)
+}
+
 type farewell struct{ Idle []string }
 
 // wire writes whole frames and reads them one at a time.

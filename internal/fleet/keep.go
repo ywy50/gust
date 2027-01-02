@@ -69,6 +69,15 @@ func parseIdle(text string) (time.Duration, error) {
 	return d, nil
 }
 
+// idleSeconds rounds a keepalive up so the relay, which stores whole seconds,
+// never expires a session before the requested idle time.
+func idleSeconds(d time.Duration) int64 {
+	if d <= 0 {
+		return 0
+	}
+	return int64((d + time.Second - 1) / time.Second)
+}
+
 // A gateway's SSH command alone cannot identify the provider behind it.
 func (c Config) keepRoute() string {
 	provider := strings.Fields(c.provider())

@@ -419,7 +419,7 @@ func (d destination) through(ctx context.Context, r *relay.Client, bin binary) (
 	args := d.arguments(bootstrap(bin, len(hello), "__worker"))
 	request := relay.Request{
 		Name: d.name, Args: args, Key: store.Sum([]byte(strings.Join(args, "\x00"))),
-		Fresh: d.config.Idle <= 0, Idle: int64(d.config.Idle / time.Second),
+		Fresh: d.config.Idle <= 0, Idle: idleSeconds(d.config.Idle),
 	}
 	for {
 		s, reused, err := r.OpenWithHello(ctx, request, hello)

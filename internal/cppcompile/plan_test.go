@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gust/internal/store"
 )
 
 func fixture(t *testing.T, files map[string]string) string {
@@ -160,6 +162,25 @@ func TestPlanLocal(t *testing.T) {
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s with %s: %v, want %q", c.source, c.env, err, c.want)
 		}
+	}
+}
+
+func TestChangedDuringDiscovery(t *testing.T) {
+	started := time.Unix(1_700_000_000, 500_000_000)
+	nsec := store.Stamp{Change: started.UnixNano() - int64(20*time.Millisecond)}
+	if changedDuringDiscovery(nsec, started) {
+		t.Fatal("nanosecond stamp 20ms before start counted as a discovery change")
+	}
+	if !changedDuringDiscovery(store.Stamp{Change: started.UnixNano()}, started) {
+		t.Fatal("stamp at start was treated as unchanged")
+	}
+	sameSecond := store.Stamp{Change: started.Truncate(time.Second).UnixNano()}
+	if !changedDuringDiscovery(sameSecond, started) {
+		t.Fatal("whole-second stamp in the start second hid a possible write")
+	}
+	settled := store.Stamp{Change: started.Add(-store.Settled - time.Second).Truncate(time.Second).UnixNano()}
+	if changedDuringDiscovery(settled, started) {
+		t.Fatal("settled whole-second stamp counted as a discovery change")
 	}
 }
 

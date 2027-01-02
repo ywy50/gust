@@ -559,7 +559,7 @@ func (pl *Planner) Plan(ctx context.Context, t *Tool, dir string, args, env []st
 		if err != nil {
 			return f, err
 		}
-		if f.stamp.Change >= started.UnixNano() {
+		if changedDuringDiscovery(f.stamp, started) {
 			return f, errors.New("compiler input changed during discovery")
 		}
 		facts[real] = f
@@ -669,6 +669,19 @@ func (pl *Planner) Plan(ctx context.Context, t *Tool, dir string, args, env []st
 		return t.Verify()
 	}
 	return a, check, nil
+}
+
+// changedDuringDiscovery reports whether stamp cannot prove the file was
+// already unchanged when discovery started. A whole-second clock can record a
+// write after start in the same second, or hide a write for Settled.
+func changedDuringDiscovery(stamp store.Stamp, started time.Time) bool {
+	if stamp.Change >= started.UnixNano() {
+		return true
+	}
+	if stamp.Change%int64(time.Second) != 0 {
+		return false
+	}
+	return !time.Unix(0, stamp.Change).Add(store.Settled).Before(started)
 }
 
 // precompiled finds sibling or search-dir .gch files for Clang.
