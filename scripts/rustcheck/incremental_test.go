@@ -381,9 +381,9 @@ func (c *incrementalCheck) reference(settings []string, args ...string) cargoRes
 func (c *incrementalCheck) tests(names []string) {
 	c.Helper()
 	flags := []string{"RUSTFLAGS=-C link-arg=-Wl,-z,relro,-z,now -C link-arg=-Wl,-z,noexecstack"}
-	want := c.reference(flags, "build", "--all-targets")
+	want := c.reference(flags, "test", "--no-run")
 	c.clean()
-	built := c.cargo(false, flags, "build", "--all-targets")
+	built := c.cargo(false, flags, "test", "--no-run")
 	c.equal("hardened tests", built, want)
 	c.placed("hardened tests", built, "remote", "", names...)
 	// base, macros, app and tool each compile a second time for their unit tests.
