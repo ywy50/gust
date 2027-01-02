@@ -11,45 +11,50 @@ import (
 	"gust/internal/store"
 )
 
-var errOutputPath = errors.New("the output path becomes part of an Apple library")
+var errOutputName = errors.New("the file contains its output name")
 
-// Windows embeds PDB/DLL basenames inside binaries/import libs, and an Apple
-// signature contains the filename. Key the requested name (keeping caller dir
-// private) and preserve p.Name for import-lib naming.
-func (p *Plan) prepareOutput() error {
-	if p.Listen || p.Output == "" {
-		return nil
-	}
-	switch p.Args[0] {
-	case "build-exe", "test":
-	case "build-lib":
-		if !slices.Contains(p.Args, "-dynamic") {
-			return nil
-		}
-	default:
-		return nil
-	}
+// Some files contain their output name. Windows binaries and import libraries
+// name their PDB and DLL, so ask Zig for the requested stem. It becomes part of
+// the key, keeps the caller's directory private and leaves p.Name for the
+// import library. Elsewhere --name would also reorder the program's functions,
+// so only the default name gives the bytes of plain Zig.
+func (p *Plan) prepareOutput(version string) error {
 	i := slices.Index(p.Args, "-target")
-	if i < 0 || i+1 >= len(p.Args) {
+	if p.Listen || p.Output == "" || i < 0 || i+1 >= len(p.Args) {
 		return nil
 	}
 	target := p.Args[i+1]
 	apple := slices.ContainsFunc([]string{"-macos", "-maccatalyst", "-ios", "-tvos", "-watchos", "-visionos", "-driverkit"},
 		func(system string) bool { return strings.Contains(target, system) })
-	name := filepath.Base(p.Output)
-	switch {
-	case apple && p.Args[0] == "build-lib":
-		return errOutputPath
-	case apple:
-	case strings.Contains(target, "-windows"):
-		name = strings.TrimSuffix(name, filepath.Ext(name))
+	base := filepath.Base(p.Output)
+	switch p.Args[0] {
+	case "build-exe", "test":
+		name := p.Name
+		if p.Args[0] == "test" && !slices.Contains(p.Args, "--name") {
+			name = "test"
+		}
+		if apple && base != name {
+			return errOutputName // In the signature.
+		}
+	case "build-lib":
+		if !slices.Contains(p.Args, "-dynamic") {
+			if strings.HasPrefix(version, "0.16.") && base != "lib"+p.Name+".a" && base != p.Name+".lib" {
+				return errOutputName // In the label of the archive's member.
+			}
+			return nil
+		}
+		if apple {
+			return errOutputName // The install name is the whole path.
+		}
 	default:
 		return nil
 	}
-	if safePath(name) && !strings.HasPrefix(name, "-") {
-		p.Args = append(p.Args, "--name", name)
-	} else if apple {
-		return errors.New("unsupported output name")
+	if !strings.Contains(target, "-windows") {
+		return nil
+	}
+	stem := strings.TrimSuffix(base, filepath.Ext(base))
+	if safePath(stem) && !strings.HasPrefix(stem, "-") {
+		p.Args = append(p.Args, "--name", stem)
 	}
 	return nil
 }

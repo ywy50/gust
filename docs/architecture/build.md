@@ -40,7 +40,14 @@ sequenceDiagram
 
 Direct `build-obj` shares the same plan, copying only the primary object to the requested path (leaving intermediate digest files behind).
 
-Windows programs and Apple signatures contain the output's filename. For direct compiles with `-femit-bin`, Gust [asks Zig for that name](../../internal/zig/outputs.go) and makes it part of the key. An Apple dynamic library contains the whole path from `-femit-bin`, so Zig compiles it alone. [A test](../../internal/zig/outputs_test.go) compares renamed outputs with plain Zig byte for byte.
+Some files contain the name from `-femit-bin`. For direct compiles Gust [treats them as follows](../../internal/zig/outputs.go). [A test](../../internal/zig/outputs_test.go) compares renamed outputs with plain Zig byte for byte.
+
+| Output with a chosen name | What contains the name | Gust |
+| --- | --- | --- |
+| Windows program or DLL | The PDB reference and the import library | Passes the name to Zig with `--name` and makes it part of the key |
+| Program for macOS or another Apple system | The signature on Apple silicon | Leaves it to Zig, because `--name` also reorders the program's functions |
+| Dynamic library for macOS or another Apple system | The install name, which is the whole path | Leaves it to Zig, even under its default filename |
+| Static library with Zig 0.16 | The label of its member | Leaves it to Zig |
 
 ## Toolchain identity
 

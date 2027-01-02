@@ -408,7 +408,7 @@ func (shared *Sources) plan(t Tool, id, dir string, args []string, listen bool, 
 		}
 	}
 	if err == nil {
-		err = p.prepareOutput()
+		err = p.prepareOutput(t.Version)
 	}
 	return p, err
 }
