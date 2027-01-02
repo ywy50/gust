@@ -124,35 +124,53 @@ func (w *watching) steps(from int) []event {
 
 func (w *watching) until(what string, ok func() bool) {
 	w.t.Helper()
+	if err := w.reach(what, ok); err != nil {
+		w.t.Fatalf("%v\n%s", err, w.text())
+	}
+}
+
+func (w *watching) reach(what string, ok func() bool) error {
 	for limit := time.Now().Add(watchLimit); !ok(); time.Sleep(5 * time.Millisecond) {
 		select {
 		case <-w.done:
-			w.t.Fatalf("the build ended before %s\n%s", what, w.text())
+			return fmt.Errorf("the build ended before %s", what)
 		default:
 		}
 		if time.Now().After(limit) {
-			w.t.Fatalf("no %s\n%s", what, w.text())
+			return fmt.Errorf("no %s", what)
 		}
 	}
+	return nil
 }
 
 func (w *watching) prints(want string) {
 	w.t.Helper()
-	w.until("program that prints "+want, func() bool {
-		out, err := exec.CommandContext(w.t.Context(), filepath.Join(w.root, "project/zig-out/bin/app")).CombinedOutput()
-		return err == nil && string(out) == want
-	})
+	w.until("program that prints "+want, w.printed(want))
 }
 
-// ready waits until Zig watches the sources. Zig misses earlier edits.
-func (w *watching) ready() {
+func (w *watching) printed(want string) func() bool {
+	return func() bool {
+		out, err := exec.CommandContext(w.t.Context(), filepath.Join(w.root, "project/zig-out/bin/app")).CombinedOutput()
+		return err == nil && string(out) == want
+	}
+}
+
+// ready waits until Zig watches a directory, before an edit there. Zig opens its
+// watch after it has installed the program and misses earlier edits. Zig 0.17
+// does so again after each edit that build.zig depends on.
+func (w *watching) ready(dir string) {
 	w.t.Helper()
-	info, err := os.Stat(filepath.Join(w.root, "project/src"))
+	w.until("file system watch on "+dir, w.watches(dir))
+}
+
+func (w *watching) watches(dir string) func() bool {
+	w.t.Helper()
+	info, err := os.Stat(filepath.Join(w.root, dir))
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	mark := fmt.Appendf(nil, "fanotify ino:%x ", info.Sys().(*syscall.Stat_t).Ino)
-	w.until("file system watch", func() bool {
+	return func() bool {
 		// Zig 0.17 replaces itself with its build runner.
 		for _, pid := range append(descendants(w.cmd.Process.Pid), w.cmd.Process.Pid) {
 			files, _ := filepath.Glob(fmt.Sprintf("/proc/%d/fdinfo/*", pid))
@@ -163,7 +181,7 @@ func (w *watching) ready() {
 			}
 		}
 		return false
-	})
+	}
 }
 
 func descendants(pid int) (all []int) {
@@ -238,7 +256,7 @@ func TestZigWatch(t *testing.T) {
 					script = ", script configurer"
 				}
 				expect("first build", "2", "local app, local obj"+script)
-				w.ready()
+				w.ready("project/src")
 				p.write("src/value.zig", value(2))
 				expect("edit", "4", "local app")
 				p.write("src/value.zig", value(1))
@@ -258,7 +276,7 @@ func TestZigWatch(t *testing.T) {
 				if script != "" { // Zig 0.16 does not watch build.zig.
 					p.write("build.zig", strings.Replace(watchProject["build.zig"], `"scale", 1`, `"scale", 7`, 1))
 					expect("changed build.zig", "70", "hit obj, local app, script configurer")
-					w.ready()
+					w.ready("project")
 					p.write("build.zig", watchProject["build.zig"])
 					expect("undone build.zig", "10", "hit app, hit obj, script configurer")
 				}
@@ -343,7 +361,7 @@ func TestZigWatchEditDuringCompile(t *testing.T) {
 	p.write("src/value.zig", value(1))
 	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
 	w.prints("2")
-	w.ready()
+	w.ready("project/src")
 	seen := len(w.steps(0))
 	p.write("src/value.zig", value(2))
 	pid := w.compiler("app")
@@ -459,7 +477,7 @@ func TestZigWatchLosesWorker(t *testing.T) {
 		}
 	}
 	w.prints("2")
-	w.ready()
+	w.ready("project/src")
 	if got := summarize(w.steps(0)); !strings.HasPrefix(got, "local app, remote obj") {
 		t.Fatalf("%q\n%s", got, w.text())
 	}
@@ -506,11 +524,11 @@ func TestZigWatchNoticesAnotherLibrary(t *testing.T) {
 	p.env = append(p.env, "GUST_ZIG="+filepath.Join(dist, "zig"), "ZIG_GLOBAL_CACHE_DIR="+filepath.Join(p.root, "global"))
 	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
 	w.prints("2")
-	w.ready()
 	for _, tc := range []struct {
 		library int
 		event   string
-	}{{2, "pass"}, {3, "pass"}, {1, "hit"}} {
+	}{{2, "pass"}, {1, "hit"}} {
+		w.ready("zig/lib/std")
 		seen := len(w.steps(0))
 		library(tc.library)
 		w.prints(strconv.Itoa(2 * tc.library))
@@ -537,7 +555,7 @@ func TestZigWatchLongCommand(t *testing.T) {
 	p := newZigProject(t, scratchOn(t, false), files)
 	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
 	w.prints(strconv.Itoa(sum))
-	w.ready()
+	w.ready("project/src")
 	if written, err := filepath.Glob(filepath.Join(p.root, "project/.zig-cache/args/*")); err != nil || len(written) == 0 {
 		t.Fatalf("Zig wrote no argument file: %v", err)
 	}
@@ -577,7 +595,7 @@ pub fn build(b: *std.Build) void {
 	}
 	w := p.start(gustBinary(t), args...)
 	w.prints("1")
-	w.ready()
+	w.ready("project/src")
 	for _, tc := range []struct{ file, text, prints string }{
 		{"src/c.h", "#define ANSWER 2\n", "2"},
 		{"src/c.c", "#include \"c.h\"\nint answer(void) { return ANSWER + 5; }\n", "7"},
@@ -668,46 +686,68 @@ test "fuzz" {
 	}
 }
 
-// Editors speak this protocol on standard input and output.
+// Editors speak this protocol on standard input and output. Zig 0.17.1 reuses a
+// closed queue after it has read a build request. If the reading task has not
+// ended by then, Zig panics, with or without Gust. Only that panic is retried.
 func TestZigBuildServer(t *testing.T) {
 	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), watchProject)
 	if strings.HasPrefix(p.version, "0.16.") {
 		t.Skip("Zig 0.16 has no build server")
 	}
+	for attempt := 1; ; attempt++ {
+		w, err := p.serveBuilds(gustBinary(t), attempt)
+		if err == nil {
+			return
+		}
+		if attempt == 5 || !strings.Contains(w.text(), "panic: attempt to unwrap error: Closed") {
+			t.Fatalf("%v\n%s", err, w.text())
+		}
+		t.Logf("Zig's build server panicked: %v", err)
+	}
+}
+
+func (p *zigProject) serveBuilds(gust string, attempt int) (*watching, error) {
+	p.t.Helper()
 	p.write("src/value.zig", value(1))
 	in, out, err := os.Pipe()
 	if err != nil {
-		t.Fatal(err)
+		p.t.Fatal(err)
 	}
 	defer out.Close()
 	p.stdin = in
-	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--listen=-")
+	w := p.start(gust, "--trace=json", "zig", "build", "--listen=-")
 	in.Close()
 	// Build step 0, which is install, and keep watching.
-	message := []uint32{0x80000000, 12, 1, 1, 0}
-	if err := binary.Write(out, binary.LittleEndian, message); err != nil {
-		t.Fatal(err)
+	if err := binary.Write(out, binary.LittleEndian, []uint32{0x80000000, 12, 1, 1, 0}); err != nil {
+		return w, err
 	}
-	w.prints("2")
-	w.ready()
+	if err := w.reach("first program", w.printed("2")); err != nil {
+		return w, err
+	}
+	if err := w.reach("file system watch", w.watches("project/src")); err != nil {
+		return w, err
+	}
 	seen := len(w.steps(0))
-	p.write("src/value.zig", value(3))
-	w.prints("6")
-	p.write("src/value.zig", value(1))
-	w.prints("2")
+	for _, n := range []int{10 + attempt, 1} { // No earlier attempt has compiled the edit.
+		p.write("src/value.zig", value(n))
+		if err := w.reach(fmt.Sprintf("program for value %d", n), w.printed(strconv.Itoa(2*n))); err != nil {
+			return w, err
+		}
+	}
 	if got := summarize(w.steps(seen)); got != "hit app, local app" {
-		t.Errorf("%q\n%s", got, w.text())
+		return w, fmt.Errorf("events %q", got)
 	}
 	if err := binary.Write(out, binary.LittleEndian, []uint32{0, 0}); err != nil { // exit
-		t.Fatal(err)
+		return w, err
 	}
 	select {
 	case <-w.done:
 	case <-time.After(watchLimit):
-		t.Fatalf("the build server ignored exit\n%s", w.text())
+		return w, errors.New("the build server ignored exit")
 	}
 	if code := w.cmd.ProcessState.ExitCode(); code != 0 {
-		t.Errorf("exit %d\n%s", code, w.text())
+		return w, fmt.Errorf("exit code %d", code)
 	}
+	return w, nil
 }
