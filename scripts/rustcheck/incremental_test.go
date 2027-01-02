@@ -244,7 +244,7 @@ func TestCargoIncremental(t *testing.T) {
 	if check := c.cargo(true, nil, "check"); check.code != 0 {
 		t.Fatal(check.stderr)
 	}
-	c.placed("build after cargo check", c.cargo(false, nil, "build"), "hit", "", "base", "app", "tool")
+	c.placed("build after cargo check", c.cargo(false, nil, "build"), "hit", "", "base", "macros", "app", "tool")
 	c.clean()
 	c.cargo(false, nil, "build")
 
@@ -252,7 +252,14 @@ func TestCargoIncremental(t *testing.T) {
 	// dependants in full, and keeps their state.
 	c.edit("base/src/lib.rs", base(14))
 	edited := c.cargo(false, auto, "build")
-	c.equal("first edit", edited, c.reference(nil, "build"))
+	// The reference build is clean, so only it compiles the dependencies.
+	rebuilt := edited
+	rebuilt.messages = nil
+	for _, m := range edited.messages {
+		rebuilt.messages = append(rebuilt.messages, strings.Replace(m, `"fresh":true`, `"fresh":false`, 1))
+	}
+	slices.Sort(rebuilt.messages)
+	c.equal("first edit", rebuilt, c.reference(nil, "build"))
 	c.placed("first edit", edited, "local", "automatic route selected the client", "base", "app", "tool")
 	c.runs("14 1,2")
 	c.fresh("build after the first edit", c.cargo(false, auto, "build"), edited)
