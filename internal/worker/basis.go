@@ -46,8 +46,8 @@ func extractActionMeta(action any) actionMeta {
 		return extractZigMeta(a.action)
 	case zig.Action:
 		return extractZigMeta(a)
-	case rustcompile.Action:
-		return extractRustMeta(a)
+	case rustRequest:
+		return extractRustMeta(a.Action)
 	default:
 		return actionMeta{}
 	}

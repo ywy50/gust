@@ -170,6 +170,14 @@ When [Cargo compiles crates incrementally](../cookbook/traditional.md#incrementa
 | `incremental compilation, macro or link needs local rustc` | No workers are enrolled |
 | `incremental_disabled: true` on a `wrapper` event | sccache is older than 0.20, so Gust set `CARGO_INCREMENTAL=0` and workspace crates compile without incremental state |
 
+With `GUST_ROUTE=remote`, [workers keep the state of these crates](../designs/rust-worker-state.md). A `remote` event then has two more fields. Text traces show `state reused=true` or `state reused=false`.
+
+| Field of a `remote` event | Meaning |
+| --- | --- |
+| `state_reused: true` | The worker compiled this crate before and rustc recompiled only what changed. Gust stores this output nowhere, because it is not the result of a clean build |
+| `state_reused: false` | The worker compiled the crate in full. If a worker should have had its state, `reason` says why that state was not used |
+| `state_bytes` | Size of the state the worker keeps for the next edit. Zero means it kept none |
+
 ## Uninstall
 
 On Linux, verify the running user installation and print its path without changing any files. A bare `gust uninstall` also previews.

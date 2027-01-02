@@ -20,7 +20,7 @@ import (
 )
 
 // Version identifies the Rust toolchain exchange, independently of rustc's release.
-const Version = "bundle-v3"
+const Version = "bundle-v4"
 
 type Bundle struct {
 	Exe, Interpreter string
@@ -36,6 +36,7 @@ type Tool struct {
 	state            map[string]fs.FileInfo
 	standard         map[string]store.File
 	sysroot          *mountedSysroot
+	assertions       []string // rustc's own checks of incremental reuse, for tests
 }
 
 func (b Bundle) Key() string {

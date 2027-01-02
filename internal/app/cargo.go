@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +46,7 @@ type rustBuild struct {
 	cpuWarning    sync.Once
 	workspace     func() string
 	incremental   func(profileDir string) bool
+	states        *rustStates // set if workers keep incremental state
 }
 
 type rustPool struct {
@@ -139,6 +141,13 @@ func runCargo(ctx context.Context, opts options, args []string) int {
 		incremental:   traditional.CargoIncremental(args),
 		workspace:     sync.OnceValue(func() string { return locateCargoWorkspace(buildCtx, args) }),
 		localPackages: strings.FieldsFunc(os.Getenv("GUST_RUST_LOCAL_PACKAGES"), func(c rune) bool { return c == ',' || c == ' ' })}
+	if cfg.Route == "remote" {
+		if b.states, err = openRustStates(cache); err != nil {
+			fmt.Fprintln(os.Stderr, "gust: workers compile Rust crates in full:", err)
+		} else {
+			b.states.prune(time.Now())
+		}
+	}
 	if o.CargoRustc != "" {
 		b.parentEnv["RUSTC"] = o.CargoRustc
 	}
@@ -371,8 +380,17 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	}
 	reason := rustLocalReason(b.cfg)
 	var recorded *compilerReply
-	done, err := tools.pool.DoRust(a, func(ctx context.Context) (store.Result, error) {
-		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
+	dispatch, stateKey, holder := tools.pool.DoRust, "", ""
+	if b.states != nil && p.Incremental() {
+		stateKey = a.StateKey()
+		holder = b.states.worker(stateKey)
+		dispatch = func(a rustcompile.Action, local func(context.Context) (store.Result, error), retry func(string, error)) (fleet.Done, error) {
+			return tools.pool.DoRustState(holder, a, worker.RustState{Client: b.states.client}, local, retry)
+		}
+		reason = ""
+	}
+	done, err := dispatch(a, func(ctx context.Context) (store.Result, error) {
+		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: cmp.Or(reason, rustLocalReason(b.cfg)), Scan: scan, ScanWait: scanWait, Probe: probe})
 		// Only a compilation that starts without state gives the action's output.
 		if state || !a.Local() {
 			return executeLocal(ctx)
@@ -404,11 +422,27 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	if err != nil {
 		return local(err)
 	}
-	if err := b.store.Save(key, out.Result); err != nil {
-		b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
+	var kept *RustStateTrace
+	note := ""
+	if s := out.RustState; s != nil {
+		kept = &RustStateTrace{Reused: s.Reused, Bytes: s.Bytes}
+		if holder != "" && !s.Reused {
+			note = cmp.Or(reason, s.Reason, fmt.Sprintf("worker %s no longer has the compiler state", holder))
+		}
+		if s.Bytes != 0 {
+			if err := b.states.set(stateKey, host); err != nil {
+				b.report(event{Event: "cache", Name: p.Name, Package: pkg, Reason: "could not remember the worker with the compiler state: " + err.Error()})
+			}
+		}
 	}
-	b.share(a, out.Result)
-	b.report(event{Event: "remote", Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
+	// What rustc made from earlier state is not the result of a clean build.
+	if kept == nil || !kept.Reused {
+		if err := b.store.Save(key, out.Result); err != nil {
+			b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
+		}
+		b.share(a, out.Result)
+	}
+	b.report(event{Event: "remote", RustStateTrace: kept, Reason: note, Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
 		Probe: probe, RemoteMetrics: nativeMetrics(out)})
 	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}

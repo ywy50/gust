@@ -20,7 +20,7 @@ audience: users, contributors, agents
 | **Fingerprint** | Hash of the Zig binary and its eligible library files |
 | **Gateway** | SSH host that runs the provider command for the client (`--via`) |
 | **Incremental build** | Avoid this term. It can mean a selective rebuild or incremental compilation |
-| **Incremental compilation** | The compiler redoes only the changed code inside one file, crate or program, using its compiler state. [Client only for now](contracts/languages.md#what-an-edit-recompiles) |
+| **Incremental compilation** | The compiler redoes only the changed code inside one file, crate or program, using its compiler state. Works on the client, and [for Rust with `GUST_ROUTE=remote`](contracts/languages.md#what-an-edit-recompiles) also on workers |
 | **Keeper** | Local helper holding idle worker sessions between builds |
 | **Maker** | Zig's build-graph runner executable |
 | **Pass-through** | Action returned to the original compiler because Gust could not verify it safely |

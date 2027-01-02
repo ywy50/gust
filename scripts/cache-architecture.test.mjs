@@ -45,6 +45,12 @@ test('builds that stay with Zig match the command line contract',()=>{
   for(const flag of flags) assert.ok(contract.includes(flag),flag);
 });
 
+test('both machines store an ordinary object, and only Rust state is kept apart',()=>{
+  assert.match(view,/After a worker compiles an object, both machines can keep a copy/);
+  assert.match(read('internal/worker/server.go'),/withCompileSlot[\s\S]+s\.Save\(key, result\)/);
+  assert.match(read('internal/worker/rust_state.go'),/if !report\.Reused \{\s+if err := s\.Save\(key, result\)/);
+});
+
 test('every option is visible with an explanation, and choosing one updates the whole picture',()=>{
   assert.doesNotMatch(view,/<select/);
   assert.equal([...view.matchAll(/<input type="radio"[^>]+><b>[^<]+<\/b><span>/g)].length,5);

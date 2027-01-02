@@ -39,19 +39,19 @@ Builds in any language through [Bazel and Buck2](../cookbook/traditional.md#baze
 | Term | Who does it | What it skips | With workers |
 | --- | --- | --- | --- |
 | **Selective rebuild** | Your build tool, such as Cargo, Make or `zig build` | Every file, package or crate you did not change. Each changed one compiles **in full** | **Works.** A worker can compile the changed ones |
-| **Incremental compilation** | The compiler itself, such as `rustc` | Unchanged code **inside** a file, crate or program, using state from its last run | **Does not work yet.** The state is on the client only. A worker compiles the whole file, crate or program |
+| **Incremental compilation** | The compiler itself, such as `rustc` | Unchanged code **inside** a file, crate or program, using state from its last run | **Works for Rust with `GUST_ROUTE=remote`.** In every other case the state is on the client only, and a worker compiles the whole file, crate or program |
 
 | Language | Selective rebuild with workers | Incremental compilation |
 | --- | --- | --- |
 | Zig | Yes, for each program, library or object | On the client only, with `-fincremental`. The state is in the memory of the running compiler, and [Zig cannot load it anywhere else](../research/incremental-builds.md#where-the-state-lives) |
-| Rust | Yes, for each crate | On the client only. The state is in Cargo's `target/debug/incremental` directory |
+| Rust | Yes, for each crate | On the client, with the state in Cargo's `target/debug/incremental` directory. With `GUST_ROUTE=remote` also [on the worker that compiled the crate before](../cookbook/traditional.md#incremental-compilation) |
 | C and C++ | Yes, for each source file | GCC and Clang have none |
 | Go | Yes, for each package | The Go compiler has none |
 | Hare | Yes, for each module | None found |
 | C3 | Yes, for each object you build separately. A program compiles in full | None found |
 | Swift, Java, Kotlin, Scala and managed C# | No. Gust does not send their compiles to workers | On the client only, controlled by the language's own tools |
 
-Workers help most when many files, packages or crates compile, for example in a first build or after an edit to shared code. After a small edit, only the client's compiler can reuse its state today. [Incremental compilation on workers](../designs/incremental-builds.md#8-incremental-compilation-on-workers) is planned for Rust and Zig. Gust will then choose the machine that is expected to finish first, and you can still pick one yourself.
+Workers help most when many files, packages or crates compile, for example in a first build or after an edit to shared code. After a small edit, a compiler that still has its state is the one that saves work. By default that is the client's. [Incremental compilation on workers](../designs/incremental-builds.md#8-incremental-compilation-on-workers) works for Rust with `GUST_ROUTE=remote` and is planned for Zig and the default route. Gust will then choose the machine that is expected to finish first, and you can still pick one yourself.
 
 ### Zig shared libraries
 

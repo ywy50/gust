@@ -43,7 +43,14 @@ type event struct {
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
 	*RemoteMetrics
+	*RustStateTrace
 	*fleet.DiscoveryStats
+}
+
+// RustStateTrace reports the incremental state of a crate on its worker.
+type RustStateTrace struct {
+	Reused bool  `json:"state_reused"`
+	Bytes  int64 `json:"state_bytes"`
 }
 
 // RemoteMetrics is exported because encoding/json cannot fill an embedded
@@ -90,7 +97,7 @@ func (b *build) report(e event) {
 		}
 		fmt.Fprintf(os.Stderr, "gust: summary   %d hits   %d local   %d remote   %d pass-through%s   %s\n", e.Hits, e.Local, e.Remote, e.Pass, workers, d)
 	case "remote":
-		fmt.Fprintf(os.Stderr, "gust: remote    %.12s   %s %s   %s   cached=%t   sent=%d   received=%d   wire=%d/%d   %s\n", e.Key, e.Command, e.Name, e.Worker, e.Cached, e.Sent, e.Received, e.WireSent, e.WireReceived, d)
+		fmt.Fprintf(os.Stderr, "gust: remote    %.12s   %s %s   %s   cached=%t%s   sent=%d   received=%d   wire=%d/%d   %s\n", e.Key, e.Command, e.Name, e.Worker, e.Cached, e.stateNote(), e.Sent, e.Received, e.WireSent, e.WireReceived, d)
 	case "retry":
 		fmt.Fprintf(os.Stderr, "gust: retrying %s locally after %s (%s)\n", e.Name, e.Worker, e.Reason)
 	case "unavailable":

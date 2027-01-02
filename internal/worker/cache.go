@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"gust/internal/rustcompile"
 	"gust/internal/store"
 )
 
@@ -19,6 +20,7 @@ func CacheHello() Hello {
 type CacheRequest struct {
 	Action string
 	Limit  *int64
+	Client string `json:",omitempty"` // owner of Rust compiler state
 }
 
 // Do not accept conflicting operations, misspelled preview flags, or
@@ -29,6 +31,12 @@ func (r *CacheRequest) UnmarshalJSON(data []byte) error {
 }
 
 func (r CacheRequest) valid() bool {
+	if r.Action == "forget-rust-state" {
+		return r.Limit == nil && store.ValidHash(r.Client)
+	}
+	if r.Client != "" {
+		return false
+	}
 	switch r.Action {
 	case "stats":
 		return r.Limit == nil
@@ -87,9 +95,13 @@ func (c *Conn) serveCache(s *store.Store, h Hello) error {
 	}
 	var u store.Usage
 	reply := CacheResult{Usage: &u}
-	if req.Action == "stats" {
+	switch req.Action {
+	case "stats":
 		u, err = s.Usage()
-	} else {
+	case "forget-rust-state":
+		reply.Removed = new(int64)
+		err = rustcompile.ForgetStates(s, req.Client)
+	default:
 		var n int64
 		u, n, err = s.PruneUsage(*req.Limit, time.Now(), req.Action == "preview")
 		reply.Removed = &n

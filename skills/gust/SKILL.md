@@ -43,7 +43,7 @@ gust --trace=json zig build 2> gust-trace.jsonl
 
 Gust distributes separate compiler calls. One Zig executable [can link objects](../../docs/guides/zig.md) from different machines. More imports alone leave one call. Before changing another project's build, read the [project guides](../../docs/guides/README.md). Preserve existing independent steps and compare with the plain build and its tests.
 
-Local CPUs run first. Use `GUST_ROUTE=remote` to force remote placement. For proof of distribution, require uncached `remote` results for different parts of that program on distinct workers. A successful build alone proves nothing about placement. Incremental compilation [does not work on workers](tools.md#edits-and-incremental-compilation).
+Local CPUs run first. Use `GUST_ROUTE=remote` to force remote placement. For proof of distribution, require uncached `remote` results for different parts of that program on distinct workers. A successful build proves nothing about placement. [Incremental compilation](tools.md#edits-and-incremental-compilation) works on workers for Rust only.
 
 ## Use Sortie workers
 

@@ -139,6 +139,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | [Let Portage cache sandboxed builds](designs/portage.md) | Implemented |
 | [Declare Gust as a Nix build input](designs/nix.md) | Implemented |
 | [Compile Rust crates on Gust workers](designs/rust-workers.md) | In progress |
+| [Recompile only the changed code of a Rust crate on a worker](designs/rust-worker-state.md) | In progress |
 | [Distribute Go packages](designs/go-builds.md) | Implemented |
 | [Cache C3 programs and distribute selected objects](designs/c3.md) | In progress |
 | [Opt into faster native Rust links](designs/rust-linking.md) | In progress |

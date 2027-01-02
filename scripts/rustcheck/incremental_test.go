@@ -185,7 +185,10 @@ func (c *incrementalCheck) equal(phase string, got, want cargoResult) {
 	}
 }
 
-func TestCargoIncremental(t *testing.T) {
+// newIncrementalCheck prepares the fixture, with simulated workers unless the
+// run is live.
+func newIncrementalCheck(t *testing.T, workers int) *incrementalCheck {
+	t.Helper()
 	if *workspaceGust == "" {
 		t.Skip("pass -rust-gust to compare development builds with plain Cargo")
 	}
@@ -204,7 +207,7 @@ func TestCargoIncremental(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.RemoveAll(root)
+	t.Cleanup(func() { os.RemoveAll(root) })
 	if err := zigcheck.Setup(root, "/usr/bin/false"); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +216,7 @@ func TestCargoIncremental(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !*workspaceLive {
-		cfg.Workers = cfg.Workers[:1]
+		cfg.Workers = cfg.Workers[:workers]
 	}
 	env, err := zigcheck.Environment(root, "/usr/bin/false", "", "cache", cfg, *workspaceLive, false)
 	if err != nil {
@@ -226,7 +229,12 @@ func TestCargoIncremental(t *testing.T) {
 	for name, text := range incrementalFixture {
 		c.edit(name, text)
 	}
+	return c
+}
 
+func TestCargoIncremental(t *testing.T) {
+	c := newIncrementalCheck(t, 1)
+	root := c.root
 	all := []string{"base", "macros", "build_script_build", "app", "tool"}
 	tests := append(slices.Clone(all), "it", "plain")
 	auto := []string{"GUST_ROUTE=auto"}
@@ -488,7 +496,8 @@ func (c *incrementalCheck) interrupted() {
 	if err := cmd.Start(); err != nil {
 		c.Fatal(err)
 	}
-	jobs := filepath.Join(c.root, "homes", "*", ".cache", "gust", "worker", "tmp", "rust-job-*")
+	worker := filepath.Join(c.root, "homes", "*", ".cache", "gust", "worker")
+	jobs, states := filepath.Join(worker, "tmp", "rust-job-*"), filepath.Join(worker, "rust-state", "*", "busy-*")
 	wait := func(what, pattern string, present bool) {
 		c.Helper()
 		for {
@@ -507,7 +516,7 @@ func (c *incrementalCheck) interrupted() {
 			}
 		}
 	}
-	wait("no compiler started on the worker", filepath.Join(jobs, "incremental", "base-*", "s-*-working"), true)
+	wait("no compiler started on the worker", filepath.Join(states, "incremental", "base-*", "s-*-working"), true)
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		c.Fatal(err)
 	}
@@ -515,14 +524,19 @@ func (c *incrementalCheck) interrupted() {
 		c.Fatal("an interrupted build succeeded")
 	}
 	wait("the interrupted worker kept its job directory", jobs, false)
+	wait("the interrupted worker kept unfinished state", states, false)
 }
 
-// noState looks for rustc's state files in every store and worker directory.
+// noState looks for rustc's state files everywhere except in the directory where
+// a worker keeps them.
 func (c *incrementalCheck) noState() {
 	c.Helper()
 	for _, dir := range []string{"cache", "homes"} {
 		files := 0
 		err := filepath.WalkDir(filepath.Join(c.root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() && d.Name() == "rust-state" && dir == "homes" {
+				return filepath.SkipDir
+			}
 			if err != nil || !d.Type().IsRegular() {
 				return err
 			}
