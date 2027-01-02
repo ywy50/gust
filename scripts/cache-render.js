@@ -18,21 +18,20 @@ const routes={
 };
 const requested=new URLSearchParams(location.search).get('route');
 let route=Object.hasOwn(routes,requested)?requested:(requested===null&&data.naturalStatus!=='pilots'?'natural':'fleet');
-byId('test').value=route;
-byId('test').onchange=()=>{route=byId('test').value;render()};
+byId('test-'+route).checked=true;
+byId('test').onchange=({target})=>{route=target.value;render()};
 let phase='fresh';
-byId('build').value=phase;
-byId('build').onchange=()=>{phase=byId('build').value;render()};
-byId('scope').onchange=compareRoutes;
+byId('build').onchange=({target})=>{phase=target.value;render()};
+byId('scope').onchange=({target})=>compareRoutes(target.value);
 const armNames=Object.keys(labels);
 const link=arm=>'<a href="https://github.com/ywy50/gust/commit/'+data.revisions[arm]+'">'+labels[arm]+' · '+data.revisions[arm].slice(0,8)+'</a>';
 byId('revisions').innerHTML=armNames.filter(arm=>data.revisions[arm]).map(link).join('');
 byId('pilot-revisions').innerHTML=byId('revisions').innerHTML;
 const pages={
-  rebuilds:['What happens when you rebuild?','We built the same Zig code with four workers and a new, empty Gust store on the client. Then we kept the local Gust results and deleted only the Zig project cache and installed files.'],
+  rebuilds:['What happens when you build the same code again?','We built a project with four workers, then built the same code a second time.'],
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
-  sustained:['Do workers speed up a bigger build?','We compare many small programs and fewer large ones on a client with four workers.'],
+  sustained:['Do workers speed up a bigger build?','We built projects with many small programs and projects with fewer large ones, with and without four workers.'],
   routing:['Where does each file come from?','A build needs one compiled file, add.o. Gust can reuse a copy, or have your computer or a worker compile it. Pick a situation to see what it does.']
 };
 const requestedPage=new URLSearchParams(location.search).get('tab');
@@ -156,8 +155,13 @@ function table(caption,head,rows){
   return (caption?'<caption>'+caption+'</caption>':'')+'<thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map(([name,...values])=>!values.length?'<tr class="group"><th scope="rowgroup" colspan="'+head.length+'">'+name+'</th></tr>':'<tr><th scope="row">'+name+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
 }
-function compareRoutes(){
-  const step=byId('scope').value||'fresh', all=step==='all';
+// Fill a fieldset with visible choices. Never use a dropdown on this site.
+function pills(id,legend,options,current){
+  byId(id).innerHTML='<legend>'+legend+'</legend>'+options.map(([value,name])=>
+    '<label><input type="radio" name="'+id+'" value="'+value+'"'+(String(value)===String(current)?' checked':'')+'><b>'+name+'</b></label>').join('');
+}
+function compareRoutes(step='fresh'){
+  const all=step==='all';
   const rows=[];
   for(const key of ['fleet','remote']){
     const cohort=data[key];

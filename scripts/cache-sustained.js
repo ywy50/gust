@@ -49,28 +49,34 @@ function renderSustained({builds,confirm,rejected}){
 
 if(page==='sustained') renderSustained(data.sustained);
 function showLiveLoad(runs){
-  const tools=['Plain Zig','Before worker support','Gust · workers off','Gust · automatic'];
-  const all=runs.flatMap(run=>run.rows.map((r,i)=>({...r,run,tool:tools[i]})));
+  const tools=['Plain Zig','Gust before it had workers','Gust, workers off','Gust, workers on'];
+  const all=runs.flatMap(run=>run.rows.map((r,i)=>({...r,run,tool:tools[i],route:i})));
   const ready=runs.filter(run=>run.result);
   const timing=r=>r?(r.verified?fmt(r.WallUS/1e6)+' s':'Unverified'):'—';
-  const compare=run=>{
-    const [plain,,local,auto]=run.rows;
-    const difference=(ref)=>percent(Math.abs(auto.WallUS/ref.WallUS-1))+(auto.WallUS>ref.WallUS?' longer':' less time');
-    return '<p><b>'+labels[run.side]+'</b> took '+difference(local)+' than the same version with workers off and '+difference(plain)+' than plain Zig. Workers supplied '+fmt(run.result.remote)+' of '+fmt(run.size)+' new programs.</p>';
-  };
   byId('load-answer').textContent=ready.length===0?
     'We are measuring the baselines. We do not have a verified automatic build to compare yet.':
     ready.length===1?'One version has a verified comparison. The second is pending.':
     ready.every(r=>!r.result.remote&&!r.result.hits&&!r.rows[3].seen.slice(1).some(Boolean))?
     'Both versions ran all '+fmt(ready[0].size)+' programs on the client. Workers supplied no results, so any timing difference cannot be attributed to worker compilation.':
-    ready.every(r=>r.rows[3].WallUS<r.rows[2].WallUS)?'Both builds finished sooner with workers in this pair. One observation per version cannot establish why.':
-    ready.every(r=>r.rows[3].WallUS>=r.rows[2].WallUS)?'Neither build finished sooner with workers in this pair.':'The two versions gave different results in this pair.';
-  byId('load-outcomes').innerHTML=ready.map(run=>{
-    const r=run.result,a=run.rows[3];
-    const compiles=a.seen.slice(1).reduce((n,v)=>n+v,0);
-    const races=r.wins.reduce((n,v)=>n+v,0);
-    return compare(run)+'<p>We saw workers compiling '+fmt(compiles)+' programs across the four machines. The client finished first in '+fmt(races)+' recorded races. All five machines met the CPU requirement together for '+fmt(a.overlap)+' of '+fmt(a.seconds)+' full seconds.</p>';
-  }).join('');
+    ready.every(r=>r.rows[3].WallUS<r.rows[2].WallUS)?'Both versions finished sooner with workers on. One build each cannot tell us why.':
+    ready.every(r=>r.rows[3].WallUS>=r.rows[2].WallUS)?'Neither version finished sooner with workers on.':'One version finished sooner with workers on, and the other did not.';
+  const against=(run,i)=>{
+    const change=run.rows[3].WallUS/run.rows[i].WallUS-1;
+    return percent(Math.abs(change))+(change>0?' longer':' less time');
+  };
+  const sum=list=>list.reduce((n,v)=>n+v,0);
+  const outcome=(name,show)=>[name,...armNames.map(arm=>{
+    const run=ready.find(r=>r.side===arm);
+    return run?show(run):'—';
+  })];
+  byId('load-outcomes').innerHTML=table('What changed with workers on.',['','Old version','New version'],[
+    outcome('Compared with workers off',run=>against(run,2)),
+    outcome('Compared with plain Zig',run=>against(run,0)),
+    outcome('Programs that came from workers',run=>fmt(run.result.remote)+' of '+fmt(run.size)),
+    outcome('Programs we saw workers compiling',run=>fmt(sum(run.rows[3].seen.slice(1)))),
+    outcome('Races the client won against a worker',run=>fmt(sum(run.result.wins))),
+    outcome('Seconds with all five machines busy enough',run=>fmt(run.rows[3].overlap)+' of '+fmt(run.rows[3].seconds))
+  ]);
   byId('load-accounting').hidden=!ready.length;
   byId('busy-workers').hidden=!ready.length;
   byId('busy-count').innerHTML=table('Seconds with the client busy, grouped by how many workers qualified at once.',
@@ -85,11 +91,10 @@ function showLiveLoad(runs){
   byId('load-resources').innerHTML=table('Client CPU includes child processes. Peak memory is the largest reported resident set.',
     ['Version','Route','CPU seconds','Peak KiB','Input blocks','Output blocks'],
     all.map(r=>[labels[r.run.side],r.tool,fmt(r.CPUUS/1e6),fmt(r.PeakKiB),fmt(r.InBlocks),fmt(r.OutBlocks)]));
-  const select=byId('load-select');
-  select.innerHTML=all.map((r,i)=>'<option value="'+i+'">'+labels[r.run.side]+' · '+r.tool+'</option>').join('');
   const names=['Client','Worker 1','Worker 2','Worker 3','Worker 4'];
+  let {run:{side},route}=all.at(-1);
   function display(){
-    const r=all[Number(select.value)], result=r.Phase==='first'?r.run.result:null;
+    const r=all.find(r=>r.run.side===side&&r.route===route)??all.at(-1), result=r.Phase==='first'?r.run.result:null;
     byId('machine-lines').innerHTML=names.map((name,i)=>{
       const values=r.samples.map((p,j)=>j+','+(40-Math.min(40,40*(p.active[i]+p.extra[i])/(i?400:3200)))).join(' ');
       return '<div class="load-line"><span>'+name+'</span><svg role="img" aria-label="'+name+' compiler activity over '+r.samples.length+' seconds" viewBox="0 0 '+r.samples.length+' 41" preserveAspectRatio="none"><polyline fill="none" stroke="var(--'+(i?'worker':'client')+')" stroke-width="1.7" vector-effect="non-scaling-stroke" points="'+values+'"/></svg></div>';
@@ -107,35 +112,70 @@ function showLiveLoad(runs){
       saveCsv(csv,'cpu-'+(r.run.trial===1?'':'project-'+r.run.trial+'-')+r.run.side+'-'+r.Phase);
     };
   }
-  select.value=String(all.length-1);
-  select.onchange=display;
+  pills('load-version','Which version of Gust?',runs.map(r=>[r.side,labels[r.side]]),side);
+  pills('load-route','How was it built?',tools.slice(0,Math.max(...runs.map(r=>r.rows.length))).map((name,i)=>[i,name]),route);
+  byId('load-version').onchange=({target})=>{side=target.value;display()};
+  byId('load-route').onchange=({target})=>{route=Number(target.value);display()};
   display();
 }
 if(page==='sustained'){
   const available=data.loads.filter(load=>load.runs.length);
-  const choice=byId('workload');
-  const description=p=>fmt(p.size)+' programs · '+(p.records>1?p.records+' × ':'')+fmt(p.extra+2)+' fields · '+(p.optimization==='fast'?'speed':'size');
-  choice.innerHTML=available.map(({profile:p})=>'<option value="'+p.trial+'">'+description(p)+'</option>').join('');
-  choice.onchange=()=>{
-    const {profile,runs}=available.find(load=>load.profile.trial===Number(choice.value));
+  // Name projects by what a reader can picture. The exact numbers go below.
+  const weight=p=>{
+    const fields=(p.extra+2)*p.records;
+    return fields<10?'tiny':fields<200?'medium':fields<1000?'large':'very large';
+  };
+  const title=p=>fmt(p.size)+' '+weight(p)+' programs';
+  const exact=p=>(p.records>1?p.records+' × ':'')+fmt(p.extra+2)+' fields each';
+  const verified=available.flatMap(({runs})=>runs.filter(r=>r.result));
+  const faster=verified.filter(r=>r.rows[3].WallUS<r.rows[2].WallUS).length;
+  const unused=verified.filter(r=>!r.result.remote).length;
+  const best=verified.reduce((a,b)=>b.result.remote/b.size>a.result.remote/a.size?b:a,verified[0]);
+  byId('load-verdict').innerHTML='<b>'+(!faster?'No.':faster===verified.length?'Yes, in every build so far.':'Not reliably so far.')+'</b> With workers on, '+
+    faster+' of '+verified.length+' builds took less time. But in '+unused+' of the '+verified.length+', workers returned no finished programs, so they cannot explain the difference there. The most they returned was '+
+    fmt(best.result.remote)+' of '+fmt(best.size)+' programs.';
+  function choose(trial,jump){
+    const {profile,runs}=available.find(load=>load.profile.trial===trial);
+    byId('load-name').textContent=title(profile);
     byId('workload-link').href='?tab=sustained&trial='+profile.trial;
     byId('load-rebuild').href='?tab=rebuilds&trial='+profile.trial;
     byId('load-rebuild').hidden=!runs.some(r=>r.replay);
     byId('workload-note').textContent='Each program parses '+(profile.records>1?fmt(profile.records)+' records, each with ':'')+fmt(profile.extra+2)+' typed fields. Zig optimizes for '+
       (profile.optimization==='fast'?'execution speed.':'small output files.');
+    const cell=(arm,show)=>{
+      return ({runs})=>{
+        const run=runs.find(r=>r.side===arm&&r.result);
+        return '<td>'+(run?show(run):'—')+'</td>';
+      };
+    };
+    const time=run=>{
+      const [off,on]=run.rows.slice(2).map(r=>r.WallUS/1e6);
+      return off.toFixed(2)+' → '+on.toFixed(2)+'<span>'+(Math.abs(on/off-1)<.0005?'the same':short(100*Math.abs(on/off-1))+'% '+(on>off?'longer':'less'))+'</span>';
+    };
+    const columns=[...armNames.map(arm=>cell(arm,time)),...armNames.map(arm=>cell(arm,run=>fmt(run.result.remote)))];
+    byId('load-overview').innerHTML='<thead><tr>'+['Project','Old version<span>workers off → on</span>','New version<span>workers off → on</span>','From workers<span>old version</span>','From workers<span>new version</span>']
+      .map(name=>'<th scope="col">'+name+'</th>').join('')+'</tr></thead><tbody>'+available.map(load=>{
+      const p=load.profile,chosen=p.trial===trial;
+      return '<tr'+(chosen?' class="key-row"':'')+'><th scope="row"><button class="project-button" value="'+p.trial+'" aria-pressed="'+chosen+'">'+title(p)+
+        '</button><span>'+exact(p)+'</span></th>'+columns.map(show=>show(load)).join('')+'</tr>';
+    }).join('')+'</tbody>';
     showLiveLoad(runs);
+    if(jump) byId('load-project').scrollIntoView();
+  }
+  byId('load-overview').onclick=({target})=>{
+    const button=target.closest('button');
+    if(button) choose(Number(button.value),true);
   };
   const queryTrial=Number(new URLSearchParams(location.search).get('trial'));
-  choice.value=String(available.find(load=>load.profile.trial===queryTrial)?.profile.trial??available[0].profile.trial);
-  choice.onchange();
+  choose((available.find(load=>load.profile.trial===queryTrial)??available[0]).profile.trial);
   const costRows=available.flatMap(({profile,runs})=>{
     const refs=runs.map(r=>r.rows[0]).filter(r=>r.verified);
     if(refs.length!==2)return [];
     const cpu=refs.reduce((total,r)=>total+r.CPUUS,0)/2e6;
-    return [['<a href="?tab=sustained&trial='+profile.trial+'">'+description(profile)+'</a>',fmt(cpu),fmt(cpu/profile.size)]];
+    return [['<a href="?tab=sustained&trial='+profile.trial+'">'+title(profile)+'</a>',exact(profile),fmt(cpu),fmt(cpu/profile.size)]];
   });
   byId('load-costs').innerHTML=table('Mean of two verified plain Zig builds per project.',
-    ['Programs · fields · optimization','CPU seconds in total','CPU seconds per program'],costRows);
+    ['Project','Contents','CPU seconds in total','CPU seconds per program'],costRows);
   const matched=available.filter(({profile})=>[1,7].includes(profile.trial));
   if(matched.length===2&&matched.every(({runs})=>runs.length===2&&runs.every(r=>r.result))){
     const [small,big]=matched.map(({runs})=>runs.reduce((sum,r)=>sum+r.rows[0].CPUUS,0)/2e6);
@@ -148,9 +188,6 @@ if(page==='sustained'){
       matched.flatMap(({runs})=>runs.map(r=>['<a href="?tab=sustained&trial='+r.trial+'">'+fmt(r.size)+'</a>',
         labels[r.side],r.result.remote,percent(r.result.remote/r.size),r.result.wins.reduce((n,v)=>n+v,0)])));
   }
-  byId('load-overview').innerHTML=table('Elapsed seconds and newly compiled programs accepted from workers.',
-    ['Project','Version','Workers off','Automatic','Worker share'],available.flatMap(({profile,runs})=>
-      runs.filter(r=>r.result).map(r=>[description(profile),labels[r.side],fmt(r.rows[2].WallUS/1e6),fmt(r.rows[3].WallUS/1e6),percent(r.result.remote/r.size)])));
 }
 if(page==='caveats'){
   const defaults=data.sustained.builds.filter(r=>r.automatic.Mode==='default');

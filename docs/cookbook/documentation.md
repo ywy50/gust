@@ -87,6 +87,8 @@ Put each tab in one labelled group. **Guides** comes first and explains current 
 
 Update the explanation in the PR that changes the behavior. Put the answer at the top, let readers change the example and put the edge cases below it. A new flag needs a visible choice when it changes the illustrated decision. Name flags that do the same thing in the text. Show how the command, path, output and trace change together.
 
+Keep every tab, including the experiments, to one plain answer, one table that compares everything measured and closed sections for the rest. Add new results as rows. Name them in words and put exact parameters below the name. Use the `pills` helper, labeled radio buttons or a table with a button per row for choices. The tests reject dropdowns and any tab that shows too much text before a section is opened.
+
 | When changing | Check these views |
 | --- | --- |
 | Zig example, build graph, shim, compiler inputs or outputs | How Gust works |

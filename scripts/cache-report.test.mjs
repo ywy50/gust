@@ -165,11 +165,32 @@ test('size the expensive graph from the two controls and report its actual CPU d
   assert.equal(Math.ceil(target/(mean(5)/64)),profiles[6].size);
   assert.equal((100*(1-mean(7)/target)).toFixed(2),'0.96');
 });
+test('no tab shows a wall of text before the reader opens a section',()=>{
+  const words=view=>{
+    let text=view.replace(/<(noscript|footer)[\s\S]*?<\/\1>/g,'');
+    // Remove closed sections from the inside out, because they can be nested.
+    for(let before;before!==text;){
+      before=text;
+      text=text.replace(/<details(?:(?!<details)[\s\S])*?<\/details>/g,'');
+    }
+    return text.replace(/<[^>]+>/g,' ').split(/\s+/).filter(Boolean).length;
+  };
+  const tabs=[...build().matchAll(/<main id="(\w+)-view"[^>]*>([\s\S]*?)<\/main>/g)];
+  assert.ok(tabs.length>=6);
+  for(const [,name,view] of tabs){
+    assert.ok(words(view)<=400,name+' shows '+words(view)+' words. Add results to its table and move explanations into closed sections.');
+  }
+  assert.equal(words('<p>one two</p><details><p>x</p><details>y</details></details>'),2);
+});
 test('offline report runs on all phases and routes without an external script',async()=>{
   const html=build();
   assert.doesNotMatch(html,/<script[^>]+src|\/\*observations\*\/|<!--gust-->/);
   const elements=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(m=>[m[1],{}]));
-  const options=id=>[...html.match(new RegExp('<select id="'+id+'">(.*?)</select>'))[1].matchAll(/value="(\w+)"/g)].map(m=>m[1]);
+  const options=id=>[...html.matchAll(new RegExp('name="'+id+'" id="[^"]+" value="(\\w+)"','g'))].map(m=>m[1]);
+  const pick=(id,value)=>elements[id].onchange({target:{value}});
+  // Readers must see every option without opening anything. Use the pills helper,
+  // a table with one row per option, or labeled radio buttons.
+  assert.doesNotMatch(html,/<select|<option/,'dropdowns hide the options');
   const scenarios=['scarce','only-B'].map(name=>({dataset:{case:name},setAttribute(){}}));
   assert.deepEqual(options('test'),['natural','fleet','remote','control']);
   assert.deepEqual(options('build'),['first','warm','fresh','edit']);
@@ -185,7 +206,7 @@ test('offline report runs on all phases and routes without an external script',a
   const execute=(search,hash='')=>runInNewContext(html.split('<script>')[1].split('</script>')[0],
     {document,location:{search,hash},URLSearchParams,URL:url,Blob,setTimeout:fn=>fn()},{timeout:3000});
   execute('?tab=sustained&trial=3');
-  assert.equal(elements.workload.value,'3');
+  assert.equal(elements['load-name'].textContent,'16 large programs');
   assert.match(elements['load-answer'].textContent,/all 16 programs on the client/);
   assert.match(elements['workload-note'].textContent,/258 typed fields/);
   assert.match(elements['load-times'].innerHTML,/13.79 s/);
@@ -198,18 +219,29 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(elements['busy-count'].innerHTML,/Old version.*13.*10/);
   assert.match(elements['busy-count'].innerHTML,/New version.*13.*9/);
   assert.match(elements['load-outcomes'].innerHTML,/4 of 64/);
+  assert.match(elements['load-verdict'].innerHTML,/Not reliably so far.+\d+ of 14 builds took less time.+in 9 of the 14.+43 of 309/);
   execute('?tab=sustained&trial=unknown');
-  assert.equal(elements.workload.value,'1');
+  assert.equal(elements['load-name'].textContent,'8,192 tiny programs');
   assert.equal(elements['sustained-link'].ariaCurrent,'page');
   assert.equal(elements['cache-view'].hidden,true);
   assert.equal(elements['sustained-view'].hidden,false);
   assert.match(elements['load-times'].innerHTML,/284.17 s/);
-  assert.match(elements.workload.innerHTML,/8,192 programs/);
-  assert.match(elements['load-overview'].innerHTML,/277.26/);
+  assert.match(elements['load-overview'].innerHTML,/277.26 → 260.23<span>6.1% less/);
+  // Every measured project is visible at once. Choosing one opens it below.
+  const projects=()=>[...elements['load-overview'].innerHTML.matchAll(/<button [^>]*value="(\d+)" aria-pressed="(\w+)">([^<]+)/g)].map(m=>m.slice(1));
+  assert.deepEqual(projects().slice(0,7).map(p=>p[0]),['1','2','3','4','5','6','7']);
+  assert.equal(new Set(projects().map(p=>p[2])).size,projects().length,'project names must differ');
+  let opened=0;
+  elements['load-project'].scrollIntoView=()=>{opened++};
+  elements['load-overview'].onclick({target:{closest:()=>({value:'7'})}});
+  assert.equal(opened,1);
+  assert.equal(elements['load-name'].textContent,'309 large programs');
+  assert.deepEqual(projects().filter(p=>p[1]==='true').map(p=>p[0]),['7']);
+  elements['load-overview'].onclick({target:{closest:()=>({value:'1'})}});
   assert.match(elements['load-costs'].innerHTML,/4,961.59/);
   assert.match(elements['load-costs'].innerHTML,/16.08/);
-  elements['load-select'].value='0';
-  elements['load-select'].onchange();
+  pick('load-version','baseline');
+  pick('load-route','0');
   assert.match(elements['load-cpu'].innerHTML,/Worker 4/);
   assert.match(elements['load-cpu'].innerHTML,/8,192/);
   assert.match(elements['machine-lines'].innerHTML,/compiler activity/);
@@ -312,12 +344,11 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(elements.cards.innerHTML,/jobs reused/);
   assert.match(elements.routesTable.innerHTML,/Fresh copy/);
   assert.match(elements.setup.textContent,/worker compiled a file in build 1/);
-  elements.scope.value='all';
-  elements.scope.onchange();
+  pick('scope','all');
   assert.match(elements.routesTable.innerHTML,/All four builds together/);
   assert.match(elements.routesTable.innerHTML,/46.43%/);
   assert.doesNotMatch(elements.routesTable.innerHTML,/X570/);
-  elements.scope.value='fresh';
+  pick('scope','fresh');
   const matched=JSON.parse(html.match(/const data=(.*);/)[1]).fleet.candidate.length/4;
   const control=JSON.parse(html.match(/const data=(.*);/)[1]).control.candidate.length/4;
   assert.equal(elements.cards.innerHTML.split(' of '+matched+' builds').length-1,2);
@@ -338,8 +369,7 @@ test('offline report runs on all phases and routes without an external script',a
     assert.deepEqual(section,{open:true,seen:true},id);
   }
   for(const key of options('test')){
-    elements.test.value=key;
-    elements.test.onchange();
+    pick('test',key);
     if(elements.download.disabled){
       assert.equal(key,'natural');
       assert.match(elements.finding.innerHTML,/Only the tryouts/);
@@ -367,8 +397,7 @@ test('offline report runs on all phases and routes without an external script',a
     assert.equal(elements.restart.hidden,key!=='control'||control<58);
     if(!elements.restart.hidden) assert.match(elements.restart.innerHTML,/Without pair 58/);
     for(const [i,step] of options('build').entries()){
-      elements.build.value=step;
-      elements.build.onchange();
+      pick('build',step);
       assert.equal(elements.heading.textContent[0],String(i+1));
       assert.match(elements.setup.textContent,[/shared files/,/same folder/,/second folder/,/embedded value/][i]);
       for(const e of Object.values(elements)) assert.doesNotMatch(e.innerHTML||'',/NaN|undefined|Infinity/);
