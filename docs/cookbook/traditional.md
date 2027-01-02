@@ -589,7 +589,13 @@ Cargo compiles your workspace's crates incrementally in `dev` and `test` builds.
 | Any crate after `CARGO_INCREMENTAL=1`, `CARGO_BUILD_INCREMENTAL=true`, `CARGO_PROFILE_DEV_INCREMENTAL=true`, `build.incremental = true` or `profile.dev.incremental = true` | Client, in the profiles the setting covers |
 | Any crate after one of these settings turned incremental compilation off | Cache, client or worker, without incremental state |
 
-**The first edit after a distributed build can take longer than with plain Cargo.** The worker's incremental state stays on the worker and is deleted, so the edited crate compiles in full once. An idle client does this itself and keeps the state for later edits. With `GUST_ROUTE=remote` such a crate goes to a worker every time. Use the default route while you edit.
+**By default, the first edit after a distributed build can take longer than with plain Cargo.** The client has no compiler state for the crate, so it compiles in full once. An idle client does this itself and keeps the state for later edits.
+
+**With `GUST_ROUTE=remote`, workers keep the compiler state.** After an edit, the worker that compiled the crate before recompiles only the changed code inside it.
+
+- If that worker is busy for more than a second, unreachable or no longer has the state, another worker compiles the crate in full and keeps its state.
+- Gust stores such an output in no cache. Undoing the edit brings back the stored clean result.
+- Each worker keeps at most 8 GiB of state for 256 crates, and deletes state that was not used for 7 days. `gust workers clear` deletes yours at once.
 
 A setting for `release` leaves `dev` builds distributed, and the reverse. With `--config`, Gust leaves the whole build to Cargo. Look for `local incremental state` or `explicit incremental setting` [in the trace](../contracts/cli.md#rust-incremental-builds) to see why a crate stayed on the client. The [design](../designs/incremental-builds.md#6-rust-incremental-builds) has the exact rules.
 

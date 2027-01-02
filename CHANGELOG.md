@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- With `GUST_ROUTE=remote`, an edited Rust crate goes back to the worker that compiled it before, and that worker [recompiles only the changed code](docs/cookbook/traditional.md#incremental-builds). This applies to the crates that Cargo compiles incrementally, which are your own in `dev` and `test` builds. Traces show `state_reused` and the size of the kept state. `gust workers clear` deletes it.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed

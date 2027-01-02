@@ -78,15 +78,15 @@ Gust keeps the compiler running between ordinary `gust zig build` commands and s
 
 **Items 1 to 4 are implemented.** The [build check](../../scripts/rustcheck/incremental_test.go) compares a workspace with plain Cargo on a simulated worker.
 
-1. **On workers, rustc gets a new empty directory** at the path Cargo chose. It exists only inside that job's sandbox directory, which the worker deletes after success, errors and cancellation. State is never stored or sent back. The option is part of the action key, so results from before this change are not reused for incremental crates. Keys of nonincremental crates are unchanged.
+1. **On workers, rustc gets a new empty directory** at the path Cargo chose. It exists only inside that job's sandbox directory, which the worker deletes after success, errors and cancellation. With `GUST_ROUTE=remote` the worker [keeps it for the next edit](rust-worker-state.md) instead. State is never sent back. The option is part of the action key, so results from before this change are not reused for incremental crates. Keys of nonincremental crates are unchanged.
 2. **An explicit `true` keeps the crate on the client.** Gust reads `CARGO_INCREMENTAL=1`, `CARGO_BUILD_INCREMENTAL`, `CARGO_PROFILE_<NAME>_INCREMENTAL`, `build.incremental` and `profile.<name>.incremental`. A setting for `release` does not affect `dev`, or the reverse. Cargo itself applies an explicit `false`. Those crates are nonincremental and can be cached and distributed. `--config` leaves the whole build to Cargo.
 3. **A crate with local state stays on the client**, without a dependency scan. A crate has state when both are true:
    - Its dependency file exists in the target directory, so this job ran there before.
    - `incremental/<crate name>-*` holds a finished session that this rustc version can read. Unfinished sessions, missing dependency graphs and other compiler versions do not count. Files that Gust cannot read or whose format it does not know do count. Gust stores a local result only when nothing counts as state.
 4. **With sccache 0.20 or later**, Gust sets `SCCACHE_ALLOW_INCREMENTAL=1`. Older versions still get `CARGO_INCREMENTAL=0`, so that they can cache workspace crates. JSON traces report this as a `wrapper` event.
-5. **Open:** measure returning the worker's state to the client. Ship it only if the next edit gains more than the transfer costs.
+5. **Not planned:** returning the worker's state to the client. It can be several GB, so the [worker keeps it](rust-worker-state.md) and gets the next edit.
 
-**The first edit after a distributed or cached build compiles the edited crate in full**, because the client has no state for it. Plain Cargo would reuse its state, so Gust can be slower for that one edit. With automatic routing an idle client compiles the crate itself and keeps the state, and later edits are incremental. `GUST_ROUTE=remote` keeps sending such a crate to workers, so it never gains state.
+**The first edit after a distributed or cached build compiles the edited crate in full**, because the client has no state for it. Plain Cargo would reuse its state, so Gust can be slower for that one edit. With automatic routing an idle client compiles the crate itself and keeps the state, and later edits are incremental. With `GUST_ROUTE=remote`, [workers keep the state instead](rust-worker-state.md) and recompile only the changed code.
 
 **Names are shared.** Gust does not compute the hash in the state directory's name. A program and a library of the same name, or all build scripts, therefore count as one crate once they have been built.
 
@@ -126,7 +126,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 3. Zig watch builds.
 4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
-6. Rust incremental builds. Done except for returning the worker's state.
+6. Rust incremental builds. Done.
 7. Incremental builds in every language.
 
 ## Checks
