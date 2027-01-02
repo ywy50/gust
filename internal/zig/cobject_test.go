@@ -48,6 +48,12 @@ func TestCObjectInputContract(t *testing.T) {
 			t.Fatal("expected native compiler for CPATH", err)
 		}
 	})
+	t.Run("homebrew prefix", func(t *testing.T) {
+		t.Setenv("HOMEBREW_PREFIX", "/opt/homebrew")
+		if _, err := (&Sources{Cache: cache}).Plan(tool, "simple", dir, base, false); err == nil || !strings.Contains(err.Error(), "HOMEBREW_PREFIX") {
+			t.Fatal("expected native compiler for HOMEBREW_PREFIX", err)
+		}
+	})
 	if len(initial.Files) != 4 || initial.Args[5] != "src/main.c" {
 		t.Fatalf("unexpected portable manifest %+v", initial)
 	}

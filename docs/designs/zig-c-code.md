@@ -56,7 +56,7 @@ Compare cold, changed and repeated objects against fresh plain Zig on both versi
 
 ### What stays with Zig
 
-Gust leaves clock macros, assembler file reads, computed header queries, ambiguous include operands, unknown compiler flags (including `-include` and plugins), non-Linux clients and C-toolchain environment variables other than `CC` uncached. The clock and assembler checks cover `__DATE__`, `__TIME__`, `__TIMESTAMP__`, `.incbin` and `.include`.
+Gust leaves clock macros, assembler file reads, computed header queries, ambiguous include operands, unknown compiler flags (including `-include` and plugins), non-Linux clients and C-toolchain environment variables other than `CC` uncached, including `HOMEBREW_PREFIX`. The clock and assembler checks cover `__DATE__`, `__TIME__`, `__TIMESTAMP__`, `.incbin` and `.include`.
 
 ### Client and worker boundary
 

@@ -17,7 +17,7 @@ func translationTool(t *testing.T) (Tool, string, *store.Store) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux translation cache")
 	}
-	for _, key := range []string{"CC", "ZIG_LIBC", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS"} {
+	for _, key := range []string{"CC", "ZIG_LIBC", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "HOMEBREW_PREFIX", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS"} {
 		t.Setenv(key, "")
 	}
 	dir := scratch(t)

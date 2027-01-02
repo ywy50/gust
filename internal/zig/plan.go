@@ -137,7 +137,7 @@ func (shared *Sources) plan(t Tool, id, dir string, args []string, listen bool, 
 	if len(args) == 0 || !(IsCompile(args) || args[0] == "run" || listen && args[0] == "translate-c") {
 		return p, errors.New("not a compile")
 	}
-	for _, k := range []string{"ZIG_LIBC", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS"} {
+	for _, k := range []string{"ZIG_LIBC", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "HOMEBREW_PREFIX", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS"} {
 		if os.Getenv(k) != "" {
 			return p, fmt.Errorf("local toolchain environment %s", k)
 		}

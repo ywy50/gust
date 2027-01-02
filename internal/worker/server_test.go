@@ -60,7 +60,7 @@ func TestBadHandshake(t *testing.T) {
 
 func clearToolEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"ZIG_LIBC", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS", "ZIG_LOCAL_CACHE_DIR"} {
+	for _, name := range []string{"ZIG_LIBC", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "HOMEBREW_PREFIX", "NIX_CFLAGS_COMPILE", "NIX_CFLAGS_LINK", "NIX_LDFLAGS", "ZIG_LOCAL_CACHE_DIR"} {
 		t.Setenv(name, "") // Restore the caller's value after the test.
 		if err := os.Unsetenv(name); err != nil {
 			t.Fatal(err)

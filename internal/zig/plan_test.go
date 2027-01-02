@@ -126,6 +126,16 @@ func TestExplicitCrossTarget(t *testing.T) {
 	}
 }
 
+func TestHomebrewPrefixDefersToCompiler(t *testing.T) {
+	dir := scratch(t)
+	put(t, dir, "main.zig", "pub fn main() void {}")
+	t.Setenv("HOMEBREW_PREFIX", "/opt/homebrew")
+	_, err := PlanCompile(Tool{CPU: "base", Target: "aarch64-macos", Version: "0.17.1"}, "id", dir, []string{"build-exe", "main.zig"}, false)
+	if err == nil || !strings.Contains(err.Error(), "HOMEBREW_PREFIX") {
+		t.Fatalf("expected native compiler for HOMEBREW_PREFIX, got %v", err)
+	}
+}
+
 func TestRealCompiler(t *testing.T) {
 	name := os.Getenv("GUST_TEST_ZIG")
 	if name == "" {
