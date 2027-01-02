@@ -50,7 +50,8 @@ func Plan(ctx context.Context, t Tool, dir string, p Invocation, env []string, p
 	path := filepath.Join(tmp, "inputs.d")
 	args := slices.Clone(p.Args)
 	args[p.emit] = "--emit=dep-info=" + path
-	args = append(args, "-Zbinary-dep-depinfo")
+	// The scan must not touch the client's incremental state.
+	args = append(withoutIncremental(args), "-Zbinary-dep-depinfo")
 	cmd := exec.CommandContext(ctx, t.Exe, args...)
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(env), "RUSTC_BOOTSTRAP=1")

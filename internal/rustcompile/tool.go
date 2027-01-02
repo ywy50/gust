@@ -32,6 +32,7 @@ type Bundle struct {
 type Tool struct {
 	Bundle
 	Root, ID, Staged string
+	version          string
 	state            map[string]fs.FileInfo
 	standard         map[string]store.File
 	sysroot          *mountedSysroot
@@ -123,6 +124,8 @@ func Inspect(ctx context.Context, compiler string) (Tool, error) {
 	if err != nil || !slices.Contains(strings.Split(string(v), "\n"), "host: "+Host) {
 		return t, errors.New("unsupported native Rust compiler")
 	}
+	first, _, _ := strings.Cut(string(v), "\n")
+	t.version = strings.TrimPrefix(first, "rustc ")
 	t.Exe = exe
 	t.Root = t.Bundle.Root()
 	cmd = exec.CommandContext(ctx, exe, "--print", "sysroot")
