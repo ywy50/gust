@@ -105,7 +105,7 @@ func (p pin) fetch(ctx context.Context, dir, zig16 string) error {
 	}
 	if p.source == "" {
 		// Downloads the declared packages and stops before any build script.
-		if _, err := fetchCommand(ctx, dir, zig16, "build", "--fetch"); err != nil {
+		if _, err := fetchCommand(ctx, dir, zig16, "build", "--fetch=all"); err != nil {
 			return err
 		}
 		return errors.Join(os.Remove(filepath.Join(dir, "build.tar.gz")), os.RemoveAll(filepath.Join(dir, ".cache")), os.RemoveAll(filepath.Join(dir, ".zig-cache")))
