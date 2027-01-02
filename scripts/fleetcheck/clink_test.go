@@ -94,7 +94,7 @@ int run(void) { return printf("%d %d %d %d\n", VALUE + EXTRA, half, archived(), 
 	command := func(mode string) []string {
 		return []string{"build-exe", "--cache-dir", ".zig-cache", "-cflags", "-Wall", "-std=gnu11", "-DVARIANT=1", "--", filepath.Join(s.project, "src/main.c"), "-cflags", "--", "src/half.S",
 			"lib/libarchived.a", "-O" + mode, "-fstrip", "-target", "x86_64-linux-musl", "-mcpu", "baseline",
-			"-isystem", filepath.Join(s.project, "first"), "-Iinclude", "-Mroot=src/extra.zig", "-lc", "--name", "tool", "-femit-bin=tool"}
+			"-isystem", filepath.Join(s.project, "include"), "-Ifirst", "-Mroot=src/extra.zig", "-lc", "--name", "tool", "-femit-bin=tool"}
 	}
 	output := filepath.Join(s.project, "tool")
 	read := func() []byte {
