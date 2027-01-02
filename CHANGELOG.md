@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Direct Zig compiles for macOS and other Apple systems with `-femit-bin=NAME` match plain Zig again. The signature of an Apple silicon program contains its filename, and Gust had signed the default name. Affected entries rebuild once.
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
 - Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.

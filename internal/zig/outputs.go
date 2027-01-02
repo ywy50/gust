@@ -11,30 +11,52 @@ import (
 	"gust/internal/store"
 )
 
-// Windows embeds PDB/DLL basenames inside binaries/import libs: key the requested
-// stem (keeping caller dir private) and preserve p.Name for import-lib naming.
-func (p *Plan) prepareOutput() {
+var errOutputName = errors.New("output name becomes part of the file")
+
+// Windows embeds PDB/DLL basenames inside binaries/import libs. Apple signatures
+// and install names contain the whole filename. Key the requested name (keeping
+// caller dir private) and preserve p.Name for import-lib naming.
+func (p *Plan) prepareOutput() error {
 	if p.Listen || p.Output == "" {
-		return
+		return nil
 	}
 	switch p.Args[0] {
 	case "build-exe", "test":
 	case "build-lib":
 		if !slices.Contains(p.Args, "-dynamic") {
-			return
+			return nil
 		}
 	default:
-		return
+		return nil
 	}
 	i := slices.Index(p.Args, "-target")
-	if i < 0 || i+1 >= len(p.Args) || !strings.Contains(p.Args[i+1], "-windows") {
-		return
+	if i < 0 || i+1 >= len(p.Args) {
+		return nil
 	}
-	base := filepath.Base(p.Output)
-	stem := strings.TrimSuffix(base, filepath.Ext(base))
-	if safePath(stem) && !strings.HasPrefix(stem, "-") {
-		p.Args = append(p.Args, "--name", stem)
+	target := p.Args[i+1]
+	apple := slices.ContainsFunc([]string{"-macos", "-maccatalyst", "-ios", "-tvos", "-watchos", "-visionos", "-driverkit"},
+		func(system string) bool { return strings.Contains(target, system) })
+	name := filepath.Base(p.Output)
+	switch {
+	case apple && p.Args[0] == "build-lib":
+		stem, library := strings.CutPrefix(name, "lib")
+		stem, dylib := strings.CutSuffix(stem, ".dylib")
+		if !library || !dylib {
+			return errOutputName
+		}
+		name = stem
+	case apple:
+	case strings.Contains(target, "-windows"):
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	default:
+		return nil
 	}
+	if safePath(name) && !strings.HasPrefix(name, "-") {
+		p.Args = append(p.Args, "--name", name)
+	} else if apple {
+		return errOutputName
+	}
+	return nil
 }
 
 // Publish returns the digest-dir filename (direct compiles copy outputs; build graphs let Zig install).
