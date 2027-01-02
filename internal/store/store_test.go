@@ -113,8 +113,12 @@ func TestConcurrentWriters(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if _, ok := s.Lookup(key); !ok {
-		t.Fatal("missing entry")
+	found, ok := s.Lookup(key)
+	if !ok || string(found.Reply) != "" || len(found.Files) != 1 || found.Files[0] != f {
+		t.Fatal("missing entry", found, ok)
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, f.Path)); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("staged %q %v", got, err)
 	}
 	if err := os.WriteFile(filepath.Join(s.Dir, "actions", key[:2], key), bytes.Repeat([]byte("x"), 100), 0600); err != nil {
 		t.Fatal(err)

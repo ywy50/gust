@@ -45,9 +45,9 @@ func TestPackageInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		data, _ := json.Marshal(p.Action)
-		if bytes.Contains(data, []byte(dir)) || bytes.Contains(data, []byte(work)) || len(p.Local) != 3 || !slices.Contains(p.Action.command(), "-embedcfg") {
-			t.Fatal("unsafe or incomplete Go manifest")
+		data, err := json.Marshal(p.Action)
+		if err != nil || bytes.Contains(data, []byte(dir)) || bytes.Contains(data, []byte(work)) || len(p.Local) != 3 || !slices.Contains(p.Action.command(), "-embedcfg") {
+			t.Fatal("unsafe or incomplete Go manifest", err)
 		}
 		return p.Action.Key()
 	}

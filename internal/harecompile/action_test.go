@@ -65,7 +65,10 @@ func TestFrontend(t *testing.T) {
 	args, env := fixture(t)
 	makePlan := func() *Plan { return plan(t, s, testID, "harec", args, env) }
 	p := makePlan()
-	wire, _ := json.Marshal(p.Action)
+	wire, err := json.Marshal(p.Action)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var files []string
 	for _, f := range p.Files {
 		files = append(files, f.Path)

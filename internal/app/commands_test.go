@@ -112,6 +112,18 @@ func TestCacheCommand(t *testing.T) {
 	if r := run(0, "prune", "--max-size", "1G"); r.Actions != 1 || *r.Removed != 0 {
 		t.Fatalf("%+v", r)
 	}
+	if r := run(0, "clear", "--dry-run"); r.Actions != 1 || r.Blobs != 1 || r.Removed == nil || *r.Removed == 0 || !r.DryRun {
+		t.Fatalf("dry-run clear: %+v", r)
+	}
+	if r := run(0, "clear"); r.Removed == nil || *r.Removed == 0 || r.Actions != 0 || r.Blobs != 0 {
+		t.Fatalf("clear left %+v", r)
+	}
+	if err := s.Put(f, strings.NewReader("output")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(store.Sum([]byte("key")), store.Result{Reply: []byte("r"), Files: []store.File{f}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(s.Blob(f.Hash), []byte("OUTPUT"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +132,9 @@ func TestCacheCommand(t *testing.T) {
 	}
 	run(0, "verify")
 	run(0, "clear")
+	if r := run(0, "stats"); r.Actions != 0 || r.Blobs != 0 || r.Bytes != 0 {
+		t.Fatalf("cache not empty after clear: %+v", r)
+	}
 	for _, args := range [][]string{{"prune"}, {"clear", "--max-size", "1"}, {"prune", "--max-size", "-1"}, {"prune", "--max-size", "9999999T"}, {"other"}, {"stats", "extra"}} {
 		run(2, args...)
 	}
@@ -343,7 +358,7 @@ func TestErrorsAreOneLineOfJSON(t *testing.T) {
 		}
 		line := out.String()
 		if strings.Count(line, "\n") != 1 || strings.Contains(line, "\x1b") || json.Unmarshal(out.Bytes(), &got) != nil ||
-			got.Error.Kind != k.Name || got.Error.Retryable != k.Retryable || got.Error.ExitCode != k.ExitCode || got.Error.Hint != "try again" {
+			got.Error.Kind != k.Name || got.Error.Message != "first\nsecond\x1b[31m" || got.Error.Retryable != k.Retryable || got.Error.ExitCode != k.ExitCode || got.Error.Hint != "try again" {
 			t.Errorf("%q", line)
 		}
 	}

@@ -67,7 +67,11 @@ const e = @import("alias.zig");`)
 	}
 	// --dep scopes end at -M. A later module can use the file normally.
 	second := plan(append(slices.Clone(args), "-Mopts=src/opts.zig"))
-	if len(second.Files) != 4 || second.Files[1].Path != "src/data" {
+	var secondFiles []string
+	for _, f := range second.Files {
+		secondFiles = append(secondFiles, f.Path)
+	}
+	if !slices.Equal(secondFiles, []string{"pkg/input.zig", "src/data", "src/main.zig", "src/opts.zig"}) {
 		t.Fatalf("alias leaked into another module: %+v", second.Files)
 	}
 }

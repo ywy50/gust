@@ -115,7 +115,8 @@ func TestRustDependencyReport(t *testing.T) {
 	}
 	d, err := readDependencies(file, "/src/leaf")
 	if err != nil || !slices.Equal(d.paths, []string{"/src/leaf/lib.rs", "/src/leaf/sub.rs"}) ||
-		len(d.env) != 2 || d.env[1].Name != "GITHUB_SHA" || d.env[1].Value != nil {
+		len(d.env) != 2 || d.env[0].Name != "CARGO_PKG_NAME" || d.env[0].Value == nil || *d.env[0].Value != "leaf" ||
+		d.env[1].Name != "GITHUB_SHA" || d.env[1].Value != nil {
 		t.Fatalf("dependency report %+v, %v", d, err)
 	}
 

@@ -54,7 +54,11 @@ func TestCObjectInputContract(t *testing.T) {
 			t.Fatal("expected native compiler for HOMEBREW_PREFIX", err)
 		}
 	})
-	if len(initial.Files) != 4 || initial.Args[5] != "src/main.c" {
+	var names []string
+	for _, f := range initial.Files {
+		names = append(names, f.Path)
+	}
+	if !slices.Equal(names, []string{"main.zig", "src/main.c", "src/one.h", "src/part/two.h"}) || initial.Args[5] != "src/main.c" {
 		t.Fatalf("unexpected portable manifest %+v", initial)
 	}
 	s := &Sources{Cache: cache}

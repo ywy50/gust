@@ -385,10 +385,22 @@ func TestCosmoCacheLifecycleAndInvalidation(t *testing.T) {
 	if m.callCount() != 1 {
 		t.Fatalf("expected 1 compiler call, got %d", m.callCount())
 	}
-	origX86, _ := os.ReadFile(filepath.Join(proj, "build/main.o"))
-	origArm, _ := os.ReadFile(filepath.Join(proj, "build/.aarch64/main.o"))
-	origDepX86, _ := os.ReadFile(filepath.Join(proj, "build/main.d"))
-	origDepArm, _ := os.ReadFile(filepath.Join(proj, "build/.aarch64/main.d"))
+	read := func(name string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(proj, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	origX86 := read("build/main.o")
+	origArm := read("build/.aarch64/main.o")
+	origDepX86 := read("build/main.d")
+	origDepArm := read("build/.aarch64/main.d")
+	if !bytes.Contains(origX86, []byte("X86_V1")) || !bytes.Contains(origArm, []byte("ARM_V1")) ||
+		len(origDepX86) == 0 || len(origDepArm) == 0 {
+		t.Fatalf("cold compile wrote x86=%q arm=%q dep=%q/%q", origX86, origArm, origDepX86, origDepArm)
+	}
 
 	// 2. Clean build directory and verify warm cache hit restores ALL 4 files + warning without invoking compiler!
 	if err := os.RemoveAll(filepath.Join(proj, "build")); err != nil {
@@ -422,7 +434,7 @@ func TestCosmoCacheLifecycleAndInvalidation(t *testing.T) {
 	if code != 0 || resArm.Event != "local" || resArm.Key == res.Key {
 		t.Fatalf("aarch64 header edit did not miss: code=%d res=%+v", code, resArm)
 	}
-	gotArm, _ := os.ReadFile(filepath.Join(proj, "build/.aarch64/main.o"))
+	gotArm := read("build/.aarch64/main.o")
 	if !strings.Contains(string(gotArm), "ARM_V2") {
 		t.Fatalf("expected updated aarch64 object, got %q", gotArm)
 	}
@@ -433,11 +445,17 @@ func TestCosmoCacheLifecycleAndInvalidation(t *testing.T) {
 	if code != 0 || resX86.Event != "local" || resX86.Key == resArm.Key {
 		t.Fatalf("x86_64 header edit did not miss: code=%d res=%+v", code, resX86)
 	}
+	if gotX86 := read("build/main.o"); !bytes.Contains(gotX86, []byte("X86_V2")) {
+		t.Fatalf("expected updated x86_64 object, got %q", gotX86)
+	}
 
 	// 5. MODE env change -> must produce distinct cache key!
 	code, resMode, _, _ := run("cosmocc", args, []string{"MODE=tiny"})
 	if code != 0 || resMode.Event != "local" || resMode.Key == resX86.Key {
 		t.Fatalf("MODE env change did not miss: code=%d res=%+v", code, resMode)
+	}
+	if gotMode := read("build/main.o"); !bytes.Contains(gotMode, []byte("tiny")) {
+		t.Fatalf("expected MODE=tiny object, got %q", gotMode)
 	}
 
 	// 6. Compiler error -> preserves exit code 7 & stderr, never cached!
