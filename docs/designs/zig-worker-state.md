@@ -49,11 +49,11 @@ sequenceDiagram
 | Zig compiler | Child of the worker process, started by [`internal/kept`](../../internal/kept) inside that process | Until a limit, an unexpected result or the end of the worker process |
 | Sources | `compilers/N/src`. A changed file is replaced with a rename, which gives it a new inode. All other files stay untouched, so Zig skips them | The compiler's |
 | Zig's own output | `compilers/N/o`, which Zig changes in place | The compiler's |
-| Last program sent | `compilers/N/out`, outside the worker's cache | Until the next program replaces it |
+| Last program sent | `compilers/N/programs`, outside the worker's cache | Until the next program replaces it |
 
 The client keeps the last program it received in `remote-programs` in its cache directory, also outside the cache of results. Both copies exist only as the base for the next patch.
 
-`internal/kept` gets an interface for use inside a process. Its background process on the client becomes one user of it, the worker another.
+`internal/kept` has one keeper type with two users: the background process on the client and the worker process.
 
 ### Who owns a compiler
 
@@ -146,6 +146,12 @@ The worker releases Zig's idle lock after every update. A program from a kept co
 - **Nothing stored:** no new action record or output in the client's or the worker's cache, and no entry in the result directory.
 - **Nothing left:** no process or compiler directory after `gust workers clear` or a killed worker process.
 - **Live:** placement and reuse on two enrolled workers.
+
+The [tests](../../internal/app/keep_remote_test.go) cover all of these. The live one is opt-in. Name a worker file of its own, and it repeats the 21 edits on those machines:
+
+```sh
+GUST_TEST_ZIG=zig GUST_TEST_STATE_CONFIG=/path/to/workers.json scripts/headless.sh go test -count=1 -v -run WorkerStateLive ./internal/app
+```
 
 ## Measurement
 
