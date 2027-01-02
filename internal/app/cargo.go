@@ -246,15 +246,33 @@ func (b *rustBuild) remember(a rustcompile.Action, tool rustcompile.Tool, reply 
 	}
 	if err != nil {
 		b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
+		return
+	}
+	b.share(a, result)
+}
+
+// share stores a verified result for checkouts in other folders as well.
+func (b *rustBuild) share(a rustcompile.Action, result store.Result) {
+	shared, ok := a.Shared(b.workspace())
+	if !ok {
+		return
+	}
+	result, err := shared.Pack(b.store, result)
+	if err == nil {
+		err = b.store.Save(shared.Key, result)
+	}
+	if err != nil {
+		b.report(event{Event: "cache", Reason: "could not share Rust result with other folders: " + err.Error()})
 	}
 }
 
-func nativeMetrics(out worker.Outcome) *rustRemoteMetrics {
-	return &rustRemoteMetrics{
+func nativeMetrics(out worker.Outcome) *RemoteMetrics {
+	return &RemoteMetrics{
 		ToolSetup: out.ToolSetup.Milliseconds(), ToolSent: out.ToolSent, Connect: out.Connect.Milliseconds(),
 		ToolWireSent: out.ToolWireSent,
 		Send:         out.Send.Milliseconds(), Receive: out.Receive.Milliseconds(), Schedule: out.Schedule.Milliseconds(),
 		Queue: out.Queue.Milliseconds(), Compile: out.Compile.Milliseconds(), Stage: out.Stage.Milliseconds(),
+		SpareSent: out.SpareSent, SpareReceived: out.SpareReceived,
 	}
 }
 
@@ -334,13 +352,30 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		}
 		return reply, b.store.Stage(result.Files, p.OutDir)
 	}
-	if result, ok := b.store.Lookup(key); ok {
-		if reply, err := restore(result); err == nil {
-			b.report(event{Event: "hit", Key: key, Name: p.Name, Package: pkg, Cached: true, Duration: time.Since(start).Milliseconds(),
-				Scan: scan, ScanWait: scanWait, Probe: probe})
-			return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
-		} else {
+	replay := func(key string, result store.Result, err error) *compilerReply {
+		var reply rustcompile.Reply
+		if err == nil {
+			reply, err = restore(result)
+		}
+		if err != nil {
 			b.report(event{Event: "cache", Key: key, Name: p.Name, Package: pkg, Reason: "could not restore Rust result: " + err.Error()})
+			return nil
+		}
+		b.report(event{Event: "hit", Key: key, Name: p.Name, Package: pkg, Cached: true, Duration: time.Since(start).Milliseconds(),
+			Scan: scan, ScanWait: scanWait, Probe: probe})
+		return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
+	}
+	if result, ok := b.store.Lookup(key); ok {
+		if reply := replay(key, result, nil); reply != nil {
+			return reply
+		}
+	}
+	if shared, ok := a.Shared(b.workspace()); ok {
+		if result, ok := b.store.Lookup(shared.Key); ok {
+			result, err := shared.Unpack(b.store, result)
+			if reply := replay(shared.Key, result, err); reply != nil {
+				return reply
+			}
 		}
 	}
 	reason := rustLocalReason(b.cfg)
@@ -405,9 +440,10 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		if err := b.store.Save(key, out.Result); err != nil {
 			b.report(event{Event: "cache", Reason: "could not record Rust result: " + err.Error()})
 		}
+		b.share(a, out.Result)
 	}
 	b.report(event{Event: "remote", RustStateTrace: kept, Reason: note, Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
-		Probe: probe, rustRemoteMetrics: nativeMetrics(out)})
+		Probe: probe, RemoteMetrics: nativeMetrics(out)})
 	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 }

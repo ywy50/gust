@@ -56,7 +56,7 @@ func Serve(ctx context.Context, s *store.Store, in io.Reader, out io.Writer) err
 	sources := &zig.Sources{Cache: s.Dir}
 	for {
 		var a zig.Action
-		if err := c.recv(&a); err != nil {
+		if err := c.receiveAction(&a); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
@@ -77,6 +77,7 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 	}
 	key := a.Key()
 	result, hit := s.Lookup(key)
+	var reply answer
 	var snapshots map[string][]byte
 	if hit {
 		// Lookup verifies the action record and blob sizes. A same-size
@@ -92,6 +93,7 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 		if err := c.receiveInputs(ctx, s, a.Files); err != nil {
 			return err
 		}
+		staging := time.Now()
 		work, err := os.MkdirTemp(filepath.Join(s.Dir, "tmp"), "job-*")
 		if err != nil {
 			return c.send(answer{Error: err.Error()})
@@ -113,7 +115,12 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 				return c.send(answer{Error: err.Error()})
 			}
 		}
+		queued := time.Now()
+		reply.Stage = queued.Sub(staging)
 		result, err = withCompileSlot(ctx, s, func() (store.Result, error) {
+			start := time.Now()
+			reply.Queue = start.Sub(queued)
+			defer func() { reply.Compile = time.Since(start) }()
 			return a.Compile(ctx, t, dir, cache, s)
 		})
 		if err != nil {
@@ -123,7 +130,8 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 			return c.send(answer{Error: err.Error()})
 		}
 	}
-	return c.sendResult(s, answer{Result: result, Hit: hit}, snapshots)
+	reply.Result, reply.Hit = result, hit
+	return c.sendResult(s, reply, snapshots)
 }
 
 // Zig records the absolute job path in archive members if its cache is
@@ -223,7 +231,50 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		reply.ReplyHash = rawReplyHash
 		reply.ReplySize = replyFile.Size
 	}
+	reply.Spare = c.spare
+	resolveBases := func(packed []byte) []string {
+		var out []string
+		seen := make(map[string]bool)
+		for off := 0; off+prefixBytes <= len(packed); off += prefixBytes {
+			if hash, _, ok := resolvePrefix(s, packed[off:off+prefixBytes]); ok && !seen[hash] {
+				seen[hash] = true
+				out = append(out, hash)
+			}
+		}
+		return out
+	}
+	replyBases, bases := resolveBases(c.extras.ReplyBases), resolveBases(c.extras.Bases)
+	write := func(idx int) error {
+		if idx < 0 {
+			return c.writeOutputData(s, replyData, replyFile, replyBases)
+		}
+		f := reply.Result.Files[idx]
+		if data, ok := snapshots[f.Hash]; ok {
+			delete(snapshots, f.Hash)
+			return c.writeOutputData(s, data, f, bases)
+		}
+		return c.writeOutputBlob(s, s.Blob(f.Hash), f, bases)
+	}
+	encoded, err := c.encodeOutputs(&reply, replyFile, write)
+	if err != nil {
+		return err
+	}
 	if err := c.send(reply); err != nil {
+		return err
+	}
+	if reply.PushReply {
+		if _, err := c.out.Write(encoded[-1]); err != nil {
+			return err
+		}
+		delete(encoded, -1)
+	}
+	for _, idx := range reply.Push {
+		if _, err := c.out.Write(encoded[idx]); err != nil {
+			return err
+		}
+		delete(encoded, idx)
+	}
+	if err := c.out.Flush(); err != nil {
 		return err
 	}
 
@@ -231,8 +282,7 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 	if err := c.recv(&fetch); err != nil {
 		return err
 	}
-	if len(fetch.Need) > len(reply.Result.Files) || len(fetch.Bases)%prefixBytes != 0 || len(fetch.Bases) > maxBasisHints*prefixBytes ||
-		len(fetch.ReplyBases)%prefixBytes != 0 || len(fetch.ReplyBases) > maxReplyHints*prefixBytes ||
+	if len(fetch.Need) > len(reply.Result.Files) || !validHints(fetch.Bases, fetch.ReplyBases) ||
 		(fetch.NeedReply && replyFile.Hash == "") {
 		return errors.New("invalid client fetch request")
 	}
@@ -247,37 +297,19 @@ func (c *Conn) writeResult(s *store.Store, reply answer, snapshots map[string][]
 		seenIdx[idx] = true
 	}
 
-	resolveBases := func(packed []byte) []string {
-		var out []string
-		seen := make(map[string]bool)
-		for off := 0; off+prefixBytes <= len(packed); off += prefixBytes {
-			if hash, _, ok := resolvePrefix(s, packed[off:off+prefixBytes]); ok && !seen[hash] {
-				seen[hash] = true
-				out = append(out, hash)
-			}
-		}
-		return out
-	}
-
+	replyBases, bases = resolveBases(fetch.ReplyBases), resolveBases(fetch.Bases)
+	need := fetch.Need
 	if fetch.NeedReply {
-		replyBases := resolveBases(fetch.ReplyBases)
-		if err := c.writeOutputData(s, replyData, replyFile, replyBases); err != nil {
-			return err
-		}
-		replyData = nil
+		need = append([]int{-1}, need...)
 	}
-	if len(fetch.Need) > 0 {
-		bases := resolveBases(fetch.Bases)
-		for _, idx := range fetch.Need {
-			f := reply.Result.Files[idx]
-			if data, ok := snapshots[f.Hash]; ok {
-				if err := c.writeOutputData(s, data, f, bases); err != nil {
-					return err
-				}
-				delete(snapshots, f.Hash)
-			} else if err := c.writeOutputBlob(s, s.Blob(f.Hash), f, bases); err != nil {
+	for _, idx := range need {
+		if data, ok := encoded[idx]; ok {
+			if _, err := c.out.Write(data); err != nil {
 				return err
 			}
+			delete(encoded, idx)
+		} else if err := write(idx); err != nil {
+			return err
 		}
 	}
 	return c.out.Flush()

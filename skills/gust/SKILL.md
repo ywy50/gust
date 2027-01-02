@@ -51,7 +51,7 @@ For Rebrew, `--trace=json` reports delegation with `rebrew_delegate`. On the exp
 
 For Go, check `remote` events for `go compile` and `go asm`. A warm Go cache can suppress both. Go owns cgo, links and any `GOCACHEPROG`. Explicit `-toolexec` and builds without `-trimpath` stay local.
 
-Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it.
+Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it. Exit code 2 with `Not updated` means a development build is still installed. Only replace it with the printed `gust update --version TAG` command if the user wants the release.
 
 For a Linux user install, `gust uninstall --dry-run --json` verifies the running `~/.local/bin/gust` and reports `path`, `dry_run` and `removed`. Only use `gust uninstall --yes` for explicitly authorized removal. It preserves caches, configuration, skills, sessions and worker files. Use the package manager for packaged installations.
 
@@ -91,6 +91,8 @@ Check `remote` events to confirm distribution. Local CPUs run first. Cargo overf
 
 In Zig summaries, `workers_requested: 0` confirms no worker reservation. A positive count includes cancelled or failed opens. Automatic Zig builds can wait up to one second before opening an SSH gateway for a short queue.
 
+For a slow Zig worker job with `--trace=json`, compare `compile_ms` with `duration_ms` and look for the rest in `schedule_ms`, `connect_ms`, `stage_ms`, `queue_ms` and `receive_ms`. `spare_sent_bytes` and `spare_received_bytes` count small files sent ahead that the other side already had.
+
 For Rust link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
 
 For opt-in local Rust links, `GUST_LINKER=auto` tries LLD first. Cargo freshness still applies. Check the final `linker` decision after Cargo exits. A retry or an unsupported selection uses the original linker.
@@ -119,7 +121,7 @@ For Clang and Clang++ in Make, CMake or Ninja, check `command` equal to `clang`.
 
 ## Use Sortie workers
 
-Inspect enrolled workers first, or enroll explicitly allocated `gust-*` sessions:
+Inspect enrolled workers first, or enroll sessions the user explicitly allocated. Any valid Sortie session name works:
 
 ```sh
 gust workers list
@@ -132,7 +134,7 @@ gust workers set gust-1 gust-2
 - Use `gust workers list --json` for kept sessions on the selected provider and gateway. Use `gust workers check --json` to connect. Both include the saved `rustc` path.
 - Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler uses CPU instructions workers lack; `GUST_RUSTC` overrides for one build, and explicit Cargo settings take precedence.
 - Cargo opens up to four Sortie connections per worker (sharing cache and compile capacity), closing at build end.
-- Use only user-allocated `gust-*` sessions; never start, stop, or release machines during builds.
+- Use only sessions the user allocated; never pick others from `sortie ls`, and never start, stop, or release machines during builds. When working on Gust itself, use only allocated `gust-*` sessions.
 - Workers receive source inputs and return executable outputs run locally—enroll trusted machines only; use `gust --local` to keep source local.
 
 ## Check worker storage

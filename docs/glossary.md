@@ -27,7 +27,7 @@ audience: users, contributors, agents
 | **PRD** | Product requirements document |
 | **Retry** | Local compilation after worker failure |
 | **Selective rebuild** | The build tool compiles only changed files, packages or crates, each one in full. [Works with workers](contracts/languages.md#what-an-edit-recompiles) |
-| **Session** | Open worker connection. Sortie names begin with `gust-` |
+| **Session** | Open worker connection. With Sortie, also the machine behind it, which has a [session name](contracts/configuration.md#worker-names) |
 | **Shim** | Compiler entry point that forwards eligible calls to the coordinator. The default is the embedded Zig binary; Gust uses the Go fallback when that payload is absent or `GUST_ZIG_SHIM=go` |
 | **Worker** | Remote Gust process compiling actions on a session |
 | **Worker hit** | Result already cached on the worker (client still fetches outputs) |

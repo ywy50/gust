@@ -138,6 +138,26 @@ A debug object can be ten times larger than the source that produced it, so the 
 4. Verify the toolchain while opening the job stream, before sending the first action.
 5. Compare compression levels on real outputs and links with the [transfer benchmark](../reports/codecs.md).
 
+### Round trips per job
+
+On a connection with a 235 ms round trip, each question and answer costs a small job more than its compile. Protocol 9 asks up to three in sequence. Protocol 10 asks one when files are small. [Counts and causes](../reports/worker-round-trips.md).
+
+**Inputs travel with the request.** The client sends the action, then the small inputs this build has not seen on that worker. The limit is 128 KiB of uncompressed source and 256 files per job. Above it, the most recently changed files go first, because a worker kept from an earlier build usually lacks only those. The worker reads them before it looks at the action, so a rejected action or a cache hit leaves the stream usable. It stores only inputs the action declares, after checking each SHA-256 digest, and asks for anything still missing. A source that changed since planning is never sent.
+
+**Outputs travel with the answer.** The request names files the client holds by 8-byte digest prefix, as the fetch request already did. The worker skips outputs on that list and sends the rest as differences from those files where that is smaller. The limit is 256 KiB per job after encoding, including a long compiler reply. It applies to encoded bytes because a 10 MB debug object can differ from a held file by 7 KB. The worker encodes up to 16 MiB of outputs before it answers and keeps the ones above the limit in memory until the client has chosen. The client checks every digest and fetches whatever the worker left out.
+
+**Extra traffic.** Files the other side already had are wasted bytes. `spare_sent_bytes` and `spare_received_bytes` [report them per job](../contracts/cli.md). Jobs that start together can each send the same new input.
+
+When the client [finishes its own copy first](scheduling.md), the worker still sends its outputs. Before protocol 10 the client skipped them if its own compile had produced the same bytes. Those jobs end in a `local` event, which reports no transfer. The output limit bounds the loss for each of them.
+
+**Large outputs.** Each stream may have 1 MiB on its way before the reader acknowledges some of it. The reader used to acknowledge every half window. Reads rarely end exactly there, so almost half the window stayed unused. It now acknowledges every eighth. The window and its memory limit are unchanged. A 1 MiB window still caps a stream at about 4 MB/s on a 235 ms connection.
+
+**Toolchain check.** The first job on a new stream still waits for the verified toolchain before it sends an action. That round trip stays.
+
+**Versions.** The greeting carries the protocol number, and a worker refuses any other. The client also starts its own uploaded worker binary, stored under its SHA-256. [Kept sessions](sessions.md) are keyed by the full remote command, which contains that digest, so a client never receives a session that another Gust build opened.
+
+**Later removal of a named file.** The client can prune a file it named before a long compile ends. A difference against it then fails verification and the job is retried, as for any broken transfer.
+
 ## Settings
 
 None; `--trace` reports per-step startup totals.

@@ -29,6 +29,9 @@ test('commands use the CLI settings and trace fields of this checkout',()=>{
   // The reason in the Rust paragraph is the one the coordinator reports.
   assert.ok(source('app/cargo.go').includes('errors.New("local incremental state")'));
   assert.match(build(),/<code>local<\/code> with the reason <code>local incremental state<\/code>/);
+  // A cancelled build starts nothing more on a worker, so the page shows no such step.
+  const open=source('relay/client.go').match(/func \(c \*Client\) OpenWithHello[\s\S]*?\n}/)[0];
+  assert.ok(open.indexOf('ctx.Err() != nil')>0&&open.indexOf('ctx.Err() != nil')<open.indexOf('sendJSON('));
 });
 
 test('trace and placement invariants hold for every combination of example conditions',()=>{
@@ -103,6 +106,11 @@ test('each situation is one visible choice that updates the command, picture and
   assert.doesNotMatch(view,/<details[^>]+ open/);
   const values=group=>[...view.matchAll(new RegExp('name="routing-'+group+'" id="[^"]+" value="(\\w+)"','g'))].map(m=>m[1]);
   assert.deepEqual(values('situation'),Object.keys(routing.situations));
+  // Text that tells readers what to choose uses the names of the choices.
+  const names=[...view.matchAll(/value="\w+"(?: checked)?><b>([^<]+)<\/b>/g)].map(m=>m[1]);
+  const named=[...view.matchAll(/(?:Try|with|choose) <b>([^<]+)<\/b>/g)].map(m=>m[1]);
+  assert.ok(named.length>=3);
+  for(const name of named) assert.ok(names.includes(name),name);
   for(const key of Object.keys(routing.ordinary)) assert.deepEqual(values(key).sort(),choices[key].slice().sort());
   // The other two spellings behave like this setting, so they are named in the text.
   assert.deepEqual(values('mode'),['auto','remote','local']);

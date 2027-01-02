@@ -42,7 +42,7 @@ type event struct {
 	Remote              int64  `json:"remote,omitempty"`
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
-	*rustRemoteMetrics
+	*RemoteMetrics
 	*RustStateTrace
 	*fleet.DiscoveryStats
 }
@@ -53,7 +53,9 @@ type RustStateTrace struct {
 	Bytes  int64 `json:"state_bytes"`
 }
 
-type rustRemoteMetrics struct {
+// RemoteMetrics is exported because encoding/json cannot fill an embedded
+// pointer to an unexported type.
+type RemoteMetrics struct {
 	ToolSetup    int64 `json:"tool_setup_ms"`
 	ToolSent     int64 `json:"tool_sent_bytes"`
 	ToolWireSent int64 `json:"tool_wire_sent_bytes"`
@@ -64,6 +66,9 @@ type rustRemoteMetrics struct {
 	Compile      int64 `json:"compile_ms"`
 	Stage        int64 `json:"stage_ms"`
 	Connect      int64 `json:"connect_ms"`
+	// Uncompressed bytes sent unasked that the other side already had.
+	SpareSent     int64 `json:"spare_sent_bytes"`
+	SpareReceived int64 `json:"spare_received_bytes"`
 }
 
 func (b *build) report(e event) {
@@ -133,7 +138,11 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 	case "remote":
 		b.remote.Add(1)
 	}
-	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+	var spans *RemoteMetrics
+	if kind == "remote" {
+		spans = nativeMetrics(done.Outcome)
+	}
+	b.report(event{RemoteMetrics: spans, Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
 }
 
 // Planning can stop before the build runner's --name option. Report only

@@ -93,7 +93,7 @@ esac
 	run(options{names: "gust-fixture"}, "local")
 	t.Setenv("GUST_ROUTE", "remote")
 	run(options{names: "gust-fixture"}, "workers")
-	if code := runCPP(t.Context(), options{names: "invalid"}, "make", nil); code != 2 {
+	if code := runCPP(t.Context(), options{names: "-invalid"}, "make", nil); code != 2 {
 		t.Fatal("Fil-C route bypassed invalid worker settings", code)
 	}
 }

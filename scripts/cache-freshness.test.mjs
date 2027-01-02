@@ -30,10 +30,10 @@ test('the two navigation landmarks cover every page exactly once, guides first',
 const changed=view=>original.replace('id="'+view+'-view"','id="'+view+'-view" data-updated');
 
 test('a new source file inherits the obligations of its package',()=>{
-  for(const path of ['fleet/future.go','resultindex/shard.go','relay/request.go','app/trace.go'])
+  for(const path of ['fleet/future.go','resultindex/shard.go','relay/request.go','app/trace.go','rustcompile/plan.go'])
     assert.deepEqual(affected('internal/'+path),['routing']);
   assert.deepEqual(affected('internal/worker/slots.go'),['routing','scheduling']);
-  for(const path of ['examples/zig-objects/build.zig','internal/shim/shim.zig','internal/zig/plan.go','scripts/build.sh'])
+  for(const path of ['examples/zig-objects/build.zig','internal/shim/shim.zig','internal/zig/plan.go','scripts/build.sh','docs/architecture/trust.md','docs/cookbook/reproducible-builds.md'])
     assert.deepEqual(affected(path),['architecture']);
   for(const path of ['internal/worker/server.go','internal/worker/wire.go','internal/worker/toolchain.go','internal/store/restore.go'])
     assert.deepEqual(affected(path),['architecture','routing']);

@@ -114,6 +114,9 @@ func withCompileSlots(ctx context.Context, s *store.Store, weight int, compile f
 // receiveInputs reserves only missing blobs in digest order so overlapping
 // manifests cannot deadlock.
 func (c *Conn) receiveInputs(ctx context.Context, s *store.Store, files []store.File) error {
+	if err := c.storePushed(s, files); err != nil {
+		return err
+	}
 	seen := make(map[string]bool)
 	var needed []store.File
 	for _, f := range files {

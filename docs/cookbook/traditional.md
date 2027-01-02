@@ -599,6 +599,27 @@ Cargo compiles your workspace's crates incrementally in `dev` and `test` builds:
 
 A setting for `release` leaves `dev` builds distributed, and the reverse. With `--config`, Gust leaves the whole build to Cargo. Look for `local incremental state` or `explicit incremental setting` [in the trace](../contracts/cli.md#rust-incremental-compilation) to see why a crate stayed on the client. The [design](../designs/incremental-builds.md#6-rust-incremental-compilation) has the exact rules.
 
+### The same code in another folder
+
+rustc writes the folder of your sources into every library. Tell it to write a fixed name instead, and two checkouts can share results from your computer's Gust cache. Run this in each checkout:
+
+```sh
+RUSTFLAGS="--remap-path-prefix=$PWD=/name" gust cargo build --release
+```
+
+| Crate | Second checkout |
+| --- | --- |
+| Library in the checkout, with the remap above | `hit` |
+| Library in the checkout, without a remap | Compiles. Its library contains the folder |
+| Library outside the checkout, such as a dependency from a registry | `hit`, with or without a remap |
+| Library that reads `env!("CARGO_MANIFEST_DIR")` or `env!("OUT_DIR")`, also for `include!` | Compiles. These values name the folder |
+| Library that depends on one whose contents differ between the folders | Compiles |
+| Program, test, build script or procedural macro | Compiles |
+| Crate that loads a procedural macro | Compiles. The macro can read the folder |
+| Crate that Cargo compiles incrementally, as in a normal `dev` build | Compiles. With incremental compilation, rustc writes random characters into the library |
+
+Both checkouts need the same compiler, options, remaps in the same order and target names. A later remap for a folder above the checkout replaces the name, so nothing is shared. A build in the same folder uses the cache as before. Every hit equals what rustc would have written in the current folder, including dependency files and messages. The [design](../designs/rust-workers.md#results-in-another-folder) lists the exact conditions.
+
 ### Procedural macro inputs
 
 Rust procedural macros execute while compiling the package that uses them. They can read files and environment variables that the compiler never lists as dependencies. Missing a private value can produce a different, successful program. Gust therefore leaves these consumers with local rustc and skips Gust cache reuse, even with `GUST_ROUTE=remote`. Building the macro library itself can still use a worker.

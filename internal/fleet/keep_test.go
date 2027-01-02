@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"gust/internal/relay"
 	"gust/internal/store"
 	"gust/internal/worker"
 	"gust/internal/zig"
@@ -305,6 +306,28 @@ func TestIdleSeconds(t *testing.T) {
 	} {
 		if got := idleSeconds(c.in); got != c.want {
 			t.Errorf("idleSeconds(%s)=%d, want %d", c.in, got, c.want)
+		}
+	}
+}
+
+// Another Gust build speaks another protocol. Neither the keeper nor the
+// gateway relay may hand it this build's worker, or the reverse.
+func TestKeptSessionsBelongToOneBuild(t *testing.T) {
+	for _, via := range []string{"", "gateway"} {
+		c := Config{Workers: []string{"gust-1"}, Sortie: "sortie", Via: via}
+		keys := map[string]bool{}
+		for _, build := range []string{"one", "two"} {
+			for _, mode := range []string{"__worker", "__relay"} {
+				script := bootstrap(binary{id: store.Sum([]byte(build))}, len(relay.Hello()), mode)
+				cmd, err := c.Exec(t.Context(), "gust-1", script)
+				if err != nil {
+					t.Fatal(err)
+				}
+				keys[c.linkKey(cmd)] = true
+			}
+		}
+		if len(keys) != 4 {
+			t.Fatalf("builds share a kept session via %q", via)
 		}
 	}
 }

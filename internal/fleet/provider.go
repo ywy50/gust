@@ -20,7 +20,10 @@ const (
 	sshProvider    = "ssh"
 )
 
-// Sortie requires the gust- prefix to protect other projects; other providers accept safe single-arg names.
+// The same rule as Sortie's session.ValidName, which also refuses names beginning with bc-.
+var sessionPattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.-]{0,62}$`)
+
+// Other providers accept safe single-argument names.
 var machinePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.@:/-]{0,252}$`)
 
 func (c Config) provider() string {
@@ -57,7 +60,7 @@ func (c Config) validateProvider() error {
 
 func (c Config) validName(name string) bool {
 	if c.provider() == sortieProvider {
-		return namePattern.MatchString(name)
+		return sessionPattern.MatchString(name) && !strings.HasPrefix(name, "bc-")
 	}
 	return machinePattern.MatchString(name)
 }

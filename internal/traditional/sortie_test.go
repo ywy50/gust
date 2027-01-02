@@ -21,7 +21,8 @@ func TestSortieOptIn(t *testing.T) {
 		{"empty", []string{"GUST_DISTCC=sortie", "DISTCC_HOSTS="}, " unset"},
 		{"transport", []string{"GUST_DISTCC=sortie", "DISTCC_SSH=custom"}, "unset custom"},
 		{"off", []string{"GUST_DISTCC=sortie", "GUST_WORKERS=off"}, "unset unset"},
-		{"foreign", []string{"GUST_DISTCC=sortie", "GUST_WORKERS=other"}, "unset unset"},
+		{"other-name", []string{"GUST_DISTCC=sortie", "GUST_WORKERS=team-1"}, "@team-1/1 gust"},
+		{"invalid", []string{"GUST_DISTCC=sortie", "GUST_WORKERS=-team-1"}, "unset unset"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setup(t)
