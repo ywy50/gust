@@ -99,7 +99,7 @@ With self-contained Rust LLD, `GUST_LINKER=auto` or `GUST_LINKER=lld` reports `R
 
 In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rustc redoes only the changed code inside it. `explicit incremental setting` means the user or project turned incremental compilation on. Both are expected, so leave them alone. Use the default route for edits. With `GUST_ROUTE=remote` a crate without state compiles in full on a worker after every edit.
 
-For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
+For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker. `a macro read FILE, so every package file was sent` on a `remote` event is normal. `inputs of … exceed the limit` names the folder that keeps a crate local.
 
 Zig workers can compile stripped release-mode C objects for explicit x86-64 and AArch64 Linux musl targets. Host C dependencies, custom search paths and complex preprocessing remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
 

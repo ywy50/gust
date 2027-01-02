@@ -140,13 +140,17 @@ func Plan(ctx context.Context, t Tool, dir string, p Invocation, env []string, p
 		if err != nil {
 			return a, err
 		}
-		files = append(files, a.PackageFiles...)
 	}
 	archives, err := p.nativeArchives(a.PackageDir, a.GeneratedDir)
 	if err != nil {
 		return a, err
 	}
 	files = append(files, archives...)
+	a.PackageFiles, a.Unsent, err = withhold(a.PackageFiles, files, a.PackageDir, p.OutDir)
+	if err != nil {
+		return a, err
+	}
+	files = append(files, a.PackageFiles...)
 	slices.Sort(files)
 	files = slices.Compact(files)
 	if err := checkInputs(a.PackageDir, files, native, t.standard); err != nil {
@@ -407,6 +411,9 @@ func (a Action) VerifyInputs(t Tool) error {
 		}); !found {
 			return errors.New("Rust native archive search changed")
 		}
+	}
+	if err := a.verifyUnsent(); err != nil {
+		return err
 	}
 	if a.Link != nil {
 		for _, alias := range a.Link.Aliases {

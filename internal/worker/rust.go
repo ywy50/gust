@@ -114,6 +114,9 @@ func (c *Conn) processNative(ctx context.Context, s *store.Store, key string, in
 			if errors.Is(err, cpuError) {
 				return c.send(answer{Error: err.Error(), Failure: cpuFailure})
 			}
+			if errors.Is(err, rustcompile.ErrRead) {
+				return c.send(answer{Error: err.Error(), Failure: failureRustRead})
+			}
 			return c.send(answer{Error: err.Error()})
 		}
 		if err := s.Save(key, result); err != nil {

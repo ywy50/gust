@@ -30,8 +30,9 @@ import (
 const Protocol = 9
 
 const (
-	failureRustCPU = "rust-cpu"
-	failureCPPCPU  = "cpp-cpu"
+	failureRustCPU  = "rust-cpu"
+	failureRustRead = "rust-read"
+	failureCPPCPU   = "cpp-cpu"
 
 	flagCompressed uint32 = 1 << 31
 	dictWindow            = 32 << 10
@@ -1014,6 +1015,9 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 		}
 		if response.Failure == failureRustCPU {
 			return out, fmt.Errorf("%w: %w", ErrAction, rustcompile.ErrCPU)
+		}
+		if name, ok := strings.CutPrefix(response.Error, rustcompile.ErrRead.Error()+" "); ok && response.Failure == failureRustRead {
+			return out, fmt.Errorf("%w: %w", ErrAction, &rustcompile.ReadError{Name: name})
 		}
 		return out, fmt.Errorf("%w: %s", ErrAction, response.Error)
 	}

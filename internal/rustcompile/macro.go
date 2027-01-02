@@ -109,7 +109,7 @@ func macroPackage(ctx context.Context, dir string) ([]string, string, error) {
 		if strings.HasPrefix(entry.Name(), ".") || tracked != nil && !tracked[path] {
 			return nil
 		}
-		if !entry.Type().IsRegular() || !sourcePath(path, dir, "") {
+		if !entry.Type().IsRegular() {
 			return errors.New("unverified Cargo package file")
 		}
 		files = append(files, path)

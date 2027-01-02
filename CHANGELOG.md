@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Large files in a Rust package with macros no longer keep it off the workers. For a package in `GUST_RUST_HERMETIC_PACKAGES`, Gust hashed and sent every file, and more than 8 GiB kept the crate on your computer. A worker now gets [the contents of large files only if a macro opens one](docs/cookbook/traditional.md#procedural-macro-inputs). Packages with more than 1 MiB of files that rustc does not report compile once with new cache keys. File names with spaces no longer keep such a package local either.
+- When a Rust crate compiles on your computer because its inputs exceed 8 GiB or 100,000 files, the trace says so and names the largest folder. Gust finds out before it hashes the files. The reasons used to be `invalid Rust action` and `unsupported file`.
+
 ## 0.10.4 - 2027-01-03
 
 ### Fixed
