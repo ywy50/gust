@@ -110,10 +110,12 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 
 ### Stage 2, live
 
+**Amended 2027-01-03, before any live build.** Gust reaches the four workers directly from the client, without an SSH gateway. The [8,192-program builds](../reports/json-66.md#setup) used a gateway, so this stage tests the same explanations under a different connection. With a direct connection Gust searches the result directory before using a free client slot, and it opens workers without the [one-second gateway wait](scheduling.md#short-zig-queues-on-a-cold-gateway). Any build through a gateway is a separate exploratory condition and never joins these blocks.
+
 - **Workload.** 1,024 programs with 66 JSON fields, `-Doptimize=small`, Zig 0.17.1, using the [generator](../../scripts/projectcheck/json_workload_test.go) of trial 8. Fewer programs than trial 8 keep each exclusive hold of the client under 15 minutes. Every build gets a new seed from 900,000,000 in steps of 97, a new checkout and an empty client store. Zig's global cache and worker stores persist.
 - **Pilot.** One automatic build with default settings. It must produce a complete trace with the new spans and outputs that match plain Zig. Worker compilations are counted for each enrolled worker. A build with none stays in the record.
 - **Blocks.** Three blocks of four routes: plain Zig, workers off, automatic with the default budget and automatic with `-j64`. The first block uses that order and each later block starts one route further along.
-- **Record.** Before checking outputs, save elapsed time, CPU time, peak memory, I/O and exit status. Save the load averages of the client and of the gateway host before and after each build. The gateway carries all worker traffic and is busy with unrelated work, so **elapsed times are exploratory**.
+- **Record.** Before checking outputs, save elapsed time, CPU time, peak memory, I/O and exit status. Save the load averages of the client and, where readable, of each worker before and after each build. Other projects may use the same hosts, so **elapsed times are exploratory** unless every recorded load stays low.
 - **Primary metric.** New worker compilations accepted by the build divided by 1,024 numbered programs, per build.
 - **Per job.** Queue length on arrival, time waiting for a slot, connection, sending, worker queue, compile, receive and restore spans, whether the job was raced and who won.
 - **Analysis.** The block is the unit. Report all values, the three paired differences and their range. Three blocks cannot support an interval or a typical speedup. Keep failed and local-only builds.
