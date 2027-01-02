@@ -6,8 +6,8 @@ import {readFileSync} from 'node:fs';
 const original=readFileSync('docs/assets/cache-report.html','utf8');
 test('the two navigation landmarks cover every page exactly once, guides first',()=>{
   const groups=[...original.matchAll(/<nav aria-labelledby="(\w+)-label">([\s\S]*?)<\/nav>/g)];
-  assert.deepEqual(groups.map(m=>m[1]),['guides','experiments']);
-  const [guides,experiments]=groups.map(([,key,html])=>{
+  assert.deepEqual(groups.map(m=>m[1]),['guides','experiments','project']);
+  const [guides,experiments,project]=groups.map(([,key,html])=>{
     const label=key[0].toUpperCase()+key.slice(1);
     assert.ok(html.includes('<span id="'+key+'-label">'+label+'</span>'));
     const links=[...html.matchAll(/<a id="(\w+)-link" href="\?tab=(\w+)">/g)];
@@ -19,10 +19,11 @@ test('the two navigation landmarks cover every page exactly once, guides first',
   });
   // How it works, how to use it, then the details.
   assert.deepEqual(guides,['architecture','languages','routing','scheduling']);
-  assert.deepEqual(guides.toSorted(),[...views,...generated].sort());
+  assert.deepEqual(project,['roadmap','targets','changelog']);
+  assert.deepEqual([...guides,...project].sort(),[...views,...generated].sort());
   assert.equal(experiments[0],'cache');
   assert.equal(experiments.at(-1),'caveats');
-  const tabs=[...guides,...experiments];
+  const tabs=[...guides,...experiments,...project];
   assert.equal(new Set(tabs).size,tabs.length);
   assert.deepEqual(tabs.sort(),[...original.matchAll(/<main id="(\w+)-view"/g)].map(m=>m[1]).sort());
 });
