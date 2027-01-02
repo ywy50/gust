@@ -91,6 +91,12 @@ Keep every tab, including the experiments, to one plain answer, one table that c
 
 Name a tab after what a newcomer gets from it. Somebody who has never seen Gust must know why to click it.
 
+Chat apps show a title, description and [picture](../assets/preview.png) for a shared link. They read them from the start of the page, so keep the `og:` tags above the styles. After changing the [drawing](../assets/preview.svg), render the picture again at the repository root.
+
+```sh
+scripts/headless.sh google-chrome-stable --headless=new --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/docs/assets/preview.png" "file://$PWD/docs/assets/preview.svg"
+```
+
 **How to use Gust** is built from the [project guides](../guides/README.md) at every publication. Edit the Markdown, never the HTML. To add a language, write its [guide](../templates/guide.md), list it in the guide table and name its first command in [cache-guides.mjs](../../scripts/cache-guides.mjs). The build stops on Markdown it cannot show. The [tests](../../scripts/cache-languages.test.mjs) check every link and compare the text with the source.
 
 | When changing | Check these views |
