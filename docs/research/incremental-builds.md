@@ -45,6 +45,61 @@ Zig is not removing incremental compilation or `--watch`.
 
 Ordinary multithreaded debug builds also differed between clean runs (**tested**, [issue 37696](https://codeberg.org/ziglang/zig/issues/37696)). Compare behavior for debug builds and bytes for release builds.
 
+### Driving the compiler directly
+
+Zig's build system and compiler talk over standard streams with `--listen=-`. Another program can do the same and send one `update` after each edit. **Read** in the [0.17.1 source](https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz) on 2027-01-03, and **tested** the same day with the experiments below.
+
+| Question | Answer | Source |
+| --- | --- | --- |
+| Which messages start an update? | A header of two little-endian 32-bit numbers, the tag and the body length. `update` is tag 1 and `exit` is tag 0, both without a body | `lib/std/zig/Client.zig` |
+| What does the compiler answer? | Once: `zig_version`, `config`. After each update: `file_system_inputs`, `emit_digest`, and an `error_bundle` that ends the update. With errors there is no digest | `serve` and `serveUpdateResults` in `src/main.zig` |
+| How does it notice an edit? | By size, modification time and inode. An edit that keeps all three is missed. `@embedFile` data uses the same rule | `src/Zcu/PerThread.zig` |
+| What does the digest mean? | It names the options, root file and module table. It never changes with the sources, so every update writes to the same `o/DIGEST` directory | `src/Compilation.zig`, cache mode `incremental` |
+| What happens to C sources after the first update? | They are skipped without an error | `update` in `src/Compilation.zig` |
+| What if the compiler contradicts itself? | It panics with "referenced transitive analysis errors, but none actually emitted" | `src/Compilation.zig` |
+
+**Experiments.** Zig 0.17.1 on x86-64 Linux 7.4, on Btrfs and, where stated, tmpfs. The program imports a second file and embeds a data file. It prints both and returns a chosen exit code. After each `update`, its output and exit code were compared with a new plain compile. The compiler was started with this command and received `update` over its standard input:
+
+```sh
+zig build-exe --name app -Odebug -Mroot=main.zig -fincremental --cache-dir .zig-cache --listen=-
+```
+
+| Change before the update | Kept compiler compared with a plain compile |
+| --- | --- |
+| No edit, changed body, undone edit, new function, changed return type, changed exit code | Equal |
+| Undeclared name, wrong type, syntax error, deleted file that is still imported | Both report an error. No digest is sent |
+| Fix after each of those errors | Equal |
+| New file, edit of the new file, import removed again | Equal |
+| Changed `@embedFile` data | Equal |
+| File replaced with a rename, or given a modification time in the past | Equal |
+| Edit that keeps the size, modification time and inode | **Wrong.** The old program is reported as a success |
+| 300 further edits, each with a new function | Equal every time. Resident memory grew from 135 to 143 MiB |
+| `zig test`: a test broken, a test added, the edit undone | Exit codes as expected |
+
+All edits except the 300 and the `zig test` ones gave the same results on tmpfs.
+
+| Situation | What happened |
+| --- | --- |
+| Output file after an update | Same path and inode. A hard link made earlier ran the new code. On tmpfs the modification time did not change either |
+| An update while the program is running | The compiler exited with `error: FileBusy` |
+| The local cache directory was deleted | The compiler exited at the next update |
+| A second `-fincremental` compiler in the same local cache | It overwrote the first compiler's program without a warning |
+| The compiler was killed during an update | A partial program stayed at the usual path. A new compiler in the same cache worked |
+| Standard input was closed, idle or during an update | The compiler exited with `error: EndOfStream` |
+| An undone edit | The program behaved as before, but its bytes differed |
+| File locks while idle | One shared lock in the global cache, on the entry of Zig's runtime library `compiler_rt` |
+
+**That lock can block plain Zig.** It explains [issue 30127](https://codeberg.org/ziglang/zig/issues/30127) for this case. Tested with a private copy of Zig's library and a private global cache:
+
+| Plain `zig build-exe` while the kept compiler was idle | Result |
+| --- | --- |
+| Library unchanged | Finished |
+| 141 library files with a new time and the same contents | Finished |
+| One comment added to `lib/compiler_rt.zig` | **Blocked** until stopped after 45 seconds |
+| The same edit, after the lock was released from outside | Finished |
+
+The lock was released by duplicating the compiler's file descriptor with [`pidfd_getfd`](https://man7.org/linux/man-pages/man2/pidfd_getfd.2.html) and unlocking the duplicate. Three later updates gave correct programs, and the compiler did not take the lock again.
+
 ### A tool that already keeps the compiler running
 
 [rules_zig](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/worker/README.md) keeps a Zig 0.17 compiler between Bazel requests. This gives incremental rebuilds without `--watch`. It starts a new compiler when arguments or the set of input paths change, replaces changed inputs atomically, copies outputs away because Zig modifies its own in place, and [excludes them from the remote cache](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/common/zig_build.bzl#L311).

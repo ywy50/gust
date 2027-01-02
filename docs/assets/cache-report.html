@@ -464,7 +464,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <p>Both builds check your computer first. Suppose only worker 2 has a saved copy.</p>
  <div><b>Without discovery</b><a id="build-baseline"></a><span>Gust picks a worker first. If it picks worker 1, that worker compiles the file again.</span></div>
  <div><b>With discovery</b><a id="build-candidate"></a><span>Gust can look up who has the file. Worker 2 checks its copy and sends it back.</span></div>
- <p class="note">Both are development builds after v0.10.1. The links show the exact code tested.</p>
+ <p class="note">Both are development builds between versions 0.10.1 and 0.10.2. The links show the exact code tested. Discovery is part of Gust since 0.10.2. We have not repeated these tests with a released version.</p>
 </aside>
 
 <main id="sustained-view" class="wrap" hidden>
@@ -701,7 +701,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 
 <main id="architecture-view" class="wrap" hidden>
  <section aria-label="Build one calculator">
-  <p>This example builds a small calculator from two files, <code>add.zig</code> and <code>mul.zig</code>. Different computers can compile them at the same time. Pick an option to see what happens.</p>
+  <p>This example builds a small calculator from two Zig files, <code>add.zig</code> and <code>mul.zig</code>. Different computers can compile them at the same time. Pick an option to see what happens. Gust also works with <a href="?tab=languages">C, C++, Rust, Go and more</a>.</p>
   <div class="calc-choices">
    <fieldset id="calc-route" class="options">
     <legend>Who should compile?</legend>
@@ -753,7 +753,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>How do I try this with Zig?</summary>
    <div class="inside">
     <p>The <a href="https://github.com/ywy50/gust/blob/main/docs/guides/zig.md#try-the-example">calculator guide</a> shows how to run this example with Zig 0.17.1 and two trusted workers. In the example directory, these settings allow two jobs at once.</p>
-    <p><code id="calc-command"></code></p>
+    <p class="routing-command"><code id="calc-command"></code></p>
     <p id="calc-change"></p>
     <p>The animation illustrates one possible build. It does not run Zig or measure time. <a href="https://github.com/ywy50/gust/blob/main/docs/guides/zig.md#verify-the-build">Check which machines actually compiled your objects</a> and compare the executable with plain Zig.</p>
    </div>
@@ -770,20 +770,34 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <details id="calc-transfer">
    <summary>What crosses the network?</summary>
    <div class="inside">
-    <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
+    <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target, input hashes and any small source files the worker may lack. The worker compiles and answers with the compiler reply, output hashes and small outputs.</p>
+    <p>That is one trip there and back, which matters when the worker is far away. Large sources add another round trip and so do large outputs, because the other side asks for them first. A small file can arrive twice. The trace counts those extra bytes.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
     <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Gust uses only the machines you name, so name only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
+    <p><b>Files named like a secret stay on your computer</b>, for example <code>.env</code>, <code>id_rsa</code>, <code>server.key</code> and everything in <code>.ssh</code>. A Zig, C, C++, Rust or Go compile that reads one runs here. Gust cannot notice a password inside a normal source file. Use <code>gust --local</code> if your code contains one.</p>
    </div>
   </details>
   <details id="calc-cache">
    <summary>What can the next build skip?</summary>
    <div class="inside">
     <p>After a worker compiles an object, both machines can keep a copy. Removing Zig's project cache leaves Gust's client cache intact. A matching local copy avoids all worker traffic for that job, even with workers first.</p>
-    <p>Gust compiles C code in an empty cache of its own, so Zig cannot pick up an outdated object. A static library stores the names of its objects. Gust puts Zig's usual names back, so the file is the same as without Gust.</p>
+    <p>Gust compiles C code in an empty cache of its own, so Zig cannot pick up an outdated object. On Linux it also remembers every header the C code read and checks all of them before it reuses a result. If you edit a header or add one that hides another, the code compiles again.</p>
     <p>A clean build writes generated headers again. If their contents are the same as before, Gust still reuses the compiled result.</p>
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
-    <p>Programs for Windows and macOS can contain their own filename. If you choose another output name, Gust never renames an earlier result. It compiles again for Windows and leaves macOS programs to Zig.</p>
+    <p>Programs for Windows and macOS can contain their own filename. If you compile one directly and choose a name with <code>-femit-bin</code>, Gust never just renames an earlier result. It compiles again for Windows. For macOS it leaves renamed programs and all dynamic libraries to Zig.</p>
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
+   </div>
+  </details>
+  <details id="calc-same">
+   <summary>Is the result the same as without Gust?</summary>
+   <div class="inside">
+    <p><b>Yes, whenever Zig itself always gives the same result.</b> Sometimes two builds with plain Zig already differ. Then a file from the cache or a worker can differ from your own build too. The code does the same thing.</p>
+    <ul>
+     <li><b>Object files of release builds</b> contain internal numbers that depend on how many threads Zig used.</li>
+     <li><b>Static libraries of release builds</b> contain the random name of a temporary folder.</li>
+     <li><b>Debug builds</b> can number things differently each time, and debug information contains the folder of the build.</li>
+    </ul>
+    <p>Release programs without debug information were identical in our tests. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/reproducible-builds.md#known-upstream-compiler-limitations">See every known difference</a>.</p>
    </div>
   </details>
   <details id="calc-edit">
@@ -792,6 +806,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p><b>Not yet.</b> If you change one line in <code>add.zig</code>, a worker compiles all of <code>add.zig</code> again. It does not compile <code>mul.zig</code>, because you did not touch that file.</p>
     <p>Some compilers can redo only the changed code inside a file, for example Zig with <code>-fincremental</code> and Rust in debug builds. They need what they remember from the last compile. Today that is on your computer only, so only your computer can do this. Workers will learn it in a later version.</p>
     <p><a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md#what-an-edit-recompiles">See what works for each language</a>.</p>
+    <p>Skipping the files you did not touch is called a <b>selective rebuild</b>. Redoing only the changed code inside a file is called <b>incremental compilation</b>.</p>
    </div>
   </details>
   <details id="calc-pass">
@@ -819,7 +834,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   </details>
  </section>
  <footer>
-  <p><a href="https://github.com/ywy50/gust/tree/main/examples/zig-objects">Calculator sources</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/guides/zig.md#in-your-project">Split your own Zig build</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/guides/README.md">Other languages</a></p>
+  <p><a href="https://github.com/ywy50/gust/tree/main/examples/zig-objects">Calculator sources</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/guides/zig.md#in-your-project">Split your own Zig build</a> · <a href="?tab=languages">Other languages</a></p>
  </footer>
 </main>
 
@@ -849,13 +864,15 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <section><h2>When the client and workers race</h2><p id="screen-cost"></p><p id="screen-directory"></p><a href="?tab=sustained#pilot-details">See the bigger builds and results from each worker</a></section>
  <section>
   <h2>Costs found in earlier tests</h2>
-  <p>These come from other changes to Gust. Each had its own project and its own starting point, so the numbers cannot be compared with each other.</p>
-  <article class="item"><h3>The very first Zig build got slower</h3><div><p>With Zig’s cache empty, eight debug programs took 54.619 seconds on Gust 0.10.1 and 56.173 seconds after the changes. With a warm cache, times fell from 1.446 seconds to 1.412 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">Three rounds of measurements</a></div></article>
+  <p>These come from other changes to Gust. Each had its own project and its own starting point, so the numbers cannot be compared with each other. Unless a result names a version, it comes from a development build between 0.10.1 and 0.10.2. We have not measured these again since.</p>
+  <article class="item"><h3>The very first Zig build got slower, then much faster</h3><div><p>With Zig’s cache empty, eight debug programs took 54.619 seconds on Gust 0.10.1 and 56.173 seconds on a development build for 0.10.2. A later development build for 0.10.2 fixed that. In a separate test it took 9.42 seconds, where the build before it took 67.25 seconds. With Zig’s cache filled, it took 3.32 seconds instead of 3.23 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#eight-debug-programs">First test</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/cold-builds.md#first-maker-compilation">Separate test</a></div></article>
   <article class="item"><h3>Building four debug programs took 20.6% longer than plain Zig</h3><div><p>With two local jobs at a time, delaying worker connections cut median time from 2.63 seconds to 1.52 seconds. Plain Zig took 1.26 seconds.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/routing.md#short-queues-after-0101">Scheduling comparison</a></div></article>
   <article class="item"><h3>A first build with simulated workers took over twice as long</h3><div><p>Building 64 programs took 5.431 seconds with four simulated workers and 2.207 seconds with plain Zig. A clean rebuild reused all 70 jobs from the client’s cache. Each ran once.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/project-coverage.md#clean-rebuild-of-64-programs">Project coverage</a></div></article>
+  <details id="single-steps"><summary>Single steps: worker setup, packing and linking</summary><div class="inside">
   <article class="item"><h3>Preparing a worker uses less memory, but one save got slower</h3><div><p>Four simultaneous requests to save a patch base allocated 99.86% fewer bytes. A single request took 0.69 ms longer. This is one step of setting up a worker.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-setup.md">Patch base measurements</a></div></article>
-  <article class="item"><h3>Faster packing did not shrink the data</h3><div><p>After a one-byte edit to a 256 KiB file, Gust sends 49 bytes, as it did before. Encoding them takes 99.65% less time, or 83.41% less once reading and checking the stored file are included. Network delay is not included.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/wire.md#incremental-output-processing">Transfer measurements</a></div></article>
+  <article class="item"><h3>Faster packing did not shrink the data</h3><div><p>This change came with version 0.10.0. After a one-byte edit to a 256 KiB file, Gust sends 49 bytes, as it did before. Encoding them takes 99.65% less time, or 83.41% less once reading and checking the stored file are included. Network delay is not included.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/wire.md#incremental-output-processing">Transfer measurements</a></div></article>
   <article class="item"><h3>Linking with half the memory takes almost twice as long</h3><div><p>When memory is short, peak use by the LLD linker fell 49.0% for G++ and 48.9% for Clang++. Linking took 1.81 and 1.94 times as long. Memory was sampled, so short peaks may be missing.</p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/linkers.md#concurrent-native-links">Linking several programs at once</a></div></article>
+  </div></details>
  </section>
  <section>
   <h2>How far can you trust this for large fleets?</h2>
@@ -954,9 +971,9 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>If the client’s Gust store is empty too, a worker may still have a copy from an earlier build. Gust looks for a match on the compiler, target, flags and input contents. A filename alone cannot identify the right object.</p>
    <p>The same store helps while you edit with <code>gust zig build --watch</code>. Undo a change and save. Your computer already has the earlier file, so nothing compiles.</p>
    <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
-   <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
+   <p>Try <b>Your computer has it</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
-   <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
+   <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store when you build with <code>--release</code>. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again, and so do programs. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
   </div>
  </details>
  <details id="routing-pass">
@@ -964,6 +981,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="inside">
    <p>Some compile steps stay with Zig, for example with <code>-fincremental</code> or a source file outside the project. Gust then asks neither its cache nor a worker. The trace shows <code>pass</code>, the name of the step and the reason.</p>
    <p><a href="?tab=architecture#calc-pass">See which whole builds stay with Zig</a>.</p>
+   <p>Rust crates that use a <b>procedural macro</b>, such as <code>serde</code>’s derive, compile on your computer. A macro can read files that Gust does not know about. If you know that yours do not, <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#procedural-macro-inputs">allow the crate by name</a>.</p>
    <p>Rust builds without <code>--release</code> have a similar case. Once your computer has compiled one of your crates, it keeps its work and rebuilds only what you changed. The trace shows <code>local</code> with the reason <code>local incremental state</code>. <a href="?tab=languages&amp;language=rust">See the Rust guide</a>.</p>
   </div>
  </details>
@@ -973,6 +991,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>After a successful worker transfer, Gust records where it got the result. This list, called the directory, lives on the client for direct connections and on the gateway for shared connections. It stores locations. The object bytes stay in the caches.</p>
    <p>A listing lets Gust ask one of the workers you named for the exact result by key. With Sortie, any valid session name works. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
    <p>A confirmed missing or damaged copy lets Gust remove that version of the listing. A timeout or disconnect leaves it intact. Gust tries other known copies before scheduling a compile. A normal submission can still find an unlisted result on the selected worker.</p>
+   <p>The list works for Zig only. In other languages, Gust looks in the client’s cache. If the job goes to a worker, that worker looks in its own cache too.</p>
    <p>With multiple holders, Gust tries to leave scarce copies available. If both A and B have <code>add.o</code> and only B has <code>mul.o</code>, a batch requesting both can fetch addition from A and multiplication from B. <a href="?tab=cache#placement">See the measured placements</a>.</p>
   </div>
  </details>
@@ -1042,7 +1061,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-worker">
   <summary>Which worker gets the file?</summary>
   <div class="inside">
-   <p>The first of your named workers with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
+   <p>The first of your named workers with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. Small source files it may lack travel with the job, so it can start without asking for them. Gust connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
    <p>With <code>--watch</code>, one build can run for hours and follows the same rules after every edit. Gust can keep avoiding a worker that failed until you restart the build.</p>
@@ -1055,6 +1074,14 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p><code>GUST_ROUTE=remote</code> offers eligible misses to workers without competing for a local slot. A worker can return a verified copy or request missing inputs and compile. No enrolled workers, a failed worker or a failed restore can still lead to local work.</p>
    <p><code>GUST_ROUTE=local</code>, <code>gust --local</code> and <code>GUST_WORKERS=off</code> skip workers here. All keep the client’s Gust cache. <code>gust --no-cache</code> bypasses Gust entirely for this build. Zig’s own caches still apply.</p>
    <p>Look for <code>event</code> in the JSON trace. A <code>hit</code> uses the client cache. A <code>local</code> result runs Zig here. For <code>remote</code>, <code>cached</code> tells you whether the worker reused the result. <code>discovered</code> appears for a successful directory fetch.</p>
+  </div>
+ </details>
+ <details id="scheduling-other">
+  <summary>Is this the same for C, C++, Rust and Go?</summary>
+  <div class="inside">
+   <p><b>Mostly.</b> Your computer also goes first, and workers take what is left. But it does not start a second try right away. It waits until a worker has had the file for a minute.</p>
+   <p>Cargo starts only as many jobs as your computer has processors. Ask for more to leave work for others, for example <code>gust cargo build -j 32</code> with 16 processors. For ordinary Make and CMake builds, Gust raises the number itself if you do not set one.</p>
+   <p>Workers also compile and link test programs, for example those of <code>cargo test</code>. The tests themselves always run on your computer. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md">See what workers can do in each language</a>.</p>
   </div>
  </details>
  <details id="scheduling-try">
@@ -1070,6 +1097,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  </footer>
 </main>
 <main id="languages-view" class="wrap" hidden>
+ <p><a href="https://github.com/ywy50/gust#quick-start">Install Gust</a> first. You can start with your own computer alone. Gust then reuses what it compiled before, and you can add workers later.</p>
 <!--languages-->
  <footer><p>These guides come from <a href="https://github.com/ywy50/gust/blob/main/docs/guides/README.md">docs/guides</a>. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/languages.md">All supported languages and build tools</a></p></footer>
 </main>

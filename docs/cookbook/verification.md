@@ -13,6 +13,38 @@ GUST_TEST_ZIG=zig make check
 make smoke
 ```
 
+## Follow the README as a new user
+
+Build a local release, then run the commands of the [README](../../README.md) and the [agent skill](../../skills/gust/SKILL.md) as the pages print them:
+
+```sh
+make walkthrough
+```
+
+[The walkthrough](../../scripts/walkthrough/main.go) reads the code blocks and inline `gust` commands from the pages. Each page starts with an empty home and a PATH of `/usr/bin`, `/bin`, Zig and stand-ins for `sortie`, `ssh` and `docker`. The real `curl` and installer reach a [local release double](../../scripts/walkthrough/double.go) through a proxy setting. Any other host is refused. The simulated workers run the real worker program.
+
+It checks the installed version, program output after the first build, four hits after the second, a fresh compile on every simulated worker of each provider, `doctor`, the update check and uninstall. It also runs the [CLI Spec check](../research/cli-standards.md#cli-spec-03-check). At the end it compares the installed Gust, settings and skill in the real home with their state before the run, and looks for its own results in the real cache.
+
+Every `gust` command on the pages has to match `gust schema`, including those that do not run. List the commands that do not run, with reasons:
+
+```sh
+go run ./scripts/walkthrough --list
+```
+
+To change a command, edit the page. Add an expectation to [pages.go](../../scripts/walkthrough/pages.go) when the result needs more than exit status 0.
+
+Pull requests and release builds run the walkthrough on the packaged files. After publishing, a job with read access repeats it with the public installer, GitHub and the new release. Run it from a checkout of the latest release tag, because newer pages can name commands that the release lacks:
+
+```sh
+scripts/headless.sh go run ./scripts/walkthrough --published "v$(cat VERSION)"
+```
+
+On 2027-01-03 this passed with the published v0.10.4, for the README and the skill. It refused v0.10.1, which lacks the documented `gust upgrade` and `gust uninstall`. The automatic job first runs with the next release tag.
+
+Not covered: macOS, Linux ARM64, real workers, and the replacement of an older version by `gust update`.
+
+## Main checks
+
 `make smoke` verifies clean rebuilds, 3/4 hits after editing one embedded file, local test execution, AArch64 cross-objects, local runs, and compiler errors. Also test Zig 0.16 (`zig16`) if installed:
 
 ```sh
@@ -251,6 +283,47 @@ make rustcheck RUSTCHECK_FLAGS="-rust-lto -rust-size=16"
 ```
 
 The [test](../../scripts/rustcheck/lto_test.go) compares archive, metadata, dependency file and executable bytes, runs both binaries against independent expected values, and rejects cache hits, missing worker actions and local retries. The [sampler](../../scripts/rustcheck/link_memory_test.go) follows children of the launched command every 50 ms. It sums proportional set size (PSS) for linking rustc processes and their descendants. `peak_pss_kib` is the largest observed sum. `concurrent` is the largest observed number of simultaneous ThinLTO compilers. Every link must yield an observation. Timing and memory values never gate correctness.
+
+## Selective rebuilds in every language
+
+After an edit, your build tool compiles only the files or packages that need it. With `gust` it must compile exactly the same ones. This check proves it per language. It runs on every pull request. It does not test [incremental compilation](../contracts/languages.md#what-an-edit-recompiles), where a compiler redoes only part of a file or package.
+
+```sh
+make rebuildcheck
+```
+
+Each language has a small project with several source files. The [check](../../scripts/rebuildcheck/rebuild_test.go) builds it four times in a fresh copy: a first build, a second build without changes, one edit, and that edit undone. It does this with the plain tool, with `gust` and no workers, and with `gust` and one simulated worker where Gust can use workers.
+
+After each step it compares three things with the plain tool:
+
+- **Compiled files or packages**, taken from the build tool's own messages. With a worker, Gust's trace must also name each of them as `remote`, or as `hit` after the edit is undone.
+- **Exit code.**
+- **Outputs and what the program prints.** Outputs are compared byte for byte.
+
+A missing tool gives a `SKIP` line with `NOT VERIFIED` and the tool's name. To fail instead, as the hosted build does, run this.
+
+```sh
+make rebuildcheck REBUILD_REQUIRE=all
+```
+
+### What is verified
+
+All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine.
+
+| Language and tool | Version | Recompiled after one edit | Without workers | With a worker |
+| --- | --- | --- | --- | --- |
+| C with Make | GNU Make 4.4.1 | The edited source file | Verified | Verified |
+| C with Ninja | Ninja 1.13.2 | The edited source file | Verified | Verified |
+| C with CMake | CMake 4.5.2 | The edited source file | Verified | Verified |
+| C++ with Make | GNU Make 4.4.1 | The edited source file | Verified | Verified |
+| C++ with Ninja | Ninja 1.13.2 | The edited source file | Verified | Verified |
+| C++ with CMake | CMake 4.5.2 | The edited source file | Verified | Verified |
+| Go | Go 1.27.5 | The edited package and the two that depend on it | Verified | Verified |
+| Swift, Java, Kotlin, Scala, C#, C3, Hare | None yet | Unknown | Not verified | Not verified |
+
+With plain Go and with `gust go`, undoing the edit compiles nothing, because Go's own cache still has the earlier packages.
+
+Rust and Zig are not part of this check. Zig has [its own tests](#generated-zig-projects). Rust has the [Cargo workspace check](#cargo-workspace).
 
 ## Review test coverage
 
