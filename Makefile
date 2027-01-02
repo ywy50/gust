@@ -12,6 +12,8 @@ help:
 		'make build         Build bin/gust' \
 		'make test          Run unit tests' \
 		'make check         Format, vet, race tests and docs' \
+		'make coverage      Report untested Go blocks in the current change' \
+		'make pagescheck    Check interactive Pages views against BASE' \
 		'make plan          List open roadmap tasks' \
 		'make smoke         Build the Zig example end to end' \
 		'GUST_TEST_ZIG=zig make check  Run the same Zig compiler tests as CI' \
@@ -49,7 +51,13 @@ check:
 	scripts/headless-test.sh
 	scripts/headless.sh scripts/install-test.sh
 	scripts/hooks/require-background-test.sh
-	fmt=$$("$$( $(GO) env GOROOT )/bin/gofmt" -s -l cmd internal scripts docs examples) && test -z "$$fmt"
+	@gofmt="$$($(GO) env GOROOT)/bin/gofmt"; \
+	unformatted="$$("$$gofmt" -s -l cmd internal scripts docs examples)" || exit 1; \
+	if [ -n "$$unformatted" ]; then \
+		printf '%s\n' "$$unformatted"; \
+		echo 'make check: gofmt these files' >&2; \
+		exit 1; \
+	fi
 	@if command -v zig >/dev/null; then zig fmt --check scripts internal/zig internal/shim examples; fi
 	scripts/headless.sh $(GO) mod tidy -diff
 	scripts/headless.sh $(GO) vet ./...

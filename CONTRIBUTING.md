@@ -10,7 +10,7 @@ GUST_TEST_ZIG=zig make check
 make plan
 ```
 
-Requires Go 1.27.5, Git, Make, Bash, and Zig 0.17.1. CI runs `GUST_TEST_ZIG=zig make check`; without that variable the Zig compiler tests skip.
+Requires Go 1.27.5, Git, Make, Bash, Zig 0.17.1, and Node.js. CI runs `GUST_TEST_ZIG=zig make check`; without that variable the Zig compiler tests skip. Pull requests also run `make coverage` and `make pagescheck`.
 
 ## Before you start
 

@@ -6,7 +6,7 @@ audience: contributors
 
 # Verify Gust
 
-Run all checks [headlessly](headless.md); keep foreign binaries compile-only. Requires Go 1.27.5+, Git, Make, Bash, `file`, and Zig 0.17.1:
+Run all checks [headlessly](headless.md); keep foreign binaries compile-only. Requires Go 1.27.5+, Git, Make, Bash, Node.js, `file`, and Zig 0.17.1:
 
 ```sh
 GUST_TEST_ZIG=zig make check

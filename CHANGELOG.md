@@ -14,6 +14,7 @@
 - C and C++ discovery now waits two seconds before trusting a whole-second file change time, so a write during the compiler scan cannot hide on a coarse clock.
 - GCC compiles that expand `__TIME__` or `__DATE__` through token pasting now stay local, including `__TIMESTAMP__` when `SOURCE_DATE_EPOCH` is set. Those macros follow the local time zone, so a cached object could disagree with a later local compile.
 - Relay keepalive waits now round a fractional `GUST_KEEPALIVE` up to the next whole second, so a session is not closed early.
+- `make check` now prints files that `gofmt` would rewrite. Contributor docs name `make coverage` and `make pagescheck`, which pull requests run.
 - Native x86-64 GNU/Linux Rust links with `GUST_LINKER=auto` or `lld` now [keep rustc's verified LLD prefix](docs/reports/rust-links.md#bundled-lld-through-gcc) even when PATH lacks a usable LLD.
 - Rust packages loading procedural macros now compile locally by default. This prevents silent changes when a macro uses a private input. [Self-contained consumers](docs/cookbook/traditional.md#procedural-macro-inputs) can opt in and rebuild once with fresh keys.
 - On Linux, Zig C builds now detect when two headers become links to one file or separate copies, even when their bytes match. Gust verifies leading `../` in header names and leaves ambiguous parent paths uncached. Existing Linux C, translation and system-library cache entries rebuild once.
