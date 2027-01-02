@@ -139,8 +139,12 @@ func (m *meter) start(ctx context.Context, path string, c fleet.Config, i, size 
 		}
 		// No checkout, user configuration or environment is copied to a VM.
 		script := fmt.Sprintf("set -eu; test $(getconf CLK_TCK) = 100; test $(nproc) = 4; f=$(mktemp); trap \"rm -f -- $f\" EXIT; head -c %d > \"$f\"; chmod 700 \"$f\"; \"$f\" %d 4 %d", len(image), size, st.Size())
-		m.cmd = exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", c.Via,
-			tool+" exec "+c.Workers[i-1]+" -- '"+script+"'")
+		if c.Via == "" {
+			m.cmd = exec.CommandContext(ctx, tool, "exec", c.Workers[i-1], "--", script)
+		} else {
+			m.cmd = exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", c.Via,
+				tool+" exec "+c.Workers[i-1]+" -- '"+script+"'")
+		}
 	}
 	m.cmd.WaitDelay = 2 * time.Second
 	in, err := m.cmd.StdinPipe()
