@@ -70,7 +70,7 @@ func TestConfigEnrollment(t *testing.T) {
 	if info.Mode().Perm() != 0600 {
 		t.Fatalf("saved file mode: %v", info.Mode())
 	}
-	if err := (Config{Workers: []string{"not-enrolled"}}).Save(); err == nil {
+	if err := (Config{Workers: []string{"-not-a-name"}}).Save(); err == nil {
 		t.Fatal("invalid session was saved")
 	}
 	if got, err := Load("", ""); err != nil || !reflect.DeepEqual(got, saved) {
@@ -119,9 +119,9 @@ func TestRejectUnsafeRoute(t *testing.T) {
 	valid := "gust-1"
 	bad := []Config{
 		{Workers: []string{valid, valid}},
-		{Workers: []string{valid, "not-gust"}},
+		{Workers: []string{valid, "-not-a-name"}},
 	}
-	for _, name := range []string{"", "gust", "gust-", "gust-.", "gust-../host", "gust-1\n", "gust-a;true", "gust-$(hostname)", "gust-" + strings.Repeat("x", 59)} {
+	for _, name := range []string{"", "-gust", "gust-../host", "gust-1\n", "gust-a;true", "gust-$(hostname)", "gust-" + strings.Repeat("x", 59)} {
 		bad = append(bad, Config{Workers: []string{name}})
 	}
 	for _, host := range []string{"-oProxyCommand=x", "guest@", "user@@host", "a@-host", "one two", "a;true", "server\n"} {

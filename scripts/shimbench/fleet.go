@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"gust/internal/fleet"
+	"gust/scripts/internal/zigcheck"
 )
 
 // Only the compiled test tools and authored fixtures are sent. The runner
 // measures each variant on the VM itself, keeping SSH latency out of samples.
 func onFleet(count, starts, objects int) error {
-	config, err := fleet.Load("", "")
+	config, err := zigcheck.Enrolled()
 	if err != nil {
 		return err
 	}

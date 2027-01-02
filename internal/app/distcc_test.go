@@ -22,7 +22,7 @@ func TestDistccTransport(t *testing.T) {
 	transport := filepath.Join(root, "sortie")
 	const cli = `#!/bin/sh
 set -eu
-test "$#" = 4 && test "$1" = exec && test "$2" = gust-fixture && test "$3" = -- || exit 64
+test "$#" = 4 && test "$1" = exec && case "$2" in gust-fixture|make) ;; *) false ;; esac && test "$3" = -- || exit 64
 test "$4" = "exec /opt/tools/distccd --inetd --enable-tcp-insecure"
 cat
 exit 37
@@ -35,6 +35,7 @@ exit 37
 		code                           int
 	}{
 		{"pipe", "gust-fixture", "/opt/tools/distccd", exe, "--inetd", 37},
+		{"named-like-a-command", "make", "/opt/tools/distccd", exe, "--inetd", 37},
 		{"unenrolled", "gust-other", "/opt/tools/distccd", exe, "--inetd", 2},
 		{"unselected", "gust-fixture", "/opt/tools/distccd", "ssh", "--inetd", 2},
 		{"unexpected-command", "gust-fixture", "/opt/tools/distccd", exe, "--daemon", 2},
@@ -44,7 +45,7 @@ exit 37
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestDistccTransport$", "--", tc.host, "distccd", tc.mode, "--enable-tcp-insecure")
-			cmd.Env = []string{"PATH=/usr/bin:/bin", "GUST_TEST_DISTCC_PEER=1", "GORACE=atexit_sleep_ms=0", "GUST_DISTCC=sortie", "GUST_SORTIE=" + transport, "GUST_WORKERS=gust-fixture", "GUST_DISTCCD=" + tc.service, "DISTCC_SSH=" + tc.ssh}
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "GUST_TEST_DISTCC_PEER=1", "GORACE=atexit_sleep_ms=0", "GUST_DISTCC=sortie", "GUST_SORTIE=" + transport, "GUST_WORKERS=gust-fixture,make", "GUST_DISTCCD=" + tc.service, "DISTCC_SSH=" + tc.ssh}
 			body := []byte{0x00, 0xff, 'D', 'I', 'S', 'T', 0, 0x0a, 0x0d}
 			cmd.Stdin = bytes.NewReader(body)
 			got, e := cmd.Output()

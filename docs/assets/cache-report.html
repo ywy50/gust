@@ -772,7 +772,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
-    <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
+    <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Gust uses only the machines you name, so name only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>
   </details>
   <details id="calc-cache">
@@ -780,6 +780,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>After a worker compiles an object, both machines can keep a copy. Removing Zig's project cache leaves Gust's client cache intact. A matching local copy avoids all worker traffic for that job, even with workers first.</p>
     <p>Gust compiles C code in an empty cache of its own, so Zig cannot pick up an outdated object. A static library stores the names of its objects. Gust puts Zig's usual names back, so the file is the same as without Gust.</p>
+    <p>A clean build writes generated headers again. If their contents are the same as before, Gust still reuses the compiled result.</p>
     <p>If the client has no copy, Gust can find a worker that reported the exact result. It checks the compiler, target, options and inputs. The worker can return that object without receiving sources or starting Zig. A stale record alone can never supply an object.</p>
     <p>Programs for Windows and macOS can contain their own filename. If you choose another output name, Gust never renames an earlier result. It compiles again for Windows and leaves macOS programs to Zig.</p>
     <p>Automatic mode can start a local compile instead of opening a new gateway connection just to search. <a href="?tab=cache#placement">See how Gust finds two objects</a> or <a href="?tab=caveats">compare the cost of a transfer with compiling locally</a>.</p>
@@ -955,6 +956,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>A cache holds whole results. After you edit a file, its old result no longer matches and the whole file compiles, on your computer or a worker. <a href="?tab=architecture#calc-edit">Can only the changed lines compile?</a></p>
    <p>Try <b>You have the file</b> with <b>Workers first</b>. A verified client hit ends the search in every mode. No compile runs. When nobody has ever built this exact job, choose <b>Nobody has it</b>.</p>
    <p>A program with hundreds of modules can be a hit too, even though Zig puts its long compiler command in a file. If Zig did not write that file or it changed, Gust leaves the job to Zig. The trace then shows <code>pass</code> and <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/troubleshooting.md">the reason</a>.</p>
+   <p>The same Rust code in <b>another folder</b> can also be a hit in the client’s store. rustc writes the folder into each library, so give both folders one name with <code>--remap-path-prefix</code>. A library that could still contain the folder compiles again. <a href="https://github.com/ywy50/gust/blob/main/docs/cookbook/traditional.md#the-same-code-in-another-folder">See which Rust crates can be reused</a>.</p>
   </div>
  </details>
  <details id="routing-pass">
@@ -969,7 +971,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>How does Gust find and verify a worker copy?</summary>
   <div class="inside">
    <p>After a successful worker transfer, Gust records where it got the result. This list, called the directory, lives on the client for direct connections and on the gateway for shared connections. It stores locations. The object bytes stay in the caches.</p>
-   <p>A listing lets Gust ask an enrolled worker for the exact result by key. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
+   <p>A listing lets Gust ask one of the workers you named for the exact result by key. With Sortie, any valid session name works. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
    <p>A confirmed missing or damaged copy lets Gust remove that version of the listing. A timeout or disconnect leaves it intact. Gust tries other known copies before scheduling a compile. A normal submission can still find an unlisted result on the selected worker.</p>
    <p>With multiple holders, Gust tries to leave scarce copies available. If both A and B have <code>add.o</code> and only B has <code>mul.o</code>, a batch requesting both can fetch addition from A and multiplication from B. <a href="?tab=cache#placement">See the measured placements</a>.</p>
   </div>
@@ -1040,7 +1042,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-worker">
   <summary>Which worker gets the file?</summary>
   <div class="inside">
-   <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
+   <p>The first of your named workers with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
    <p>With <code>--watch</code>, one build can run for hours and follows the same rules after every edit. Gust can keep avoiding a worker that failed until you restart the build.</p>

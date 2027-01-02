@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"gust/internal/fleet"
+	"gust/scripts/internal/zigcheck"
 )
 
 // Persistent streams make worker language comparisons independent of the
@@ -241,7 +242,7 @@ echo READY
 }
 
 func (s *suite) openLinks(ctx context.Context) (func() error, error) {
-	cfg, err := fleet.Load("", "")
+	cfg, err := zigcheck.Enrolled()
 	if err != nil {
 		return nil, err
 	}
