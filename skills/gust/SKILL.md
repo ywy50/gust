@@ -119,7 +119,7 @@ For Clang and Clang++ in Make, CMake or Ninja, check `command` equal to `clang`.
 
 ## Use Sortie workers
 
-Inspect enrolled workers first, or enroll explicitly allocated `gust-*` sessions:
+Inspect enrolled workers first, or enroll sessions the user explicitly allocated. Any valid Sortie session name works:
 
 ```sh
 gust workers list
@@ -132,7 +132,7 @@ gust workers set gust-1 gust-2
 - Use `gust workers list --json` for kept sessions on the selected provider and gateway. Use `gust workers check --json` to connect. Both include the saved `rustc` path.
 - Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler uses CPU instructions workers lack; `GUST_RUSTC` overrides for one build, and explicit Cargo settings take precedence.
 - Cargo opens up to four Sortie connections per worker (sharing cache and compile capacity), closing at build end.
-- Use only user-allocated `gust-*` sessions; never start, stop, or release machines during builds.
+- Use only sessions the user allocated; never pick others from `sortie ls`, and never start, stop, or release machines during builds. When working on Gust itself, use only allocated `gust-*` sessions.
 - Workers receive source inputs and return executable outputs run locally—enroll trusted machines only; use `gust --local` to keep source local.
 
 ## Check worker storage

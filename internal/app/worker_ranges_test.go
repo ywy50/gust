@@ -37,7 +37,7 @@ func TestWorkerRangesCLI(t *testing.T) {
 	if err != nil || !bytes.Contains(before, []byte("["+interval+"]")) {
 		t.Fatal("selection did not remain compact", err)
 	}
-	for _, bad := range []string{"gust-03", "outside", "gust-9..gust-10"} {
+	for _, bad := range []string{"gust-03", "1-outside", "gust-9..gust-10"} {
 		_, diag := f.run(2, "workers", "set", "--ranges", interval, bad, "--json")
 		after, err := os.ReadFile(file)
 		if err != nil || !bytes.Equal(before, after) || !json.Valid([]byte(diag)) {
