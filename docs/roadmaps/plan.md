@@ -43,6 +43,16 @@ Five reviewers checked the roadmap against the merged code. The [verification re
 | Share of work sent to workers, a diagnostic for [allocation under load](../designs/large-fleets.md#allocation-under-load) | `feat/worker-share` | Offline evidence shows whether the default job budget limits how much work reaches workers. Timings on the four live workers stay open until a host with Sortie access runs them |
 | [Trace every skipped Zig build](#native-incremental-builds), then [cache and workers in Zig watch mode](#native-incremental-builds) | `feat/zig-watch` | Every skipped Zig compile step has a `pass` event, and the [watch checks](../designs/incremental-builds.md#checks) pass |
 
+**Second parallel batch (2027-01-03).** Five more subagents, each with its own worktree and PRs. The allowance ends with this batch.
+
+| Work | Branch | Done when |
+| --- | --- | --- |
+| Fewer round trips per worker job, part of [efficient transfers and routing](#2-sortie-distribution) | `feat/worker-round-trips` | A test with simulated delay counts the round trips of a fresh, repeated and cached job, and a new job needs fewer than in 0.10.2 with the same checks |
+| [Fast Zig edits without watch mode](#native-incremental-builds) | `feat/zig-fast-edits` | An opt-in edit under plain `gust zig build` recompiles only what changed, behaves like a clean build and never reaches the store or a worker |
+| [Zig with C sources](#1-compiler-boundary-and-correctness), remaining cases | `feat/zig-c-coverage` | More search paths, macro includes and linked programs are cached with byte parity and an invalidation test for each |
+| [Incremental builds in every language](#native-incremental-builds) | `test/incremental-languages` | One automated check per supported language compares an unchanged build and one edit with the plain tool |
+| [Install and first use](#release-readiness) | `test/clean-install` | An automated walkthrough follows the README and the agent skill word for word from an empty home directory |
+
 **Project guides and follow-up features.** This batch has three reviewers checking the guides and seven implementers covering Zig embeds, portable Zig C includes, CMake assembly, native link memory, Rust's bundled LLD, worker ranges and safe uninstall. One additional agent measures build, push and CI cost. Verify each change, merge it when ready and remove the corresponding worktrees. The extra agent allocation ends with this batch.
 
 **Parallel work after 0.10.1.** The owner authorized 15 subagents for this batch only, with the same four enrolled workers. Commit and push small steps, open focused PRs, review the changes against current main, resolve conflicts and merge verified work as it becomes ready. A completed task needs its tests, documentation and evidence. Keep milestone status separate from individual PR status.
