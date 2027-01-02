@@ -1,0 +1,55 @@
+---
+kind: report
+topic: building 8192 Zig programs with 66-field JSON parsers
+audience: users, contributors
+date: 2027-01-02
+---
+
+# Does more code in each of 8,192 programs keep the workers busy?
+
+**The extra code increased measured compiler work by 93.23%.** The discovery build accepted 70 numbered programs from workers. It needed 2,048 to meet the worker-share condition. Only one of 448 full seconds met the simultaneous CPU requirement. This workload cannot qualify the 100 pairs.
+
+Each build creates 8,192 independent Zig executables and six supporting jobs. Each executable parses one JSON object embedded in its source. The object has two identifiers and 64 measurements. The program checks a weighted sum of the measurements. Each numbered file contains 75 lines and 5,136 to 5,330 bytes. The [whole project's source](zig-workloads.md#source-size) totals 43,459,989 bytes. The clock measures the build. Afterwards we check every installed file against plain Zig and run each executable to check its answer.
+
+## Hypotheses and controls
+
+The [plan before collection](https://github.com/ywy50/gust/blob/396ebe7/docs/designs/sustained-compilation.md#more-work-at-the-original-width) held the number of programs and compiler optimization fixed. The [calibration](compilation-cost.md) suggested the extra parsing and checks would raise plain Zig CPU time. The [original two-field programs](live-load.md) used nine lines each. The new version of the workload increases the fields per record from two to 66.
+
+The separate distribution question was whether this additional work kept all five machines compiling together. Each Gust version must receive new accepted programs from all four workers and at least 25% of the numbered programs from workers overall. At least half the full seconds in the compilation interval must meet all five CPU thresholds, with at least 30 full seconds observed. A long build can fail either requirement.
+
+## Results
+
+Mean plain Zig CPU time for the two inputs rose from 4,961.59 to 9,587.16 seconds. That is 0.61 to 1.17 CPU seconds per numbered program including shared work. The two conditions were measured at different times on shared machines. This is a descriptive comparison.
+
+| Elapsed seconds | [Before discovery](cache-discovery/observed-8-baseline.jsonl) | [With discovery](cache-discovery/observed-8-candidate.jsonl) |
+| --- | ---: | ---: |
+| Plain Zig | 475.231 | 504.911 |
+| Gust before worker support | Pending | 484.085 |
+| Same version with workers off | Pending | 466.968 |
+| Same version with automatic placement | Pending | 448.666 |
+
+The discovery build took 18.30 seconds less with workers enabled, a 3.92% difference. Its client process tree used 3.26% more CPU time. One comparison cannot establish a typical speedup.
+
+| Machine | Programs observed compiling with discovery | Results used | Client finished first |
+| --- | ---: | ---: | ---: |
+| Client | 8,192 | 8,122 | — |
+| Worker 1 | 86 | 26 | 60 |
+| Worker 2 | 60 | 19 | 41 |
+| Worker 3 | 43 | 15 | 28 |
+| Worker 4 | 27 | 10 | 17 |
+
+With discovery the client won 146 races. Workers supplied 0.85% of numbered programs. The automatic build recorded 4 hits on supporting jobs and 8,194 misses. Gust looked up 8,164 keys and fetched four cached replies. Directory messages accounted for 1,808,522 bytes and accepted worker jobs for 368,807 bytes.
+
+## Setup
+
+Use the [same client, four VMs and compiler versions](live-load.md#setup). This pair ran the discovery version first with seed 800001477, then the old version with seed 800001574. The 97 difference keeps program exit values equal and source keys distinct. Each route started with a new project and client store. Zig's global cache and the worker stores persisted. No worker results were placed in advance. The automatic build used normal scheduling, without a job-count override.
+
+## Limits
+
+In the discovery build all five machines showed compiler activity together in 33 full seconds. The client reached 85% of its 32 logical CPUs in 17 full seconds. In only one of those seconds did every VM also use at least half a CPU. We recorded 25 late or partial samples. Seeing a compiler process does not prove sustained use of a core. A submission that loses a race contributes no accepted program.
+
+The protocol tests simultaneous use and accepted work. It cannot resolve which individual queue, transfer or compiler operation delayed an attempt. See the [separate scheduling comparison](../designs/scheduling-experiments.md) for a way to isolate those costs.
+
+## Reproduce
+
+Use the [trial 8 commands](../designs/sustained-compilation.md#more-work-at-the-original-width). The [interactive report](https://ywy50.github.io/gust/?tab=sustained&trial=8) retains each verified time, worker breakdown and the sampled CPU history.
