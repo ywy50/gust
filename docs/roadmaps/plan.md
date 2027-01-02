@@ -168,6 +168,8 @@ The [independent check of all four stores](../reports/worker-copy-check.md) foun
 
 [Trial 8](../reports/json-66.md) measured 8,192 parsers with 66 fields each. Mean CPU cost rose 93.23%. Workers contributed 77 and 70 programs. Neither version reached 25% or sustained simultaneous CPU use. Test the effect of [the 36-job budget](../reports/json-66.md#why-8192-programs-did-not-mean-8192-simultaneous-jobs) separately from total project size.
 
+The [worker share diagnostic](../reports/worker-share.md) separates the job budget, Zig's job order, client races, transfers and worker speed. The simulation is done. **Remaining:** the [registered live blocks](../designs/scheduling-experiments.md#stage-2-live) on four directly reached workers.
+
 [Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 programs parsing 258 JSON fields each. Total plain Zig CPU cost was within 1% of 8,192 two-field parsers. Only 3 and 1 seconds passed all five CPU checks.
 
 [Trial 6](../reports/large-programs.md#four-records-in-one-compilation) measured 16 programs with 1,024 metrics each. Mean plain CPU time was 702.71 seconds. Neither version requested a worker.

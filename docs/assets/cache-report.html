@@ -762,7 +762,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <summary>What decides which parts can run in parallel?</summary>
    <div class="inside">
     <p><b>Zig decides when a job is ready.</b> In <a href="https://github.com/ywy50/gust/blob/main/examples/zig-objects/build.zig">build.zig</a>, each <code>b.addObject</code> creates a separate compiler call. Neither needs the other's output. The executable depends on both. Adding imports inside one compiler call cannot spread it across machines.</p>
-    <p><b>Gust decides where a job runs.</b> A small Zig program called a shim forwards each compiler call to a Go coordinator on the client. Both ship in one executable. The coordinator checks the inputs and cache, chooses a machine if compilation is needed and returns a verified result to Zig.</p>
+    <p><b>Gust decides where a job runs.</b> A small Zig program called a shim forwards each compiler call to a Go coordinator on the client. Both ship in one executable. The coordinator checks the inputs and cache, chooses a machine if compilation is needed and returns a verified result to Zig. Add <code>--trace=json</code> to see how long each job waited, compiled and travelled.</p>
     <p>Zig controls installation and runs any tests or programs on the client. Gust never replays test results. <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/build.md">Follow a compiler call through the code</a>.</p>
    </div>
   </details>
@@ -917,6 +917,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p id="routing-alias" hidden><code>gust --local</code> and <code>GUST_WORKERS=off gust</code> do the same in this example.</p>
    <p>In this situation, the trace for the file contains these fields:</p>
    <p><code id="routing-trace"></code></p>
+   <p>With <code>--trace=json</code>, <code>lookup_ms</code> is the time spent looking for a finished copy.</p>
    <p class="note">The situations are examples, and the animation does not show real speed. <a href="?tab=sustained">Compare measured build times</a>.</p>
   </div>
  </details>
@@ -987,6 +988,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>Why does Zig not ask for all files at once?</summary>
   <div class="inside">
    <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
+   <p>Real builds are less even. When every place is taken, Zig 0.17.1 compiles the next file on the same thread that asks for files. It asks for nothing new until that file is finished. <a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-share.md">See what that does to a large build</a>.</p>
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
    <p>A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
@@ -995,7 +997,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>Why compile the same file twice?</summary>
   <div class="inside">
    <p>Gust cannot know whether a worker is about to finish or has become slow. A free place would otherwise do nothing, so your computer tries the file too. The first result counts. If the worker wins, your computer stops its attempt. If your computer wins, the worker finishes its attempt and Gust ignores it.</p>
-   <p>This keeps a slow worker from holding up the build. It also means that workers sometimes work for nothing. <a href="?tab=sustained">See how often that happened in real builds</a>.</p>
+   <p>This keeps a slow worker from holding up the build. It also means that workers sometimes work for nothing. <code>gust --trace=json zig build</code> reports each such attempt as <code>overtaken</code>. <a href="?tab=sustained">See how often that happened in real builds</a>.</p>
   </div>
  </details>
  <details id="scheduling-worker">
