@@ -171,6 +171,7 @@ scripts/headless.sh go test -count=1 -v ./scripts/msbuildcheck -args -sdk=8.0.13
 | `GUST_TEST_CLONE_DIR` | Reflink-capable directory for clone tests |
 | `GUST_TEST_POOL_PRESSURE` | Set to `1` for the [automatic allocation test](../reports/routing.md#automatic-allocation-with-a-full-client) through one million ready workers |
 | `GUST_TEST_ZIG` | Zig binary for real compiler tests (skipped if unset) |
+| `GUST_TEST_STATE_CONFIG` | Worker file for the [live check of kept Zig compilers](../designs/zig-worker-state.md#checks) |
 | `GUST_TEST_CLANG` | Set to `1` on Linux x86-64 with system Clang++ and Bubblewrap to stage the toolchain and byte-compare a sandboxed AArch64 compile |
 | `GUST_TEST_SHIM` | Native shim binary under test |
 | `GUST_TEST_RUSTC` | Real `rustc` for Rust wrapper tests |

@@ -553,13 +553,13 @@ func TestStagedCObjectReplan(t *testing.T) {
 	if err != nil || p.Local() {
 		t.Fatalf("unexpected object plan %+v %v", p, err)
 	}
-	if err := validate(tool, p.Action, dir, planner); err != nil {
+	if _, err := validate(tool, p.Action, dir, planner); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(source, []byte("int b;"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if validate(tool, p.Action, dir, planner) == nil {
+	if _, err := validate(tool, p.Action, dir, planner); err == nil {
 		t.Fatal("staged C file changed")
 	}
 }

@@ -18,6 +18,13 @@ type message struct {
 	Request
 }
 
+// answer is sent for an update, either with an error or with its result.
+type answer struct {
+	Error string
+	Busy  bool
+	Update
+}
+
 // Lease is exclusive use of a compiler. Close without Accept stops it.
 type Lease struct {
 	Update
@@ -126,17 +133,19 @@ func Ask(ctx context.Context, cache string, r Request) (*Lease, error) {
 		conn.Close()
 		return nil, err
 	}
-	if err := json.NewDecoder(conn).Decode(&l.Update); err != nil {
+	var a answer
+	if err := json.NewDecoder(conn).Decode(&a); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("the keeper stopped: %w", err)
 	}
-	if !l.OK {
+	if a.Error != "" {
 		conn.Close()
-		if l.Busy {
+		if a.Busy {
 			return nil, ErrBusy
 		}
-		return nil, errors.New(l.Reason)
+		return nil, errors.New(a.Error)
 	}
+	l.Update = a.Update
 	return l, nil
 }
 

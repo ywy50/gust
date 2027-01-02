@@ -5,6 +5,7 @@
 ### Added
 
 - Opt-in: with `GUST_ZIG_KEEP=on`, `gust zig build` [recompiles only what changed](docs/contracts/cli.md#kept-zig-compilers) after an edit, without `--watch`. Gust keeps Zig's incremental compiler running between builds. This covers debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. `gust compilers list` and `gust compilers stop` manage the kept compilers.
+- With `GUST_ROUTE=remote` as well, the compiler [stays on the worker](docs/contracts/cli.md#kept-zig-compilers). After an edit, that worker receives only the changed files, redoes only the changed code and returns the difference to the previous program.
 
 ### Fixed
 

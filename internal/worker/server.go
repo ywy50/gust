@@ -55,14 +55,20 @@ func Serve(ctx context.Context, s *store.Store, in io.Reader, out io.Writer) err
 	c.enableDict = true
 	sources := &zig.Sources{Cache: s.Dir}
 	for {
-		var a zig.Action
+		var a zigRequest
 		if err := c.recv(&a); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
 		}
-		if err := c.process(ctx, s, h, t, a, sources); err != nil {
+		if a.State != nil {
+			if err := c.processState(ctx, s, h, t, a.Action, *a.State); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := c.process(ctx, s, h, t, a.Action, sources); err != nil {
 			return err
 		}
 	}
@@ -103,7 +109,7 @@ func (c *Conn) process(ctx context.Context, s *store.Store, h Hello, t zig.Tool,
 		}
 		// Validate the portable command on the worker too. Use an independent
 		// cache directory, preserving any generated sources staged under src.
-		if err := validate(t, a, dir, sources); err != nil {
+		if _, err := validate(t, a, dir, sources); err != nil {
 			return c.send(answer{Error: err.Error()})
 		}
 		cache := filepath.Join(work, "cache")
@@ -291,7 +297,7 @@ func validBlob(s *store.Store, f store.File) bool {
 	return err == nil && got.Hash == f.Hash && got.Size == f.Size
 }
 
-func validate(t zig.Tool, a zig.Action, dir string, sources *zig.Sources) error {
+func validate(t zig.Tool, a zig.Action, dir string, sources *zig.Sources) (zig.Plan, error) {
 	// Worker arguments are already normalized. Replanning must be idempotent,
 	// and SOURCE_DATE_EPOCH must come from the action rather than the worker.
 	plan := zig.PlanWorker
@@ -300,15 +306,15 @@ func validate(t zig.Tool, a zig.Action, dir string, sources *zig.Sources) error 
 	}
 	p, err := plan(t, a, dir)
 	if err != nil {
-		return fmt.Errorf("validate worker request: %w", err)
+		return p, fmt.Errorf("validate worker request: %w", err)
 	}
 	if p.Key() != a.Key() {
-		return errors.New("worker plan differs from client plan")
+		return p, errors.New("worker plan differs from client plan")
 	}
 	for _, arg := range a.Args {
 		if strings.IndexByte(arg, 0) >= 0 {
-			return errors.New("invalid worker argument")
+			return p, errors.New("invalid worker argument")
 		}
 	}
-	return nil
+	return p, nil
 }

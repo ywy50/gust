@@ -207,6 +207,7 @@ type build struct {
 	hits, local, remote, fallbacks atomic.Int64
 	keepIdle                       time.Duration // of kept compilers, zero without them
 	began                          time.Time
+	remoteState                    bool // kept compilers run on workers
 }
 
 func getenv(key, def string) string {
@@ -556,6 +557,7 @@ func (b *build) start(exe string, args []string) (int, error) {
 		}
 		defer b.pool.Close()
 	}
+	b.remoteState = b.pool != nil && config.Route == "remote"
 	b.sources.Cache = b.store.Dir
 	if runner != nil {
 		return b.runGraph(runner)

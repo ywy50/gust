@@ -2,7 +2,7 @@
 kind: design
 topic: Zig's incremental compilation on workers
 audience: contributors
-status: planned
+status: in progress
 ---
 
 # Incremental compilation of Zig programs on workers
@@ -13,7 +13,7 @@ After an edit, a worker that still runs the compiler of a program redoes only th
 
 ## Current behavior
 
-[Kept compilers](zig-fast-edits.md) run on the client only. A worker compiles every edit in full, in a new directory that it deletes afterwards.
+With the routes `auto` and `local`, [kept compilers](zig-fast-edits.md) run on the client only. Without `GUST_ZIG_KEEP`, a worker compiles every edit in full, in a new directory that it deletes afterwards.
 
 Three existing parts make the worker version small:
 
@@ -49,11 +49,11 @@ sequenceDiagram
 | Zig compiler | Child of the worker process, started by [`internal/kept`](../../internal/kept) inside that process | Until a limit, an unexpected result or the end of the worker process |
 | Sources | `compilers/N/src`. A changed file is replaced with a rename, which gives it a new inode. All other files stay untouched, so Zig skips them | The compiler's |
 | Zig's own output | `compilers/N/o`, which Zig changes in place | The compiler's |
-| Last program sent | `compilers/N/out`, outside the worker's cache | Until the next program replaces it |
+| Last program sent | `compilers/N/programs`, outside the worker's cache | Until the next program replaces it |
 
 The client keeps the last program it received in `remote-programs` in its cache directory, also outside the cache of results. Both copies exist only as the base for the next patch.
 
-`internal/kept` gets an interface for use inside a process. Its background process on the client becomes one user of it, the worker another.
+`internal/kept` has one keeper type with two users: the background process on the client and the worker process.
 
 ### Who owns a compiler
 
@@ -67,6 +67,8 @@ The client remembers the worker of each step beside the note that the step was b
 2. If the worker is lost, or has no free stream after that second, take any other worker. It compiles in full and keeps its own compiler.
 3. If the worker lost the compiler but still answers, it compiles in full and keeps a new one.
 4. If no worker can do it, build the step as usual.
+
+Two builds at the same time have separate sessions and therefore separate worker processes. The second one starts its own compiler, even on the same machine, and does not wait for the first.
 
 The preference is one function in `internal/fleet`: reserve a stream on a named worker, or give up after a bound. It contains nothing about Zig, so Rust's state can use it too.
 
@@ -146,6 +148,24 @@ The worker releases Zig's idle lock after every update. A program from a kept co
 - **Nothing stored:** no new action record or output in the client's or the worker's cache, and no entry in the result directory.
 - **Nothing left:** no process or compiler directory after `gust workers clear` or a killed worker process.
 - **Live:** placement and reuse on two enrolled workers.
+
+The [tests](../../internal/app/keep_remote_test.go) cover all of these. The live one is opt-in. Name a worker file of its own, and it repeats the 21 edits on those machines:
+
+```sh
+GUST_TEST_ZIG=zig GUST_TEST_STATE_CONFIG=/path/to/workers.json scripts/headless.sh go test -count=1 -v -run WorkerStateLive ./internal/app
+```
+
+### Live result
+
+On 2027-01-03, the live test at revision `5899ee7` passed all 21 steps on two enrolled workers with Zig 0.17.1. It covers placement, reuse and behavior, not speed.
+
+| Event | Count | Bytes the compiler read | Bytes received for a 13–14 MB program |
+| --- | --- | --- | --- |
+| `updated` | 20 | 8 to 1,032 | 3,505 to 61,570 |
+| `started` | 10 | 46,230,260 to 46,309,924 | 1,542,666 to 1,678,398 |
+| `compile errors` | 6 | Not reported | Not reported |
+
+The program and its tests compiled on different machines. Every edit returned to the machine that had the compiler. At most 644 bytes went to a worker for one step. A first run stopped at step 20, because the test wrongly expected a changed build option to stay on the same worker. That step needs a new compiler, which can start on any of them.
 
 ## Measurement
 

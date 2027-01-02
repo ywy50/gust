@@ -79,6 +79,7 @@ type answer struct {
 	Result                store.Result
 	ReplyHash             []byte        `json:",omitempty"`
 	ReplySize             int64         `json:",omitempty"`
+	State                 *StateReport  `json:",omitempty"`
 	Queue, Compile, Stage time.Duration `json:",omitempty"`
 }
 
@@ -898,6 +899,7 @@ func (c *Conn) CPUs() int { return c.cpus }
 type Outcome struct {
 	Result                                         store.Result
 	Cached                                         bool
+	State                                          *StateReport // set if a kept compiler made the result
 	Sent, Received                                 int64
 	ToolSent                                       int64
 	ToolSetup, Connect                             time.Duration
@@ -1012,6 +1014,12 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 		if response.Failure == failureCPPCPU {
 			return out, fmt.Errorf("%w: %w", ErrAction, cppcompile.ErrCPU)
 		}
+		if response.Failure == failureBusy {
+			return out, fmt.Errorf("%w: %w", ErrAction, ErrBusy)
+		}
+		if response.Failure == failureCompile {
+			return out, fmt.Errorf("%w: %w", ErrAction, zig.ErrCompile)
+		}
 		if response.Failure == failureRustCPU {
 			return out, fmt.Errorf("%w: %w", ErrAction, rustcompile.ErrCPU)
 		}
@@ -1111,7 +1119,7 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 	}
 	basisFor(s).record(meta, response.Result.Files)
 	out.Queue, out.Compile, out.Stage = response.Queue, response.Compile, response.Stage
-	out.Cached = response.Hit
+	out.Cached, out.State = response.Hit, response.State
 	out.Result = store.Result{Reply: reply, Files: response.Result.Files}
 	return out, nil
 }

@@ -113,9 +113,9 @@ Linux Zig executables linked to project shared libraries can show `local` follow
 
 `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` stays with Zig. Expect one `pass` event with `command: "build"` and no summary. With `-fincremental`, or `incremental = true` on a step in `build.zig`, expect one `pass` event per step.
 
-For repeated edits of a Zig debug program on x86-64 Linux, set `GUST_ZIG_KEEP=on`. Expect `unkept` on the first build, `kept` with `started` on the first edit and `kept` with `updated` afterwards. Run `gust compilers stop` when the work is done.
+For repeated edits of a Zig debug program on x86-64 Linux, set `GUST_ZIG_KEEP=on`. Expect `unkept` on the first build, `kept` with `started` on the first edit and `kept` with `updated` afterwards. Run `gust compilers stop` when the work is done. With `GUST_ROUTE=remote` the compilers run on workers and `kept` names the `worker`. End those with `gust workers disconnect`.
 
-Do not tell users that incremental compilation works on workers. A worker compiles the whole file, crate or program that changed. Only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.
+Incremental compilation works on workers for Zig only, with `GUST_ZIG_KEEP=on` and `GUST_ROUTE=remote`. In all other cases a worker compiles the whole file, crate or program that changed. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.
 
 Zig 0.17.1 can spend most of a first build compiling Maker before the first `script` event. On Linux x86-64 Gust can compile the installed Maker with Zig's self-hosted backend when the global object cache starts empty. Keep this setup separate from project action counts.
 

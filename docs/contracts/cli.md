@@ -99,7 +99,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
-| `kept` | A [kept Zig compiler](#kept-zig-compilers) compiled the step on the client. `reason` starts with `started` or `updated`. Counts as `local` in the summary |
+| `kept` | A [kept Zig compiler](#kept-zig-compilers) compiled the step, on `worker` if it is set and otherwise on the client. `reason` starts with `started` or `updated`. Counts as `remote` or `local` in the summary |
 | `unkept` | With `GUST_ZIG_KEEP` set, no kept compiler was used for the step (`reason` explains). The event of the ordinary path follows |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
 | `wrapper` | [Gust turned incremental compilation off](#rust-incremental-compilation) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
@@ -148,13 +148,21 @@ With `GUST_ZIG_KEEP=on`, Gust keeps the Zig compiler of an edited step running. 
 | Exact result in Gust's cache, for example the first build's sources again | `hit` |
 | Library, object, release build, C code, native library, other target or Zig version | `unkept` and the cause, then the ordinary event |
 
-These programs behave like ordinary debug builds, but their bytes differ and depend on earlier edits. Gust never stores them in its cache or sends them to a worker.
+These programs behave like ordinary debug builds, but their bytes differ and depend on earlier edits. Gust never stores them in a cache or offers them to another build.
 
-Gust keeps at most four compilers and 4 GiB in total. They stop after 10 idle minutes, and stopping them early is safe:
+Each machine keeps at most four compilers, in 4 GiB or half of its memory, whichever is less. They stop after 10 idle minutes, and stopping them early is safe:
 
 ```sh
 gust compilers stop
 ```
+
+**With `GUST_ROUTE=remote`, the compilers run on the workers.** An edit goes to the worker that has the compiler of that step. If this worker is lost or busy for more than a second, another one compiles in full and keeps its own. The `kept` event then names the `worker`, and `reason` ends with the bytes its compiler read: few after `updated`, all sources and the standard library after `started`. Compilers on workers end with the worker session, so they need `GUST_KEEPALIVE`. This command ends them at once:
+
+```sh
+gust workers disconnect
+```
+
+With the routes `auto` and `local`, compilers run on the client. The [worker design](../designs/zig-worker-state.md) has the details.
 
 ### Zig builds without the cache
 
