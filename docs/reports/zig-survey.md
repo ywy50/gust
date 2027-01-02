@@ -51,7 +51,7 @@ Restored steps of all C steps. Gust skipped no step without a try. "Native" buil
 
 The [survey](../cookbook/verification.md#survey-public-zig-projects) builds each [pinned package](../../scripts/zigsurvey/public.go) with plain Zig, then with an empty Gust cache, then again without Zig's outputs and project cache. Every installed file matched plain Zig in all 20 comparisons. One sample per build, revision `7e37337`, Linux x86-64, four jobs, no workers.
 
-These are the packages from one collection, [allyourcodebase](https://github.com/allyourcodebase), that build on a supported Zig version without changes. curl and glfw need downloads during the build that the sandbox blocks. lua uses an older build API. zlib, freetype and sqlite3 could not be fetched. The sample says nothing about projects with their own build files.
+I picked 19 well-known packages from one collection, [allyourcodebase](https://github.com/allyourcodebase), before I knew any result. These ten built on a supported Zig version without changes. The other nine are missing for reasons outside Gust: curl, glfw, harfbuzz and opus download more files during the build, which the sandbox blocks. lua uses an older build API. zlib, freetype and sqlite3 could not be fetched. openssl was fetched but not built. The sample says nothing about projects with their own build files.
 
 Run the count again with the current checkout. The first table then shows what is left.
 
