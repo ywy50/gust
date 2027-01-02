@@ -34,7 +34,7 @@ Move the Linux C request key to version 3. Older notes may lack a shadowing cand
 
 After splicing lines, distinguish actual directives and existence queries from comments, comparisons, format strings and other ordinary text. Collect literal names from `include`, `include_next`, `import`, `embed` and literal `__has_*` file queries. Keep the compiler's read list and search-directory checks. A quoted constant by itself must never cause a filesystem probe.
 
-For a bare include macro, retain its use directory. Resolve it after scanning the reported files and command-line definitions so report order cannot matter. Require an unambiguous quoted header and check the same search candidates as a literal at each use. Decline to store results with unresolved or computed directives. Keep translation and portable worker inputs literal-only.
+For a bare include macro, retain its use directory. Resolve it after scanning the reported files and command-line definitions so report order cannot matter. Check the same search candidates as a literal at each use. Decline to store results with [computed directives](#include-macros-with-several-or-no-definitions). Keep translation and portable worker inputs literal-only.
 
 For project `#if` and `#elif`, follow the identifiers through their possible replacement lists. If any expansion could paste tokens, leave the action uncached. This includes aliases defined in later reported files and helper macros from system headers. Visit each definition once to bound cycles. Token pasting used only to construct ordinary code need not disable caching.
 
@@ -57,6 +57,22 @@ After a clean, Zig's build system writes `addConfigHeader` files and the header 
 Require the same bytes in the same file afterwards and on each hit. A digest-shaped directory alone confers no trust. Files over the limit and anything behind a symlink stay on the timestamp check. [ccodecheck](../../scripts/ccodecheck/main.go) requires a hit after a clean build for a header in a subdirectory and for the installed headers of a linked library.
 
 Use a harmless unrelated path in unit and compiler tests. Change its contents and require a hit. Edit the included header, shadow it beside the source and in an earlier include directory, and require misses with the expected program output. Check ambiguous input, restoration after undo and the pinned public survey. Compare dependency counts and scanner cost with version 2.
+
+### Include macros with several or no definitions
+
+C packages name optional headers through a macro, such as `#include MBEDTLS_USER_CONFIG_FILE`, and usually leave it undefined. Others pick one of several definitions by platform. Move the client request key to version 6 and accept both.
+
+- **No definition in any file the compiler read or on the command line.** The compile succeeded, so the directive was in a skipped branch. Names beginning with `__` stay uncached because the compiler can define them itself.
+- **Several definitions.** Treat every quoted or angle-bracket value as a name that the directive could use, and follow aliases to other macros. Each candidate gets the same search and absence checks as a literal name.
+- **Angle brackets.** The preprocessor expands words between the brackets. Accept the name only if none of its words is a macro in any scanned file or one that Clang predefines, such as `linux`.
+- **Anything else**, such as a function-like macro or a stringized argument, stays uncached.
+
+This alone [restores nothing](../reports/zig-c-code.md#header-rules-that-real-packages-need) in mbedTLS, zstd and libpng. They stop at two further rules.
+
+- **Renamed header probes.** Accept `#define HAS __has_include` and `#define HAS(x) __has_include(x)`. After the scan, treat `HAS("x.h")` in any condition as a literal probe. Any other use of the name, for example inside another macro, stays uncached.
+- **Pasted names in conditions.** `ID_##id` creates a token that contains `ID_`, so it can never become `__has_include`. Refuse a paste only if its fixed part fits a probe name at the same place, start, middle or end, or if both sides are arguments. Follow every macro whose name the token could be.
+
+[ccodecheck](../../scripts/ccodecheck/main.go) covers a macro without definition, an unused definition, an aliased angle-bracket name with its edit and shadow, a renamed probe and a pasted name. Keep translation literal-only.
 
 ### Header paths and aliases
 
