@@ -40,6 +40,7 @@ func TestCargoWorkerState(t *testing.T) {
 	c.continued("edit", edited, holders, "base", "app", "tool")
 	c.runs("14 1,2")
 	if *workspaceLive {
+		c.clear() // The machines outlive this test.
 		return
 	}
 
@@ -112,11 +113,7 @@ func TestCargoWorkerState(t *testing.T) {
 		}
 	}
 
-	clear := exec.CommandContext(t.Context(), c.gust, "workers", "clear")
-	clear.Env, clear.Dir = c.env, c.root
-	if out, err := clear.CombinedOutput(); err != nil || strings.Contains(string(out), "could not") {
-		t.Fatalf("gust workers clear: %v\n%s", err, out)
-	}
+	c.clear()
 	if left := c.clients(); len(left) != 1 {
 		t.Fatalf("after clearing one client, workers keep state for %v", left)
 	}
@@ -124,6 +121,16 @@ func TestCargoWorkerState(t *testing.T) {
 }
 
 type stateCheck struct{ *incrementalCheck }
+
+// clear deletes this client's state from the workers.
+func (c *stateCheck) clear() {
+	c.Helper()
+	cmd := exec.CommandContext(c.Context(), c.gust, "workers", "clear")
+	cmd.Env, cmd.Dir = c.env, c.root
+	if out, err := cmd.CombinedOutput(); err != nil || strings.Contains(string(out), "could not") {
+		c.Fatalf("gust workers clear: %v\n%s", err, out)
+	}
+}
 
 // swap exchanges Gust's target directory with the one plain Cargo uses. Both
 // builds then see the same paths and their own earlier results.
