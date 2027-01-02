@@ -146,19 +146,19 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 [Trial 7 rebuilds](../reports/large-programs.md#rebuilding-the-309-programs) recovered 2 of 38 original worker results before discovery and 43 of 43 with discovery. Both versions restored all 315 jobs from a retained client store. [Repeat on trial 8](../designs/sustained-compilation.md#rebuilds-after-distributed-compilation) and keep per-program suppliers, costs, misses and elapsed time visible in [Rebuilds](https://ywy50.github.io/gust/?tab=rebuilds).
 
-[Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 larger programs. Total plain Zig CPU cost was within 1% of 8,192 small programs. Only 3 and 1 seconds passed all five CPU checks. Proceed to the rebuild and 8,192 heavier programs.
+[Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 programs parsing 258 JSON fields each. Total plain Zig CPU cost was within 1% of 8,192 two-field parsers. Only 3 and 1 seconds passed all five CPU checks. Compare 8,192 parsers with 66 fields each next.
 
 [Trial 6](../reports/large-programs.md#four-records-in-one-compilation) measured 16 programs with 1,024 metrics each. Mean plain CPU time was 702.71 seconds. Neither version requested a worker.
 
-Run [fewer large programs](../designs/sustained-compilation.md#fewer-large-programs) independently of the many-program workload. Preserve the 16-program result even if all work fits locally. Size the second case from measured plain Zig CPU seconds and compare actual work, timing, worker CPU and accepted results.
+The [16-program tests](../designs/sustained-compilation.md#fewer-large-programs) varied the code per program without changing the width. The second comparison used measured plain Zig CPU seconds to size the project and compared actual work, timing, worker CPU and accepted results.
 
-At 16 programs with 64 extra fields, the [old version](../reports/cache-discovery/observed-2-baseline.jsonl) and the [new version](../reports/cache-discovery/observed-2-candidate.jsonl) both used zero workers. Measure the 256-field extension at 16 and 32 programs, then size the overflow case from both plain Zig timings.
+At 16 programs with 64 extra fields, the [old version](../reports/cache-discovery/observed-2-baseline.jsonl) and the [new version](../reports/cache-discovery/observed-2-candidate.jsonl) both used zero workers. The comparison added 256 extra fields at 16 and 32 programs.
 
 The [32-program baseline](../reports/cache-discovery/observed-4-baseline.jsonl) and [candidate](../reports/cache-discovery/observed-4-candidate.jsonl) both compiled all 38 jobs locally. The first sizing estimate had a negative intercept. Recalibrate at 64 programs with all controls.
 
-The 64-program plain Zig timings give a [target of 309 large programs](../designs/sustained-compilation.md#fewer-large-programs) for a similar CPU cost to the original 8,192. Preserve the measured difference between estimated and achieved CPU work.
+The 64-program plain Zig timings gave a [target of 309 programs parsing 258 fields](../designs/sustained-compilation.md#fewer-large-programs) for a similar CPU cost to the original 8,192.
 
-At [64 large programs](../reports/large-programs.md), both versions used four new worker results. The client passed the CPU requirement in 13 seconds on each version. No second satisfied all five machines. Keep the 100 pairs blocked while measuring the next workloads.
+At [64 programs parsing 258 fields](../reports/large-programs.md), both versions used four new worker results. The client passed the CPU requirement in 13 seconds on each version. No second satisfied all five machines. Keep the 100 pairs blocked while measuring the next workloads.
 
 [Fast release calibration](../reports/compilation-cost.md#calibration-for-fewer-large-programs) measured 1.959 CPU seconds per additional program with 64 extra fields and 11.063 with 256 extra fields on the X570 host. Retain the failed 1,024-field attempt.
 

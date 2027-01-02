@@ -5,15 +5,15 @@ audience: users, contributors
 date: 2027-01-02
 ---
 
-# Did the larger programs actually take more work to compile?
+# Did changing the JSON parser from 2 to 66 fields increase compilation work?
 
-**Yes.** Parsing and checking 64 additional fields per record increased plain Zig CPU time by 73% in a 128-program calibration. We will hold the next project's width at 8,192 programs to isolate the change in code per job.
+**Yes.** In a 128-program calibration, plain Zig used 73% more CPU time to compile the version with 64 additional fields per JSON record. Each [generated executable](zig-workloads.md) parses the record and checks the values when run. We time the build, then check program exits separately. The follow-up holds the program count at 8,192.
 
 ## Results
 
 One run per shape. Both produced the expected program exit values. The two builds ran on the X570 host while the other computer ran a plain Zig reference. No worker compiled either of these calibration builds.
 
-| Measurement | Original programs | Larger programs |
+| Measurement | Two fields per record | 66 fields per record |
 | --- | ---: | ---: |
 | Typed fields in each JSON record | 2 | 66 |
 | Source bytes across 128 numbered programs | 57,726 | 664,064 |

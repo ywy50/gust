@@ -67,6 +67,9 @@ test('the rebuild view shows two distinct cache states and exports every supplie
     URL:{createObjectURL(blob){csv=blob;return 'blob:test'},revokeObjectURL(){}},setTimeout:fn=>fn()
   },{timeout:6000});
   assert.equal(elements['rebuilds-view'].hidden,false);
+  assert.match(el('name').textContent,/309 programs · 267 lines each/);
+  assert.match(el('task').textContent,/parses one JSON record.+258 fields/);
+  assert.match(el('source').innerHTML,/19,775–20,270.+6,243,166/);
   // The answer and both sets of bars are visible without choosing a version.
   assert.match(el('answer').innerHTML,/takes 339 ms instead of 225.86 s.+43 of 309 programs.+173.41 s/);
   assert.match(el('bars').innerHTML,/Old version.+204.35 s.+356 ms.+New version.+173.41 s.+339 ms/);

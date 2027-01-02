@@ -1,3 +1,31 @@
+// Both measured views use the same generated source counts and definitions.
+function parserTitle(p){
+  return fmt(p.size)+' programs · '+fmt(p.source.LinesPerFile)+' lines each';
+}
+
+function recordSize(p){
+  return p.records===1?'1 record · '+fmt(p.extra+2)+' fields':fmt(p.records)+' records · '+fmt(p.extra+2)+' fields each';
+}
+
+function parserTask(p){
+  const record=p.records===1?'one JSON record':'each of '+fmt(p.records)+' JSON records';
+  const checks=p.extra?' and '+fmt(p.extra)+' measurements. It checks their weighted sum.':'.';
+  return 'Each executable parses '+record+'. Each record has '+fmt(p.extra+2)+
+    ' fields including a seed and a program number'+checks+
+    ' Zig optimizes for '+(p.optimization==='fast'?'faster execution.':'smaller binaries.');
+}
+
+function parserSources(p){
+  const s=p.source;
+  const bytes=s.MinBytes===s.MaxBytes?fmt(s.MinBytes):fmt(s.MinBytes)+'–'+fmt(s.MaxBytes);
+  return table('Source files before compilation, regenerated from both original inputs.',
+    ['Source','Files','Lines','Bytes'],[
+      ['One program','1',fmt(s.LinesPerFile),bytes],
+      ['All numbered programs',fmt(p.size),fmt(s.LinesPerFile*p.size),fmt(s.ProgramBytes)],
+      ['Project including shared code',fmt(s.SourceFiles),fmt(s.SourceLines),fmt(s.SourceBytes)]
+    ]);
+}
+
 // This is a first-build pilot. None of its observations belong to the
 // earlier four-phase study or the proposed 100 matched pairs.
 function renderSustained({builds,confirm,rejected}){
@@ -120,28 +148,22 @@ function showLiveLoad(runs){
 }
 if(page==='sustained'){
   const available=data.loads.filter(load=>load.runs.length);
-  // Name projects by what a reader can picture. The exact numbers go below.
-  const weight=p=>{
-    const fields=(p.extra+2)*p.records;
-    return fields<10?'tiny':fields<200?'medium':fields<1000?'large':'very large';
-  };
-  const title=p=>fmt(p.size)+' '+weight(p)+' programs';
-  const exact=p=>(p.records>1?p.records+' × ':'')+fmt(p.extra+2)+' fields each';
+  const title=parserTitle,exact=recordSize;
   const verified=available.flatMap(({runs})=>runs.filter(r=>r.result));
   const faster=verified.filter(r=>r.rows[3].WallUS<r.rows[2].WallUS).length;
   const unused=verified.filter(r=>!r.result.remote).length;
   const best=verified.reduce((a,b)=>b.result.remote/b.size>a.result.remote/a.size?b:a,verified[0]);
-  byId('load-verdict').innerHTML='<b>'+(!faster?'No.':faster===verified.length?'Yes, in every build so far.':'Not reliably so far.')+'</b> With workers on, '+
-    faster+' of '+verified.length+' builds took less time. But in '+unused+' of the '+verified.length+', workers returned no finished programs, so they cannot explain the difference there. The most they returned was '+
-    fmt(best.result.remote)+' of '+fmt(best.size)+' programs.';
+  byId('load-verdict').innerHTML='<b>'+faster+' of '+verified.length+' builds took less time with workers enabled.</b> '+
+    'Workers supplied no programs in '+unused+' of the '+verified.length+' builds. Their highest share was '+
+    percent(best.result.remote/best.size)+' ('+fmt(best.result.remote)+' of '+fmt(best.size)+' programs).';
   function choose(trial,jump){
     const {profile,runs}=available.find(load=>load.profile.trial===trial);
     byId('load-name').textContent=title(profile);
     byId('workload-link').href='?tab=sustained&trial='+profile.trial;
     byId('load-rebuild').href='?tab=rebuilds&trial='+profile.trial;
     byId('load-rebuild').hidden=!runs.some(r=>r.replay);
-    byId('workload-note').textContent='Each program parses '+(profile.records>1?fmt(profile.records)+' records, each with ':'')+fmt(profile.extra+2)+' typed fields. Zig optimizes for '+
-      (profile.optimization==='fast'?'execution speed.':'small output files.');
+    byId('workload-note').textContent=parserTask(profile);
+    byId('load-source').innerHTML=parserSources(profile);
     const cell=(arm,show)=>{
       return ({runs})=>{
         const run=runs.find(r=>r.side===arm&&r.result);
@@ -180,8 +202,8 @@ if(page==='sustained'){
   if(matched.length===2&&matched.every(({runs})=>runs.length===2&&runs.every(r=>r.result))){
     const [small,big]=matched.map(({runs})=>runs.reduce((sum,r)=>sum+r.rows[0].CPUUS,0)/2e6);
     byId('similar-work').hidden=false;
-    byId('cost-distance').textContent='Plain Zig used '+fmt(big)+' CPU seconds for 309 large programs and '+fmt(small)+
-      ' for 8,192 small ones, a difference of '+percent(Math.abs(big/small-1))+'. An individual large program used about '+
+    byId('cost-distance').textContent='Plain Zig used '+fmt(big)+' CPU seconds for 309 programs of 267 lines each and '+fmt(small)+
+      ' for 8,192 programs of 9 lines each, a difference of '+percent(Math.abs(big/small-1))+'. One 267-line program used about '+
       short(big/309/(small/8192))+' times as much CPU on average.';
     byId('cost-split').innerHTML=table('One automatic build per version and project. CPU costs above are the mean of two plain builds per project.',
       ['Programs','Version','Supplied by workers','Worker share','Client won race'],

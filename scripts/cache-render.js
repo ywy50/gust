@@ -11,10 +11,10 @@ const phases={
   edit:['4. Small edit','Change one value and build again','The client has everything except what the edit changed.','The client changes one embedded value in the second folder without changing its length. The client and the workers keep their files from build 3. Only jobs affected by the edit need a new result.']
 };
 const routes={
-  natural:['Main test','160 programs on four real machines. Gust decides what to send to them.','Automatic scheduling: Gust decides where to compile and how many jobs to run at once.'],
-  fleet:['Small project','Eight programs on four real machines. Gust decides, and the client does everything itself.','Automatic scheduling: Gust decided where to compile. Four virtual machines were available, but the client finished every job itself. No worker returned a result.'],
-  remote:['Small project, workers forced','Eight programs. Gust must send the work to the four real machines.','Forced remote compilation: Gust had to send every suitable job to four real virtual machines. Jobs that need the client still ran there.'],
-  control:['Small project, simulated workers','Eight programs. The four workers are only processes on the client, so nothing crosses a network.','Local simulation: the client and four worker processes all ran on the same X570 computer. No other machine took part.']
+  natural:['Main test','160 Zig programs that parse JSON. Gust decides what to send to the four workers.','Automatic scheduling lets Gust decide where to compile and how many jobs to run at once.'],
+  fleet:['8 programs, automatic','Eight programs that add numbers from shared inputs. Gust chooses where to compile.','Automatic scheduling kept all work on the client despite four available virtual machines. No worker returned a result.'],
+  remote:['8 programs, workers forced','Eight programs that add numbers from shared inputs. Gust must send eligible work to the four workers.','Gust sent every suitable job to four real virtual machines. Jobs that need the client still ran there.'],
+  control:['8 programs, simulated workers','Eight programs that add numbers from shared inputs. The workers are processes on the client.','The client and four worker processes all ran on the same X570 computer. No other machine took part.']
 };
 const requested=new URLSearchParams(location.search).get('route');
 let route=Object.hasOwn(routes,requested)?requested:(requested===null&&data.naturalStatus!=='pilots'?'natural':'fleet');
@@ -28,12 +28,12 @@ const link=arm=>'<a href="https://github.com/ywy50/gust/commit/'+data.revisions[
 byId('revisions').innerHTML=armNames.filter(arm=>data.revisions[arm]).map(link).join('');
 byId('pilot-revisions').innerHTML=byId('revisions').innerHTML;
 const pages={
-  cache:['Does Gust reuse work from other machines?','We tested whether a build can reuse what another computer has already compiled.'],
-  rebuilds:['What happens when you build the same code again?','We built a project with four workers, then built the same code a second time.'],
+  cache:['Does Gust reuse work from other machines?','Our main test builds 160 Zig programs. Each parses a JSON record with a seed and a program number. We timed rebuilding the same code to see how often four workers could send back a saved result.'],
+  rebuilds:['What happens when you build the same code again?','Each Zig program parses JSON. We timed rebuilding the same programs with four workers available, first with an empty Gust cache on our computer and then with its saved results.'],
   architecture:['How Gust works','Your computer can share a build with other computers, called workers. It also keeps finished files, so it does not have to compile them twice.'],
   languages:['Use Gust with your language','Put gust in front of your usual build command. Pick your language to see what can run at the same time and how to set it up.'],
   caveats:['Costs and limits','What got worse, and what these tests cannot tell you.'],
-  sustained:['Do workers speed up a bigger build?','We built projects with many small programs and projects with fewer large ones, with and without four workers.'],
+  sustained:['Do workers speed up a Zig build?','One build creates many separate programs. Each parses JSON. We time compilation, then run the programs to check their answers.'],
   routing:['Does someone already have this file?','Gust looks for a finished copy before it compiles anything. This page follows one file, add.o.'],
   scheduling:['Who compiles each file?','If nobody has a finished copy, someone has to compile the file. This page follows a whole build and shows who gets which file.']
 };
@@ -125,8 +125,8 @@ function studyCosts(){
       'Of the '+fmt(b.worker+b.remote)+' results that workers returned, '+percent(b.worker/(b.worker+b.remote))+' were reused. That sounds high because it ignores the '+fmt(b.local)+' jobs the client compiled. Across all '+fmt(b.eligible)+' jobs, reuse from workers rose from '+fmt(a.worker)+' to '+fmt(b.worker)+'.','?route=natural#explore','Main test, build 3')+
     item(slower('natural')+' of 100 builds got slower',
       'The median build time fell by '+percent(1-b.median('WallUS')/a.median('WallUS'))+'. The slow end got slightly worse: the 95th percentile went from '+fmt(a.p95('WallUS')/1e6)+' to '+seconds(b.p95('WallUS'))+'. CPU use was only measured on the client.','?route=natural#explore','Main test, build 3')+
-    item('The small project used a worker in '+fmt(small[1].contacts)+' of 100 builds',
-      'Both versions compiled all '+fmt(small[1].local)+' jobs on the client. The new version still exchanged '+fmt(small[1].total('directory_sent_bytes')+small[1].total('directory_received_bytes'))+' bytes through the gateway to look for results. Reserving a worker does not mean it compiled anything.','?route=fleet#explore','Small project, build 3')+
+    item('The eight-program project used a worker in '+fmt(small[1].contacts)+' of 100 builds',
+      'Both versions compiled all '+fmt(small[1].local)+' jobs on the client. The new version still exchanged '+fmt(small[1].total('directory_sent_bytes')+small[1].total('directory_received_bytes'))+' bytes through the gateway to look for results. Reserving a worker does not mean it compiled anything.','?route=fleet#explore','Eight programs, build 3')+
     item('With workers forced, the new version was '+percent(y.median('WallUS')/x.median('WallUS')-1)+' slower',
       'Reuse from workers rose from '+fmt(x.worker)+' to '+fmt(y.worker)+' jobs, but '+slower('remote')+' of 100 pairs took longer. Forcing also changes which results the workers keep.','?route=remote#explore','Workers forced, build 3')+
     item('With simulated workers, traffic grew '+fmt(traffic(control[1])/traffic(control[0]))+'×',
@@ -252,7 +252,7 @@ function renderPilots(){
       return {max:Math.max(...first.map(compilingVMs)),repeat:p[arm].some(r=>r.Phase==='fresh'&&r.Workers>0)};
     });
     const workload=p.baseline[0].automatic.Workload;
-    const name=workload?'JSON programs':'Small programs';
+    const name=workload?'JSON parsers':'arithmetic programs';
     const client=workload==='json-direct'?'5950X, direct':'7950X, gateway';
     return [p.size+' '+name,client,...sample.map(s=>s.max),...sample.map(s=>s.repeat?'Yes':'No'),
       sample.every(s=>s.max>=2&&s.repeat)?'Qualified':'Rejected'];
