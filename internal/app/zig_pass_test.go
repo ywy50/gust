@@ -137,7 +137,7 @@ func TestEveryZigCompileStepIsTraced(t *testing.T) {
 	}
 	gust := gustBinary(t)
 	// Zig itself names every compiler it starts.
-	compile := regexp.MustCompile(`(?m)^.*/zig (build-exe|build-lib|build-obj|test|test-obj) .*--name (\S+) .*--listen=-`)
+	compile := regexp.MustCompile(`(?m)^(?:info\(verbose\): )?\S+ (build-exe|build-lib|build-obj|test|test-obj) .*--name (\S+) .*--listen=-`)
 	const incremental = "incremental compilation stays with Zig"
 	for _, args := range [][]string{{"--verbose"}, {"--verbose", "-fincremental"}} {
 		for _, trace := range []string{"--trace=json", "--trace"} {
