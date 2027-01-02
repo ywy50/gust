@@ -138,6 +138,8 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 #### Sustained compilation
 
+Check the shared build key and the elapsed seconds for each condition directly in the [project comparison](https://ywy50.github.io/gust/?tab=sustained). Distinguish release numbers from development commits and worker program counts from times.
+
 Report [what the denominators mean](../reports/worker-cache-discovery.md#which-results-could-have-been-reused) on the experiment pages. Check known worker suppliers by program and remaining recompiles separately. Measuring all usable copies at scheduling time requires independent evidence of availability. The old aggregate trials cannot supply it.
 
 [Source sizes](../reports/zig-workloads.md) describe the generated JSON parsers in each build. The [generator check](../../scripts/projectcheck/inventory_test.go) measures both inputs again. Use the separate [scheduling experiment plan](../designs/scheduling-experiments.md) for policy comparisons. The pilot observations cannot establish an optimal policy.

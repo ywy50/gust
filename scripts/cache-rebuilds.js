@@ -20,10 +20,10 @@ if(page==='rebuilds'){
   const el=id=>byId('rebuild-'+id);
   const available=data.loads.filter(l=>l.runs.some(r=>r.replay));
   const query=new URLSearchParams(location.search);
-  const phases=['Plain Zig','Gust, workers off','Gust with workers, your computer starts empty','Gust, your computer kept its files'];
+  const phases=['Plain Zig','Gust, workers off','Automatic, empty local Gust cache','Automatic, local Gust cache retained'];
   const load=available.find(l=>l.profile.trial===Number(query.get('trial')))??available[0];
   let trial=load.profile.trial,version=query.get('version')==='baseline'?'baseline':'candidate';
-  const duration=us=>us<1e6?fmt(Math.round(us/1000))+' ms':fmt(us/1e6)+' s';
+  const duration=us=>us<1e6?fmt(Math.round(us/1000))+' ms':fmt(us/1e6)+' seconds';
   const title=parserTitle;
 
   function display(){
@@ -34,11 +34,11 @@ if(page==='rebuilds'){
     el('pair').hidden=!pair.length;
     const compare=(name,show)=>[name,...pair.map(show)];
     if(pair.length)el('compare').innerHTML=table('Building the same code again when your computer starts empty.',
-      ['','Old version','New version'],[
+      ['',labels.baseline,labels.candidate],[
         compare('Original worker programs recovered',r=>r.remote?fmt(r.recovered)+' of '+fmt(r.remote)+' ('+percent(r.recovered/r.remote)+')':'None supplied'),
         compare('Jobs reused',r=>fmt(r.hits)+' of '+fmt(size+6)),
         compare('Jobs compiled',r=>fmt(r.misses)),
-        compare('Build time',r=>fmt(r.seconds)+' s'),
+        compare('Build time',r=>fmt(r.seconds)+' seconds'),
         compare('Data exchanged',r=>fmt(r.bytes)+' bytes')
       ]);
     el('first').href='?tab=sustained&trial='+trial;
@@ -67,31 +67,31 @@ if(page==='rebuilds'){
       ['First supplier','Programs','Worker cache hit','Compiled on client','Compiled on worker'],
       [['Any worker',groups.worker],['Your computer',groups.client]].map(([name,g])=>[name,...[g.total,g.reused,g.local,g.remote].map(fmt)]));
     const difference=fresh.WallUS-local.WallUS;
-    const elapsed=difference===0?'the same time as':fmt(Math.abs(difference)/1e6)+(difference<0?' s less than':' s longer than');
+    const elapsed=difference===0?'the same time as':fmt(Math.abs(difference)/1e6)+(difference<0?' seconds less than':' seconds longer than');
     const recovered=result.remote?' That includes '+fmt(r.same+r.other)+' of the '+fmt(result.remote)+
-      ' they made for the first build.':'';
-    el('origin').textContent='Your computer started empty. Workers sent back '+fmt(r.hits)+' of '+fmt(size)+' finished programs.'+recovered+
+      ' they supplied on the first build.':'';
+    el('origin').textContent='With an empty local Gust cache, workers returned saved copies for '+fmt(r.hits)+' of '+fmt(size)+' programs.'+recovered+
       ' They compiled '+fmt(r.compiled)+' more. Your computer compiled '+fmt(r.local)+', including '+fmt(r.overtakes)+
       ' where it finished before a worker. The build took '+elapsed+' compiling everything on your computer.';
     el('machines').innerHTML=table('Numbered programs only. The last three columns describe the rebuild.',
-      ['Machine','Supplied first time','Sent back, found by lookup','Sent back, found by chance','Compiled again'],
+      ['Machine','Supplied first time','Cached copy found by lookup','Cached when asked to compile','Compiled again'],
       r.workers.map((w,i)=>['Worker '+(i+1),fmt(result.places[i+1]),fmt(w.found),fmt(w.hits-w.found),fmt(w.compiled)]));
     el('stores').textContent='The build has '+fmt(size)+' numbered programs and six supporting jobs. A hit restores a result. A miss runs a compiler.';
     const counts=(name,hits,misses)=>[name,fmt(hits),fmt(misses),percent(hits/(size+6))];
     el('hits').innerHTML=table('Automatic scheduling with the same inputs on each build.',
       ['Build','Reused','Compiled','Share reused'],[
         counts('First build',result.hits,result.misses),
-        counts('Your computer starts empty',r.allHits,r.misses),
-        ...(clean?.verified?[counts('Your computer kept its files',clean.reuse.allHits,clean.reuse.misses)]:[])
+        counts('Empty local Gust cache',r.allHits,r.misses),
+        ...(clean?.verified?[counts('Local Gust cache retained',clean.reuse.allHits,clean.reuse.misses)]:[])
       ]);
     el('sources').textContent='The original worker returned '+fmt(r.same)+' cached programs. A different worker returned '+
-      fmt(r.other)+'. The client had supplied '+fmt(r.client)+' of the worker hits on the first build. '+
+      fmt(r.other)+'. For '+fmt(r.client)+' cached programs, the client had supplied the original result. '+
       'We know whose result the build used. We cannot tell which other copies were still valid or faster to fetch at the time.';
     el('wire').textContent='The empty-client rebuild requested '+fmt(r.activity)+' workers. Gust looked up '+fmt(r.lookups)+
       ' keys, tried '+fmt(r.fetches)+' result reads and recorded '+fmt(r.stale)+' missing copies. It accepted '+
       fmt(r.reused)+' directory hits. Directory traffic was '+fmt(r.directory)+' bytes and accepted jobs transferred '+fmt(r.action)+' bytes.';
     el('cpu').innerHTML=table('Processor seconds across parallel tasks can exceed elapsed seconds.',
-      ['Build','Client CPU','Worker CPU','Client peak KiB'],
+      ['Build','Client CPU seconds','Worker CPU seconds','Client peak memory (KiB)'],
       replay.flatMap((row,i)=>row.verified?[[phases[i],fmt(row.CPUUS/1e6),fmt(row.ticks.slice(1).reduce((n,v)=>n+v,0)/100),fmt(row.PeakKiB)]]:[]));
     el('evidence').innerHTML=link(side)+' · <a href="https://github.com/ywy50/gust/blob/main/docs/reports/cache-discovery/replay-'+trial+'-'+side+
       '.jsonl">Timing records</a> · <a href="https://github.com/ywy50/gust/blob/main/docs/designs/sustained-compilation.md#rebuilds-after-distributed-compilation">Measurement method</a>';
@@ -105,11 +105,11 @@ if(page==='rebuilds'){
       saveCsv(csv,'rebuild-'+trial+'-'+side);
     };
   }
-  // The new version leads. An older one fills in while it is being measured.
+  // Keep the headline and detail on the selected build, including partial batches.
   function showAnswer(runs,size){
-    const run=[...armNames].reverse().map(arm=>runs.find(r=>r.side===arm)).find(r=>r?.replay?.[3]?.verified);
+    const run=runs.find(r=>r.side===version&&r.replay?.[3]?.verified);
     if(!run){
-      el('answer').textContent='The same-code comparison is still in progress. Only verified times appear below.';
+      el('answer').innerHTML=labels[version]+' · Waiting for this rebuild. Only verified times appear below.';
       return;
     }
     const [plain,,fresh,clean]=run.replay;
