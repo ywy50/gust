@@ -38,9 +38,9 @@ test('a new source file inherits the obligations of its package',()=>{
     assert.deepEqual(affected(path),['architecture','routing']);
   for(const path of ['internal/app/app.go','internal/fleet/config.go','docs/contracts/configuration.md'])
     assert.deepEqual(affected(path),views);
-  for(const path of ['internal/fleet/route.go','internal/fleet/schedule.go','internal/fleet/gateway_queue.go','docs/designs/worker-slots.md'])
+  for(const path of ['internal/fleet/schedule.go','internal/fleet/gateway_queue.go','docs/designs/worker-slots.md'])
     assert.deepEqual(affected(path),['scheduling']);
-  for(const path of ['internal/fleet/pool.go','docs/designs/scheduling.md'])
+  for(const path of ['internal/fleet/pool.go','internal/fleet/route.go','docs/designs/scheduling.md'])
     assert.deepEqual(affected(path),['routing','scheduling']);
   for(const path of ['docs/reports/cache-discovery/revisions.json','internal/worker/cache_test.go','internal/zig/testdata/fixture.zig'])
     assert.deepEqual(affected(path),[]);
@@ -53,5 +53,5 @@ test('editing a different view or a measurement cannot silently satisfy a change
   assert.deepEqual(missing([...inputs,'scripts/cache-routing.test.mjs'],original,original),[]);
   assert.deepEqual(missing(['internal/fleet/config.go'],original,original).length,3);
   assert.deepEqual(missing(['internal/fleet/config.go','scripts/cache-routing.js','scripts/cache-scheduling.js'],original,changed('architecture')),[]);
-  assert.deepEqual(missing(['internal/fleet/route.go'],original,original.replace(/\n/g,'\n ')).length,1);
+  assert.deepEqual(missing(['internal/fleet/route.go'],original,original.replace(/\n/g,'\n ')).length,2);
 });

@@ -125,5 +125,7 @@ ZIG
         exit 1
     fi
     verify 'build.zig.*error:' script.log
+else
+    echo "Skipping Zig 0.17 build-script cache checks: need Linux and Zig 0.17, have $(uname -s) $("$gust" zig version)"
 fi
 echo "Zig smoke passed with $("$gust" zig version)"

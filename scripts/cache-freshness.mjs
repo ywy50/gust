@@ -13,8 +13,8 @@ const template='docs/assets/cache-report.html';
 export function affected(file){
   if(/(_test\.go$|\/testdata\/)/.test(file)) return [];
   if(/^(examples\/zig-objects\/|docs\/(guides\/zig|architecture\/build)\.md$)/.test(file)) return ['architecture'];
-  if(/^(internal\/fleet\/(route|schedule|gateway_queue)\.go|docs\/designs\/(worker-slots|large-fleets)\.md)$/.test(file)) return ['scheduling'];
-  if(/^(internal\/fleet\/pool\.go|docs\/designs\/scheduling\.md)$/.test(file)) return ['routing','scheduling'];
+  if(/^(internal\/fleet\/(schedule|gateway_queue)\.go|docs\/designs\/(worker-slots|large-fleets)\.md)$/.test(file)) return ['scheduling'];
+  if(/^(internal\/fleet\/(pool|route)\.go|docs\/designs\/scheduling\.md)$/.test(file)) return ['routing','scheduling'];
   if(/^docs\/designs\/(result-index|worker-cache|providers|sessions)\.md$/.test(file)) return ['routing'];
   if(/^docs\/(designs\/zig-workers|contracts\/(configuration|cli))\.md$/.test(file)) return views;
   if(!/\.(go|zig)$/.test(file)) return [];
@@ -51,7 +51,10 @@ export function check(base){
   ].filter(Boolean))];
   const issues=missing(files,git('show',start+':'+template),readFileSync(template,'utf8'));
   if(issues.length) throw new Error(issues.join('\n')+'\nSee docs/cookbook/documentation.md#keep-github-pages-current');
-  console.log('Pages checked against '+start.slice(0,12)+' ('+files.filter(file=>affected(file).length).length+' covered source changes)');
+  const covered=files.filter(file=>affected(file).length);
+  const skipped=files.filter(file=>!affected(file).length);
+  console.log('Pages checked against '+start.slice(0,12)+' ('+covered.length+' covered source changes)');
+  if(skipped.length) console.log('Pages skipped '+skipped.length+' paths with no view obligation: '+skipped.join(', '));
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) check(process.argv[2]||'origin/main');
