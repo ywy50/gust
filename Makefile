@@ -209,6 +209,17 @@ input-check:
 links:
 	scripts/check-links.sh
 
+# Set INCREMENTAL_REQUIRE=all to fail when a tool is missing.
+.PHONY: incrementalcheck incrementaltools
+INCREMENTAL_TOOLS ?= $(CURDIR)/.scratch/incremental-tools
+INCREMENTAL_REQUIRE ?=
+incrementalcheck: build
+	scripts/headless.sh $(GO) test -count=1 -v -timeout 25m ./scripts/incrementalcheck -args -gust="$(CURDIR)/bin/gust" \
+		-tools="$(wildcard $(INCREMENTAL_TOOLS))" -require="$(INCREMENTAL_REQUIRE)"
+
+incrementaltools:
+	scripts/incrementalcheck/tools.sh "$(INCREMENTAL_TOOLS)" gradle maven sbt c3 hare swift
+
 .PHONY: jvmcheck
 jvmcheck: build
 	GUST_TEST_JVM="$(CURDIR)/bin/gust" scripts/headless.sh $(GO) test -timeout 15m -count=1 -v ./scripts/jvmcheck
