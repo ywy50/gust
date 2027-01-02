@@ -13,7 +13,7 @@ Distribute `gust make`, `gust cmake --build`, and `gust ninja` C/C++ compiles ac
 
 ## Current behavior
 
-The [shim](../architecture/build.md#one-shim-for-several-compilers) delegates to `ccache`/`distcc`/`sccache`; [distcc over Sortie](../cookbook/distcc.md) requires matching remote compilers + `distccd`, opens a session per miss, and sends preprocessed source (which [can alter behavior or diagnostics](../reports/cpp-preprocessing.md)).
+Make, CMake and Ninja can [cache eligible GCC and Clang compilations and send them to enrolled Linux x86-64 workers](../cookbook/traditional.md#workers-for-c-and-c). Direct compiler commands still use installed `ccache`/`distcc`/`sccache` wrappers. [distcc over Sortie](../cookbook/distcc.md) remains available and sends preprocessed source, which [can alter behavior or diagnostics](../reports/cpp-preprocessing.md).
 
 ## Design
 

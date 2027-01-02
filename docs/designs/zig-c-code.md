@@ -13,7 +13,7 @@ Cache `gust zig build` targets that compile C/C++ files or link libc/system libr
 
 ## Current behavior
 
-Any C file or `link_libc` previously passed through to Zig, recompiling on every clean checkout.
+Linux clients [cache Zig compilations that use C sources or system libraries](../architecture/build.md#c-code-and-system-libraries), including quoted macro includes and [Zig 0.17.1 header translation](#translate-c-headers). Explicit-target C objects can compile on workers. Remaining exclusions stay in [What stays with Zig](#what-stays-with-zig).
 
 ## Design
 

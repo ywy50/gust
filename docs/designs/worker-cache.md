@@ -13,7 +13,7 @@ Let operators budget storage on a named worker, preview the effect and reclaim s
 
 ## Current behavior
 
-[`gust cache`](../contracts/cli.md#cache-maintenance) manages the client store. Workers have their own action records and blobs. [Research](../research/worker-cache.md) covers explicit cleanup and directory confinement.
+[`gust cache`](../contracts/cli.md#cache-maintenance) manages the client store. With `--worker NAME`, `stats` and `prune` inspect or prune one enrolled worker. Workers have their own action records and blobs.
 
 ## Design
 

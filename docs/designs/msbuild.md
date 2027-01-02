@@ -13,7 +13,7 @@ Keep the selected MSBuild driver, restore, compiler settings, targets and increm
 
 ## Current behavior
 
-Gust already supports [GCC workers](cpp-workers.md) through Make and Ninja. [MSBuild research](../research/msbuild.md) identifies the same tool lookup in Unix `Exec` tasks.
+[`gust msbuild`](../cookbook/traditional.md#msbuild), `gust dotnet msbuild` and `gust dotnet build` keep MSBuild in charge and can send eligible GCC compile-only calls from Unix `Exec` tasks to enrolled workers. Managed compilation stays local.
 
 ## Design
 

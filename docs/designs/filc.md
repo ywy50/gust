@@ -13,7 +13,7 @@ Cache and distribute compile-only actions from the [Fil-C 0.687 musl distributio
 
 ## Current behavior
 
-The previous launcher treated the package's `clang` like any other Clang and had no `filcc` command.
+[`gust filcc`](../cookbook/traditional.md#fil-c) and `gust fil++` cache compile-only Fil-C actions on Linux x86-64. The package's `clang` and `clang++` use the same Fil-C identity.
 
 ## Design
 

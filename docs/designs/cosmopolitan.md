@@ -13,7 +13,7 @@ Support `gust` with all eight Cosmopolitan drivers (`cosmocc`, `cosmoc++`, `unkn
 
 ## Current behavior
 
-Before this change, [`internal/traditional`](../../internal/traditional/run.go) and [`internal/shim/delegate.zig`](../../internal/shim/delegate.zig) rejected direct `gust cosmocc`, and `gust cmake` wrapped `cosmocc` with `ccache`, dropping `.aarch64/*.o` companions on hits ([cosmopolitan.md](../research/cosmopolitan.md)).
+[`gust cosmocc`](../cookbook/traditional.md#cosmopolitan-cosmocc) and the other seven Cosmopolitan drivers cache verified multi-architecture objects in Gust's local cache, including inside Make, Ninja and CMake. Hits restore both arch objects and depfiles together.
 
 ## Design
 

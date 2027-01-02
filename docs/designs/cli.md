@@ -14,10 +14,9 @@ Humans discover commands and fixes quickly; agents discover, invoke, and validat
 ## Current behavior
 
 - Build commands pass args, stdio, and exit codes through unchanged.
-- `workers list`/`check`, `cache`, `doctor`, and `update` accept `--json`.
-- Errors are text on stderr (only `update` and `doctor` emit JSON problems).
-- Exit 2 = usage/config error; exit 1 = problem/failure; typos print `--help` without suggestions.
-- [commands_test.go](../../internal/app/commands_test.go) checks the command table against help, completion, and dispatch. See [cli-standards.md](../research/cli-standards.md).
+- Management commands accept `--json`. With `--json`, a failure prints one JSON object as the last line of stderr ([cli.md](../contracts/cli.md#for-scripts-and-agents)).
+- Exit 2 = usage/config error; exit 1 = problem/failure; near-miss typos print a `Did you mean` suggestion.
+- [commands_test.go](../../internal/app/commands_test.go) checks the command table against help, completion, schema, and dispatch. See [cli-standards.md](../research/cli-standards.md).
 
 ## Design
 

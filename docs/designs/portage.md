@@ -13,7 +13,7 @@ Run an ordinary `emerge` command with its profile, sandbox, package settings and
 
 ## Current behavior
 
-Gust rejects `emerge`. Portage [rebuilds the ebuild search path and preloads its sandbox](../research/portage.md). Temporary host compiler aliases are unreliable. Direct worker admission already rejects the preload.
+[`gust emerge`](../cookbook/traditional.md#gentoo-portage) delegates to installed Portage. Portage [rebuilds the ebuild search path and preloads its sandbox](../research/portage.md). Temporary host compiler aliases are unreliable. Direct worker admission already rejects the preload. `GUST_PORTAGE=ccache` requests Portage's native compiler aliases for one build.
 
 ## Design
 
