@@ -26,6 +26,7 @@ type Options struct {
 	NoCache                          bool
 	CargoWrapper, CargoSocket        string
 	CargoRustc                       string
+	IncrementalDisabled              func(reason string)
 	CPPLauncher, CPPSocket           string
 	FilCLauncher                     string
 	CosmoWrapper                     string

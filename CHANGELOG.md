@@ -5,7 +5,26 @@
 ### Fixed
 
 - Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build.
-- Static libraries that Zig builds from C code are again byte for byte what Zig builds alone. Compiled through Gust, they named a random directory in Gust's cache, so two builds differed and everything linked against them missed the cache. Existing Linux C and system-library cache entries rebuild once. C code for macOS and Windows with debug information can store the paths of its objects. Gust now [leaves those builds to Zig](docs/designs/zig-c-code.md#names-in-static-libraries).
+- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
+- Every setting that turns Cargo's incremental builds on now keeps the affected crates on your machine. Before, only `CARGO_INCREMENTAL=1` did. Crates your machine has already compiled incrementally stay there too, so an edit rebuilds only what changed.
+- Test programs compile and link on workers. Cargo builds them with `--test`, which Gust did not accept, so `cargo test` compiled all of them on your machine. This covers unit tests, integration tests, tests with `harness = false` and `cargo check --tests`. [Tests always run on your machine](docs/guides/rust.md#limits), and Gust never stores their outcome. They can use hardening options such as `-C link-arg=-Wl,-z,relro,-z,now`, as can other linked programs. Any other linker argument keeps the link on your machine. Lint levels written without a space, such as `-Dwarnings`, no longer keep a crate local.
+
+### Changed
+
+- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-builds). Rust events no longer have an `incremental_disabled` field.
+
+## 0.10.2 - 2027-01-03
+
+### Upgrade
+
+- On Linux, Zig builds with C or system-library dependencies and GCC compiles rebuild once. The new entries record header dependencies that earlier releases missed. Pure Zig cache keys are unchanged.
+- Gust refuses a worker file or cache directory that belongs to another user, and a worker file that group or others can write. Run `chmod go-w` on your own worker file if Gust rejects it after the update.
+- Rust packages that load procedural macros compile on the client unless you [opt in](docs/cookbook/traditional.md#procedural-macro-inputs).
+
+### Fixed
+
+- Rust library crates use workers and the cache when `RUSTFLAGS` contains linker options such as `-C link-arg=-Wl,-z,relro,-z,now`. Cargo passes them to every crate, and Gust had kept every crate local because of them. Linked programs still stay on the client with these options.
+- C code in Zig builds for macOS and Windows with debug information can store the paths of its objects. Gust [leaves those builds to Zig](docs/designs/zig-c-code.md#names-in-static-libraries), so no path of Gust's cache reaches an output. Version 0.10.1 was not affected.
 - Direct Zig compiles for macOS and other Apple systems with `-femit-bin=PATH` match plain Zig. The signature of an Apple silicon program contains its filename, and Gust had signed the default name. A dynamic library contains the whole path as its install name, which Gust had replaced, so programs could fail to find it. Zig now compiles these alone, except programs that keep their default filename. It also compiles renamed static libraries alone with Zig 0.16, which labels their contents after the output.
 - GCC compiles can use workers and Gust's object cache on Ubuntu 24.04. Gust did not accept `/usr/libexec/gcc`, where that release keeps `cc1` and `cc1plus`, so every C and C++ compile stayed local.
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
