@@ -119,8 +119,10 @@ Zig `hit`, `local` and `remote` events place each job on the build's clock. Use 
 | `compile_ms` | Running the compiler, on the client for `local` and on the worker for `remote` |
 | `restore_ms` | Checking inputs, placing the output and saving the result on the client |
 | `raced` | An idle client slot also compiled this job. The event name tells who won |
+| `race_after_ms` | How long the worker had the job before the client started its copy |
+| `client_cpu_ms` | CPU time of client compilers for this job. On a `remote` event it is the cost of the losing copy |
 
-An `overtaken` event carries the transfer and worker fields of the lost attempt.
+An `overtaken` event carries the key and name of the job and the transfer and worker fields of the lost attempt.
 
 For portable Zig, a `remote` event with `discovered=true` identifies a verified [directory result](../designs/result-index.md). It also has `cached=true` and zero source bytes. An ordinary submission can still hit a worker cache without discovery. An unsuccessful read cannot authorize a compile. Gust tries other copies before normal scheduling.
 

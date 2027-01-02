@@ -17,6 +17,7 @@
   "primary_metric": "new worker results / 1024 numbered programs, auto against j64",
   "blocks": [
     {"block": 0, "workers": 1, "routes": ["auto"], "seeds": [900000000]},
+    {"block": 30, "workers": 1, "routes": ["auto"], "seeds": [900014550]},
     {"block": 10, "workers": 4, "routes": ["auto"], "seeds": [900004850]},
     {"block": 1, "workers": 4, "routes": ["plain", "off", "auto", "j64", "j128"], "seeds": [900000485, 900000582, 900000679, 900000776, 900000873]},
     {"block": 2, "workers": 4, "routes": ["off", "auto", "j64", "j128", "plain"], "seeds": [900000970, 900001067, 900001164, 900001261, 900001358]},
@@ -24,8 +25,8 @@
     {"block": 11, "workers": 1, "routes": ["off", "auto", "j40", "j80"], "seeds": [900005335, 900005432, 900005529, 900005626]},
     {"block": 12, "workers": 4, "routes": ["off", "auto", "j64", "j128"], "seeds": [900005820, 900005917, 900006014, 900006111]},
     {"block": 13, "workers": 16, "routes": ["off", "auto", "j160", "j320"], "seeds": [900006305, 900006402, 900006499, 900006596]},
-    {"block": 14, "workers": 64, "routes": ["off", "auto", "j544", "j1088"], "seeds": [900006790, 900006887, 900006984, 900007081]},
-    {"block": 21, "workers": 64, "routes": ["j1088", "j544", "auto", "off"], "seeds": [900010185, 900010282, 900010379, 900010476]},
+    {"block": 14, "workers": 22, "routes": ["off", "auto", "j208", "j416"], "seeds": [900006790, 900006887, 900006984, 900007081]},
+    {"block": 21, "workers": 22, "routes": ["j416", "j208", "auto", "off"], "seeds": [900010185, 900010282, 900010379, 900010476]},
     {"block": 22, "workers": 16, "routes": ["j320", "j160", "auto", "off"], "seeds": [900010670, 900010767, 900010864, 900010961]},
     {"block": 23, "workers": 4, "routes": ["j128", "j64", "auto", "off"], "seeds": [900011155, 900011252, 900011349, 900011446]},
     {"block": 24, "workers": 1, "routes": ["j80", "j40", "auto", "off"], "seeds": [900011640, 900011737, 900011834, 900011931]}

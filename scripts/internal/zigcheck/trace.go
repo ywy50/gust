@@ -34,6 +34,8 @@ type Spans struct {
 	Start    int64 `json:"start_ms"`
 	Ready    int   `json:"ready_jobs"`
 	Raced    bool  `json:"raced"`
+	After    int64 `json:"race_after_ms"`
+	CPU      int64 `json:"client_cpu_ms"`
 	Scan     int64 `json:"scan_ms"`
 	Lookup   int64 `json:"lookup_ms"`
 	Schedule int64 `json:"schedule_ms"`

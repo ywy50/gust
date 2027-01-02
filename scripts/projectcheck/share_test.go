@@ -28,13 +28,13 @@ var shareLive = flag.Bool("share-live", false, "use the four enrolled workers, o
 
 // The order of block 1. Blocks 2 and 3 start one route further along each.
 var shareRoutes = []string{"plain", "off", "auto", "j64", "j128"}
-var shareBlocks = []int{0, 10, 1, 2, 3, 11, 12, 13, 14, 21, 22, 23, 24}
+var shareBlocks = []int{0, 30, 10, 1, 2, 3, 11, 12, 13, 14, 21, 22, 23, 24}
 
 // sharePlan returns the routes and the worker count of a block. Blocks 0 and
 // 10 are pilots, 1 to 3 the primary comparison and the rest vary the workers.
 func sharePlan(block int) (routes []string, workers int) {
 	switch {
-	case block == 0:
+	case block == 0 || block == 30: // 30 repeats the disturbed pilot 0
 		return []string{"auto"}, 1
 	case block == 10:
 		return []string{"auto"}, 4
@@ -42,7 +42,7 @@ func sharePlan(block int) (routes []string, workers int) {
 		i := block - 1
 		return slices.Concat(shareRoutes[i:], shareRoutes[:i]), 4
 	}
-	sizes := []int{1, 4, 16, 64}
+	sizes := []int{1, 4, 16, 22}
 	if block > 20 {
 		slices.Reverse(sizes)
 	}
@@ -89,6 +89,8 @@ type shareCounts struct {
 	WaitingPct                              float64 // part of the build with at least one job waiting for a slot
 	PeakClient                              int     // accepted client compilations running together
 	WorkerCompileMS                         int64   // on workers, including attempts the client finished first
+	ClientCPUMS, LostClientCPUMS            int64   // client compilers in total, and for copies that a worker finished first
+	LostWorkerMS                            int64   // worker compile time for attempts the client finished first
 	Sent, Received, WireSent, WireReceived  int64   // accepted worker jobs, bytes
 }
 
@@ -124,6 +126,10 @@ func countShare(tr zigcheck.Trace, size, slots int, workers []string, wall time.
 		if e.Raced {
 			c.Raced++
 		}
+		c.ClientCPUMS += e.CPU
+		if e.Event == "remote" {
+			c.LostClientCPUMS += e.CPU
+		}
 		if e.Event == "local" {
 			end := e.Start + e.Duration - e.Restore
 			compiling = append(compiling, edge{end - e.Compile, 1}, edge{end, -1})
@@ -152,6 +158,7 @@ func countShare(tr zigcheck.Trace, size, slots int, workers []string, wall time.
 	}
 	for _, e := range tr.Overtaken {
 		c.WorkerCompileMS += e.Compile
+		c.LostWorkerMS += e.Compile
 	}
 	ms := float64(wall.Milliseconds())
 	peak, _, busy := sweep(compiling)
@@ -169,7 +176,7 @@ func TestCountShare(t *testing.T) {
 	tr := zigcheck.Trace{Actions: map[string]zigcheck.Event{
 		"part0": event("local", "", "", false, zigcheck.Spans{Compile: 400, Restore: 100}, 500),
 		"part1": event("local", "", "finished before b", true, zigcheck.Spans{Start: 200, Schedule: 100, Compile: 300}, 600),
-		"part2": event("remote", "b", "", true, zigcheck.Spans{Start: 300, Lookup: 100, Schedule: 100, Compile: 300}, 700),
+		"part2": event("remote", "b", "", true, zigcheck.Spans{Start: 300, Lookup: 100, Schedule: 100, Compile: 300, CPU: 40}, 700),
 		"part3": event("remote", "a", "", false, zigcheck.Spans{Start: 900}, 100),
 	}, Overtaken: make([]zigcheck.Event, 1)}
 	c, err := countShare(tr, 4, 2, []string{"a", "b"}, time.Second)
@@ -178,7 +185,7 @@ func TestCountShare(t *testing.T) {
 	}
 	// The client compiles from 0 to 400 and from 500 to 800 ms. Jobs wait
 	// from 200 to 300 and from 400 to 500 ms.
-	want := shareCounts{Results: []int{1, 1}, WorkerCacheHits: []int{0, 0}, Client: 2, Raced: 2, ClientWon: 1, SharePct: 50, Slots: 2, ClientBusyPct: 35, WaitingPct: 20, PeakClient: 1, WorkerCompileMS: 300}
+	want := shareCounts{Results: []int{1, 1}, WorkerCacheHits: []int{0, 0}, Client: 2, Raced: 2, ClientWon: 1, SharePct: 50, Slots: 2, ClientBusyPct: 35, WaitingPct: 20, PeakClient: 1, WorkerCompileMS: 300, ClientCPUMS: 40, LostClientCPUMS: 40}
 	if fmt.Sprint(*c) != fmt.Sprint(want) {
 		t.Fatalf("got  %+v\nwant %+v", *c, want)
 	}
@@ -442,7 +449,7 @@ func TestWorkerShare(t *testing.T) {
 	}
 }
 
-var shareHeader = strings.Split("block,route,program,event,worker,raced,client_won,cached,start_ms,ready_jobs,scan_ms,lookup_ms,schedule_ms,connect_ms,send_ms,stage_ms,queue_ms,compile_ms,receive_ms,restore_ms,duration_ms", ",")
+var shareHeader = strings.Split("block,route,program,event,worker,raced,client_won,cached,start_ms,ready_jobs,scan_ms,lookup_ms,schedule_ms,connect_ms,send_ms,stage_ms,queue_ms,compile_ms,receive_ms,restore_ms,duration_ms,race_after_ms,client_cpu_ms", ",")
 
 // shareRows lists accepted jobs, then the worker attempts they ended.
 func shareRows(block int, route string, tr zigcheck.Trace, size int, workers []string) [][]string {
@@ -458,7 +465,7 @@ func shareRows(block int, route string, tr zigcheck.Trace, size int, workers []s
 			worker = strconv.Itoa(i + 1)
 		}
 		row := []string{strconv.Itoa(block), route, program, e.Event, worker, strconv.FormatBool(e.Raced), strconv.FormatBool(won), strconv.FormatBool(e.Cached)}
-		for _, v := range []int64{e.Start, int64(e.Ready), e.Scan, e.Lookup, e.Schedule, e.Connect, e.Send, e.Stage, e.Queue, e.Compile, e.Receive, e.Restore, e.Duration} {
+		for _, v := range []int64{e.Start, int64(e.Ready), e.Scan, e.Lookup, e.Schedule, e.Connect, e.Send, e.Stage, e.Queue, e.Compile, e.Receive, e.Restore, e.Duration, e.After, e.CPU} {
 			row = append(row, strconv.FormatInt(v, 10))
 		}
 		rows = append(rows, row)
@@ -469,15 +476,15 @@ func shareRows(block int, route string, tr zigcheck.Trace, size int, workers []s
 		}
 	}
 	for _, e := range tr.Overtaken {
-		add("", e)
+		add(strings.TrimPrefix(e.Name, "part"), e)
 	}
 	return rows
 }
 
 func TestShareRows(t *testing.T) {
-	tr := zigcheck.Trace{Actions: map[string]zigcheck.Event{"part0": {Event: "local", Reason: "finished before b"}}, Overtaken: []zigcheck.Event{{Event: "overtaken", Worker: "b"}}}
+	tr := zigcheck.Trace{Actions: map[string]zigcheck.Event{"part0": {Event: "local", Reason: "finished before b"}}, Overtaken: []zigcheck.Event{{Event: "overtaken", Name: "part0", Worker: "b"}}}
 	rows := shareRows(1, "auto", tr, 1, []string{"a", "b"})
-	if len(rows) != 2 || len(rows[0]) != len(shareHeader) || rows[0][4] != "2" || rows[0][6] != "true" || rows[1][4] != "2" || rows[1][2] != "" {
+	if len(rows) != 2 || len(rows[0]) != len(shareHeader) || rows[0][4] != "2" || rows[0][6] != "true" || rows[1][4] != "2" || rows[1][2] != "0" {
 		t.Fatal(rows)
 	}
 }
