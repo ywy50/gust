@@ -50,6 +50,15 @@ The [build with discovery](cache-discovery/inventory-7-candidate.jsonl) reused *
 
 Of the 65 programs, 43 had originally come from workers and 22 from the client. The new build recovered 39 and 12 respectively. It had already gone through [one repeat](large-programs.md#rebuilding-the-309-programs) that recovered all 43 original worker programs. The 65 verified copies describe the later inspection only.
 
+On the [input without discovery](cache-discovery/inventory-7-baseline.jsonl) we verified 90 copies of 86 programs. The original build took 38 of those programs from workers and 48 from the client. Four programs had two copies each. For example, workers 2 and 4 both had `part35` even though the client had supplied it in both earlier builds. Each of these programs contributes one opportunity.
+
+| Program | Workers with a verified copy | First accepted result | Earlier rebuild |
+| --- | --- | --- | --- |
+| `part35` | 2 and 4 | Client | Client |
+| `part119` | 1 and 2 | Client | Worker 1 |
+| `part229` | 1 and 4 | Client | Worker 1 |
+| `part230` | 1 and 4 | Worker 4 | Worker 1 |
+
 ## What counts as available
 
 Suppose the client finished `part12` first. Worker 3 might have finished too and kept a copy. We include that program if we verify a copy before the next build. Conversely, if worker 3 supplied the original result and all copies disappeared, we exclude it.
