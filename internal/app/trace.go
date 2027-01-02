@@ -42,11 +42,13 @@ type event struct {
 	Remote              int64  `json:"remote,omitempty"`
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
-	*rustRemoteMetrics
+	*RemoteMetrics
 	*fleet.DiscoveryStats
 }
 
-type rustRemoteMetrics struct {
+// RemoteMetrics is exported because encoding/json cannot fill an embedded
+// pointer to an unexported type.
+type RemoteMetrics struct {
 	ToolSetup    int64 `json:"tool_setup_ms"`
 	ToolSent     int64 `json:"tool_sent_bytes"`
 	ToolWireSent int64 `json:"tool_wire_sent_bytes"`
@@ -132,11 +134,11 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 	case "remote":
 		b.remote.Add(1)
 	}
-	var spans *rustRemoteMetrics
+	var spans *RemoteMetrics
 	if kind == "remote" {
 		spans = nativeMetrics(done.Outcome)
 	}
-	b.report(event{rustRemoteMetrics: spans, Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+	b.report(event{RemoteMetrics: spans, Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
 }
 
 // Planning can stop before the build runner's --name option. Report only
