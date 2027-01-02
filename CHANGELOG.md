@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed
 
-- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build.
 - Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
 - Every setting that turns Cargo's incremental builds on now keeps the affected crates on your machine. Before, only `CARGO_INCREMENTAL=1` did. Crates your machine has already compiled incrementally stay there too, so an edit rebuilds only what changed.
 - Test programs compile and link on workers. Cargo builds them with `--test`, which Gust did not accept, so `cargo test` compiled all of them on your machine. This covers unit tests, integration tests, tests with `harness = false` and `cargo check --tests`. [Tests always run on your machine](docs/guides/rust.md#limits), and Gust never stores their outcome. They can use hardening options such as `-C link-arg=-Wl,-z,relro,-z,now`, as can other linked programs. Any other linker argument keeps the link on your machine. Lint levels written without a space, such as `-Dwarnings`, no longer keep a crate local.
