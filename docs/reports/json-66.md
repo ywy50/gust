@@ -26,7 +26,7 @@ Mean plain Zig CPU time for the two inputs rose from 4,961.59 to 9,587.16 second
 | Plain Zig | 475.231 | 504.911 |
 | Gust before worker support | 450.149 | 484.085 |
 | Same version with workers off | 466.311 | 466.968 |
-| Same version with automatic placement | Pending | 448.666 |
+| Same version with automatic placement | 463.112 | 448.666 |
 
 The discovery build took 18.30 seconds less with workers enabled, a 3.92% difference. Its client process tree used 3.26% more CPU time. One comparison cannot establish a typical speedup.
 
