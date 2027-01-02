@@ -82,7 +82,7 @@ Gust keeps the compiler running between ordinary `gust zig build` commands and s
 
 ### 7. Incremental builds in every language
 
-Add one automated check per supported language that compares Gust with the plain tool. **In progress.** [`make incrementalcheck`](../cookbook/verification.md#incremental-builds-in-every-language) runs them and lists which languages are verified. Rust and Zig have their own tests.
+Add one automated check per supported language that compares Gust with the plain tool. **Implemented.** [`make incrementalcheck`](../cookbook/verification.md#incremental-builds-in-every-language) runs them, and [the results](../cookbook/verification.md#what-is-verified) list the tested versions. Rust and Zig have their own tests.
 
 | Language | After an unchanged second build | After one edit |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
 6. Rust incremental builds.
-7. Incremental builds in every language.
+7. Incremental builds in every language. Done.
 
 ## Checks
 

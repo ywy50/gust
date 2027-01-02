@@ -57,7 +57,7 @@
 
 ### Added
 
-- `make incrementalcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#incremental-builds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+- `make incrementalcheck` proves that C, C++, Go, Swift, Java, Kotlin, Scala, C#, C3 and Hare [recompile the same code after an edit](docs/cookbook/verification.md#incremental-builds-in-every-language) with and without `gust`. C, C++, Go, Hare and C3 objects are also checked on a simulated worker.
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 
