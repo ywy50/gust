@@ -68,7 +68,7 @@ func TestCargoWorkerState(t *testing.T) {
 	feature := c.step("changed feature", nil, true, "--features", "base/extra")
 	c.state("changed feature", feature, false, "", "base", "app", "tool")
 	target := c.step("explicit target", nil, true, "--target", "x86_64-unknown-linux-gnu")
-	c.state("explicit target", target, false, "", "base", "app", "tool")
+	c.state("explicit target", target, false, "", "base", "build_script_build", "app", "tool")
 	c.step("first variant again", nil, true)
 
 	// Losing the worker costs one full compilation elsewhere.
