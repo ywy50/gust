@@ -4,7 +4,7 @@ import {readFileSync,existsSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {liveTimings,loadProfiles,rebuildTimings} from './cache-report.mjs';
+import {liveTimings,loadProfiles,rebuildTimings,inventoryTimings} from './cache-report.mjs';
 
 function readLines(path){
   const raw=readFileSync(path,'utf8');
@@ -28,10 +28,11 @@ export function publishTiming(journal,complete,side,size,trial,prior='',workload
   return text;
 }
 
-export function publishRebuild(journal,complete,original,workload,prior=''){
+export function publishRebuild(journal,complete,original,workload,prior='',inventory=false){
   const text=journal.map(v=>JSON.stringify(v)+'\n').join('');
-  rebuildTimings(text,original,workload);
-  if(complete&&(journal.length!==10||!isDeepStrictEqual(complete,[journal[5],journal[8]])))
+  const offset=inventory?1:0;
+  (inventory?inventoryTimings:rebuildTimings)(text,original,workload);
+  if(complete&&(journal.length!==10+offset||!isDeepStrictEqual(complete,[journal[5+offset],journal[8+offset]])))
     throw Error('Completed rebuild disagrees with the journal');
   if(!text.startsWith(prior)) throw Error('Refusing to replace earlier measurements');
   return text;
@@ -44,10 +45,12 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const profile=loadProfiles(readFileSync('docs/reports/cache-discovery/workloads.jsonl','utf8'))[trial-1];
   if(!profile) throw Error('Declare the workload before measurement');
   const {size,order,workload}=profile;
-  const replay=process.argv[4]==='--replay';
-  if(process.argv.length>(replay?5:4)) throw Error('Use directory, trial number and optional --replay');
+  const inventory=process.argv[4]==='--inventory';
+  const replay=inventory||process.argv[4]==='--replay';
+  if(process.argv.length>(replay?5:4)) throw Error('Use directory, trial number and optional --replay or --inventory');
+  if(inventory&&![5,7].includes(trial)) throw Error('No worker inventory registered for this trial');
   const arms=replay?[...order].reverse():order;
-  const prefix=replay?'replay-':'observed-';
+  const prefix=inventory?'inventory-':replay?'replay-':'observed-';
   const path=join(dir,prefix+trial+'.jsonl');
   const done=readFileSync(path,'utf8')?readLines(path):[];
   if(done.length>2||done.some((r,i)=>(replay?r[0]:r).automatic.Arm!==arms[i])) throw Error('Unexpected automatic results');
@@ -58,7 +61,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     const destination=join('docs/reports/cache-discovery',prefix+trial+'-'+side+'.jsonl');
     const prior=existsSync(destination)?readFileSync(destination,'utf8'):'';
     const text=replay?publishRebuild(readLines(log),done[index],liveTimings(
-      readFileSync('docs/reports/cache-discovery/observed-'+trial+'-'+side+'.jsonl','utf8'),side,size,trial,workload),workload,prior)
+      readFileSync('docs/reports/cache-discovery/observed-'+trial+'-'+side+'.jsonl','utf8'),side,size,trial,workload),workload,prior,inventory)
       :publishTiming(readLines(log),done[index],side,size,trial,prior,workload);
     if(text!==prior) writeFileSync(destination,text);
     console.log(side,text.split('\n').length-1,'validated records');

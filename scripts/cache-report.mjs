@@ -184,7 +184,11 @@ function reuse(o,row,run,workload){
 
 export function rebuildTimings(text,run,workload){
   if(!run?.result) throw Error('The original automatic build is required');
-  const events=text.trim().split('\n').map(line=>JSON.parse(line)),rows=[];
+  return rebuildEvents(text.trim().split('\n').map(line=>JSON.parse(line)),run,workload);
+}
+
+function rebuildEvents(events,run,workload){
+  const rows=[];
   if(events.length>10) throw Error('Extra rebuild evidence');
   for(const [i,phase] of [[0,'plain'],[2,'local'],[4,'fresh'],[7,'clean']]){
     if(i>=events.length) break;
@@ -193,6 +197,53 @@ export function rebuildTimings(text,run,workload){
     rows.push(row);
   }
   return rows;
+}
+
+// This experiment inspects worker files before automatic scheduling. Do not
+// mix its observations with the timing runs that left the stores untouched.
+export function inventoryTimings(text,run,workload){
+  if(!run?.result) throw Error('Missing original build for worker inventory');
+  const events=text.trim().split('\n').map(line=>JSON.parse(line));
+  const [snapshot]=events.splice(4,1);
+  const rows=rebuildEvents(events,run,workload);
+  if(snapshot===undefined)return {rows};
+  if(events.length===4&&exactKeys(snapshot,['Incomplete'])&&snapshot.Incomplete===run.side)
+    return {rows,incomplete:true};
+  if(!exactKeys(snapshot,['Trial','Seed','Arm','InventoryUS','Stores'])||
+    snapshot.Trial!==run.trial||snapshot.Seed!==run.result.seed||snapshot.Arm!==run.side||
+    !count(snapshot.InventoryUS)||!snapshot.InventoryUS||!Array.isArray(snapshot.Stores)||
+    snapshot.Stores.length!==4||snapshot.Stores.some(s=>typeof s!=='string'||s.length!==run.size||/[^+!-]/.test(s)))
+    throw Error('Invalid worker inventory');
+  if(!rows[2]?.verified)return {rows,snapshot};
+  return {rows,snapshot,recovery:copyRecovery(snapshot.Stores,run.result.origin,rows[2].reuse.outcomes)};
+}
+
+// A program can exist on several workers. Credit a recovery only when the
+// worker that supplied the accepted hit was itself a verified holder.
+export function copyRecovery(stores,origin,outcomes){
+  const r={available:0,multiple:0,priorClient:0,served:0,local:0,remote:0,other:0,unseen:0,invalid:0,missing:0,copies:0};
+  for(const [i,c] of Array.from(outcomes).entries()){
+    const holder='abcd'.indexOf(c.toLowerCase());
+    let copies=0;
+    for(const store of stores){
+      if(store[i]==='+')copies++;
+      else if(store[i]==='!')r.invalid++;
+      else r.missing++;
+    }
+    if(!copies){
+      if(holder>=0)r.unseen++;
+      continue;
+    }
+    r.copies+=copies;
+    r.available++;
+    if(copies>1)r.multiple++;
+    if(origin[i]==='L')r.priorClient++;
+    if(c==='L')r.local++;
+    else if(holder<0)r.remote++;
+    else if(stores[holder][i]==='+')r.served++;
+    else r.other++;
+  }
+  return r;
 }
 
 // A new shape is declared before measurement. The journal itself can never
@@ -420,7 +471,7 @@ export function build() {
   if (!data.fleet.baseline) throw Error('No primary results');
   const pilot=root+'/sustained.jsonl';
   data.sustained=sustainedScreen(read(pilot));
-  const pending=new Set(readdirSync(root).filter(p=>/^(observed|replay)-.*\.jsonl$/.test(p)));
+  const pending=new Set(readdirSync(root).filter(p=>/^(observed|replay|inventory)-.*\.jsonl$/.test(p)));
   data.loads=sourceProfiles(read(root+'/workloads.jsonl'),read(root+'/source-sizes.jsonl')).map(profile=>{
     const {trial,size,workload,order}=profile;
     const runs=[];
@@ -437,6 +488,14 @@ export function build() {
         throw Error('Earlier comparison is incomplete');
       const run=runs.find(r=>r.side===side);
       run.replay=rebuildTimings(read(root+'/'+name),run,workload);
+    }
+    for(const side of [...order].reverse()){
+      const name='inventory-'+trial+'-'+side+'.jsonl';
+      if(!pending.delete(name))continue;
+      if(![5,7].includes(trial)||!runs[1]?.result||side===order[0]&&!runs[1].inventory?.rows[3]?.verified)
+        throw Error('Unregistered or out-of-order worker inventory');
+      const run=runs.find(r=>r.side===side);
+      run.inventory=inventoryTimings(read(root+'/'+name),run,workload);
     }
     return {profile,runs};
   });
