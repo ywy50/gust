@@ -7,7 +7,7 @@ fi
 if [[ -n ${TURBO:-} ]]; then
     turbo=$(realpath "$(command -v "$TURBO")")
 else
-    stage=$(mktemp -d)
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/gust-turbo.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
     (
         cd "$stage"

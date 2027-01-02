@@ -12,7 +12,7 @@ zlib=$(realpath -e "$3")
 for tool in sha256sum patchelf jq bwrap nm /usr/bin/time; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 2; }
 done
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-filc.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 install -m700 "$(dirname "$0")/standin.sh" "$root/sortie"
 cd "$root"

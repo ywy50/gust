@@ -84,7 +84,7 @@ Inspect `--trace`. Gust uses only installed tools and preserves explicit wrapper
 ```sh
 gust cache prune --max-size 10G
 gust cache verify
-GUST_CACHE_DIR=$(mktemp -d) gust --trace zig build
+GUST_CACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/gust-cache.XXXXXXXX") gust --trace zig build
 ```
 
 ## Report a problem

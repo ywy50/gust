@@ -13,7 +13,7 @@ case $output in
     *.tar.zst) compressor=(zstd -q -3 --long=27 -T2) ;;
     *) echo 'Choose .tar.gz or .tar.zst for the output archive' >&2; exit 2 ;;
 esac
-scratch=$(mktemp -d)
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/gust-rebrew-pack.XXXXXXXX")
 archive=$(mktemp "${output}.XXXXXX")
 trap 'rm -rf -- "$scratch"; rm -f -- "$archive"' EXIT
 

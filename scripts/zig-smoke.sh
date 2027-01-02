@@ -6,7 +6,7 @@ if [[ "${GUST_SMOKE_HEADLESS:-}" != 1 ]]; then
 fi
 gust=${1:-"$repo/bin/gust"}
 gust=$(cd "$(dirname "$gust")" && pwd)/$(basename "$gust")
-stage=$(mktemp -d)
+stage=$(mktemp -d "${TMPDIR:-/tmp}/gust-zig-smoke.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 export GUST_CACHE_DIR="$stage/gust"
 export GUST_TRACE=1

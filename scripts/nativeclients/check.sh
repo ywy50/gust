@@ -5,7 +5,7 @@ if [[ $(uname -sm) != 'Linux x86_64' || $# -gt 1 || (${1:-} != '' && $1 != --pin
     echo 'usage on Linux x86-64: scripts/headless.sh bash scripts/nativeclients/check.sh [--pinned]' >&2
     exit 2
 fi
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-nativeclients.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/work/home"
 if [[ ${1:-} == --pinned ]]; then

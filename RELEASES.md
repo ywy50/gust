@@ -19,7 +19,7 @@ gust --version
 Test a specific release alongside an existing install by setting `BINDIR` and passing a tag:
 
 ```sh
-trial=$(mktemp -d)
+trial=$(mktemp -d "${TMPDIR:-/tmp}/gust-trial.XXXXXXXX")
 BINDIR="$trial" scripts/release-install.sh v0.1.0
 "$trial/gust" --version
 ```

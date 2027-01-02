@@ -2,7 +2,7 @@
 # Exercise the installer with a stand-in binary and private directories.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/gust-install-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 fail() { echo "install test: $1" >&2; exit 1; }
 export HOME="$work/home" GUST_BIN="$work/build"

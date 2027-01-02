@@ -21,7 +21,7 @@ fi
 
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET XAUTHORITY MIR_SOCKET
 unset DBUS_SESSION_BUS_ADDRESS SESSION_MANAGER PULSE_SERVER
-runtime=$(mktemp -d)
+runtime=$(mktemp -d "${TMPDIR:-/tmp}/gust-headless.XXXXXXXX")
 trap 'rm -rf "$runtime"' EXIT
 export XDG_RUNTIME_DIR="$runtime"
 export WINEPREFIX="$runtime/wine"

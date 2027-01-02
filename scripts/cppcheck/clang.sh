@@ -11,7 +11,7 @@ previous=
 if [[ $# == 3 ]]; then previous=$(realpath "$3"); fi
 unset GUST_WORKERS GUST_PROVIDER GUST_VIA GUST_SORTIE GUST_WORKER_BIN MAKEFLAGS MFLAGS GNUMAKEFLAGS MAKELEVEL
 if [[ $mode == --offline ]]; then
-    root=$(mktemp -d)
+    root=$(mktemp -d "${TMPDIR:-/tmp}/gust-clang.XXXXXXXX")
     export GUST_CONFIG="$root/workers.json" FIXTURE_ROOT="$root"
     install -m700 "$(dirname "$0")/standin.sh" "$root/sortie"
     jq -n --arg path "$root/sortie" '{workers:["gust-gcc-fixture"], sortie:$path}' >"$GUST_CONFIG"

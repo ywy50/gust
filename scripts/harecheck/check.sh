@@ -13,7 +13,7 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
     exit 2
 fi
 gust=$(realpath "$1")
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-harecheck.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 if [[ $# == 2 ]]; then
     project=$(realpath "$2")

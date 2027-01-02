@@ -5,7 +5,7 @@ if [[ $# -ne 2 || ! -x $1 || ! -r $2 ]]; then
     echo 'First run make build and make coverage in this checkout.' >&2
     exit 2
 fi
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/gust-hare-coverage.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/counters"
 go=${GO:-go}

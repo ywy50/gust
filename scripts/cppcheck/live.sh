@@ -9,7 +9,7 @@ if [[ $# != 2 || ( $1 != --live && $1 != --live-cross && $1 != --offline-cross )
 fi
 gust=$(realpath "$2")
 unset GUST_WORKERS GUST_PROVIDER GUST_VIA GUST_SORTIE MAKEFLAGS MFLAGS GNUMAKEFLAGS MAKELEVEL
-root=$(realpath "$(mktemp -d)")
+root=$(realpath "$(mktemp -d "${TMPDIR:-/tmp}/gust-cppcheck.XXXXXXXX")")
 trap 'rm -rf "$root"' EXIT
 if [[ $1 == --offline-cross ]]; then
     install -m700 "$(dirname "$0")/standin.sh" "$root/sortie"

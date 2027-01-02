@@ -9,7 +9,7 @@ config=$(realpath -e "$3")
 seed=$4
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 jq -e '(.provider // "sortie")=="sortie" and (.workers|length)==2 and (.workers|unique|length)==2 and all(.workers[]; test("^gust-[a-zA-Z0-9_.-]+$"))' "$config" >/dev/null
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-discovery.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 unset GUST_VIA GUST_WORKERS GUST_PROVIDER GUST_SORTIE GUST_WORKER_BIN GUST_TRACE
 export GUST_CONFIG="$root/config" GUST_ROUTE=remote GUST_KEEPALIVE=off GUST_WORKER_SLOTS=1

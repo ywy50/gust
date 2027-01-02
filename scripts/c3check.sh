@@ -4,7 +4,7 @@ set -euo pipefail
 gust=$(realpath "${1:-bin/gust}")
 objects=$(realpath "$(dirname "$0")/../examples/c3/objects")
 mode=${3:---offline}
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-c3check.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 export GUST_KEEPALIVE=off SOURCE_DATE_EPOCH=1700000000
 unset GUST_WORKERS GUST_VIA GUST_SORTIE GUST_PROVIDER GUST_WORKER_BIN GUST_ROUTE GUST_TRACE C3C_LIB BUILD_PATH_PREFIX_MAP

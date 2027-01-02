@@ -10,7 +10,7 @@ docker image inspect "$image" >/dev/null 2>&1 || {
     echo "container-check: set GUST_TEST_IMAGE to a local Linux image with a shell" >&2
     exit 1
 }
-stage=$(mktemp -d)
+stage=$(mktemp -d "${TMPDIR:-/tmp}/gust-container.XXXXXXXX")
 names=("gust-check-$$-1" "gust-check-$$-2")
 cleanup() {
     docker rm -f "${names[@]}" >/dev/null 2>&1 || true

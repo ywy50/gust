@@ -46,7 +46,7 @@ for name in "${required[@]}"; do
     if ! command -v "$name" >/dev/null; then echo "missing test tool $name" >&2; exit 1; fi
 done
 
-stage=$(mktemp -d)
+stage=$(mktemp -d "${TMPDIR:-/tmp}/gust-traditional-smoke.XXXXXXXX")
 cleanup(){
     if ((installed)) && [[ -S ${SCCACHE_SERVER_UDS:-} ]]; then
         sccache --stop-server >/dev/null || true

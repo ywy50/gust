@@ -13,7 +13,7 @@ gust=$(realpath "$1")
 rounds=${2:-0}
 baseline=
 if [[ $# == 3 ]]; then baseline=$(realpath "$3"); fi
-root=$(mktemp -d)
+root=$(mktemp -d "${TMPDIR:-/tmp}/gust-rustlink.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 cd "$root"
 export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" RUSTUP_AUTO_INSTALL=0

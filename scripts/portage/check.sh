@@ -7,7 +7,7 @@ fi
 for tool in bwrap bsdtar sha512sum sha256sum /usr/bin/time; do
     command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 2; }
 done
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/gust-portage.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 stage=${PORTAGE_STAGE3:-"$work/stage3.tar.xz"}
 cache=${PORTAGE_CCACHE:-"$work/ccache.tar.xz"}
