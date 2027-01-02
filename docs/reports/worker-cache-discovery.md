@@ -32,6 +32,24 @@ Each build had 160 generated Zig programs and six other compiler actions. Each r
 
 The counts above come from accepted actions. If the client and a worker raced, only the winning result counts. These traces do not establish the total number of compiler processes started. The [separate compiler-start check](routing.md#two-isolated-workers) covers the controlled two-worker fixture.
 
+### Which results could have been reused?
+
+**The 3.32% figure describes the whole rebuild.** It cannot tell us how often Gust found a copy that was actually available on a worker. The original experiment has totals for each build and worker. It did not retain the identity of each job or independently inspect the worker stores.
+
+| Question about the 100 clean checkouts | Before discovery | With discovery |
+| --- | ---: | ---: |
+| How much of the entire build came from worker caches? | 23 of 16,600 jobs | 551 of 16,600 jobs |
+| Of the results workers delivered, how many were hits? | 23 of 300 | 551 of 729 |
+| How many directory fetch attempts returned a verified result? | No directory | 547 of 547 |
+| How many exact jobs originally supplied by workers came back from cache? | Unknown | Unknown |
+| How many eligible jobs had a usable copy at decision time? | Unknown | Unknown |
+
+We checked the first and third build of each trial again. On the first builds with discovery, the client supplied 16,053 results and the workers supplied 547. Workers newly compiled 229 and reused 318. The cache can already contain supporting jobs. On the clean checkouts, the directory found 547 results. Each trial's first-build worker total equals its count of successful directory reads on the rebuild. Four additional jobs hit a worker cache during ordinary submission. Equal counts cannot identify individual files.
+
+The [newer experiments](https://ywy50.github.io/gust/?tab=rebuilds) match each numbered program on the same input and revision. Among programs whose first accepted result came from a worker, count a recovery when **any** worker returns the program from cache. Show new local and worker compilations separately. Track hits on programs originally supplied by the client in a different group. A worker can save a copy even if the client wins a race. The six supporting jobs are excluded from the program comparison and included in whole-build totals.
+
+Previously supplying a program does not prove a worker still has it, is reachable or should win a scheduling decision. Entries can disappear and local compilation can be faster. A free client can start before opening a gateway. Measuring every available opportunity requires an independent record of valid copies and scheduling eligibility at the decision, including copies Gust did not request. The current data cannot establish that upper bound or prove an optimal placement.
+
 ### Clean checkout after building the same code
 
 **Step 3** starts with no local Gust results. A worker may still have an object from step 1 or a prior trial. A fully cold system cannot supply a result that has never been built. All 100 pairs showed higher overall hit rates. The median paired gain was 3.01 percentage points, ranging from 0.60 to 8.43. There were no ties or losses. The two-sided exact sign test gives p ≈ 1.58 × 10⁻³⁰ under the independence assumption. Shared caches and host load limit that interpretation.
