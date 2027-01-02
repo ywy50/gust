@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.3 - 2027-01-03
+
 ### Fixed
 
 - Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
