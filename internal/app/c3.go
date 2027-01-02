@@ -47,14 +47,18 @@ func runC3(ctx context.Context, opts options, args []string) int {
 	e := event{Command: "c3c", Key: p.Key, Name: p.Output}
 	defer func() { e.Duration = time.Since(start).Milliseconds(); b.report(e) }()
 	current := func() bool { return p.Current(cache, dir, exe) }
-	if r, ok := s.Lookup(p.Key); ok && current() && p.Restore(s, dir, r) == nil {
-		s.Touch(p.Key)
-		e.Event, e.Cached = "hit", true
-		if _, err := os.Stdout.Write(r.Reply); err != nil {
-			e.Reason = err.Error()
-			return 1
+	if r, ok := s.Lookup(p.Key); ok && current() {
+		if err := p.Restore(s, dir, r); err == nil {
+			s.Touch(p.Key)
+			e.Event, e.Cached = "hit", true
+			if _, err := os.Stdout.Write(r.Reply); err != nil {
+				e.Reason = err.Error()
+				return 1
+			}
+			return 0
+		} else {
+			b.report(event{Event: "cache", Command: "c3c", Key: p.Key, Name: p.Output, Reason: "could not restore C3 result: " + err.Error()})
 		}
-		return 0
 	}
 	if p.Portable && !opts.local {
 		cfg, err := fleet.LoadPool(opts.names, opts.via)

@@ -491,9 +491,12 @@ func Fingerprint(cacheDir, exe string, driver Driver, cxx, useClang bool) (strin
 			return "", err
 		}
 		n, err := io.CopyBuffer(h, struct{ io.Reader }{in}, buf)
-		in.Close()
+		closeErr := in.Close()
 		if err != nil {
 			return "", err
+		}
+		if closeErr != nil {
+			return "", closeErr
 		}
 		if n != e.info.Size() {
 			return "", errors.New("cosmopolitan toolchain changed while hashing")

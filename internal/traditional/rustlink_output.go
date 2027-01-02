@@ -5,6 +5,7 @@ import (
 	"debug/elf"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,8 +40,11 @@ func publishRustOutput(ctx context.Context, staged, out string) error {
 	if err := verifyRustOutput(staged); err != nil {
 		return err
 	}
-	if ctx.Err() != nil || os.Rename(staged, out) != nil {
-		return errors.New("cannot publish Rust link")
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.Rename(staged, out); err != nil {
+		return fmt.Errorf("cannot publish Rust link: %w", err)
 	}
 	return nil
 }

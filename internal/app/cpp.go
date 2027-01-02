@@ -187,10 +187,12 @@ func runCPPBuild(ctx context.Context, opts options, name string, args []string, 
 	defer os.RemoveAll(dir)
 	exe, err := os.Executable()
 	if err != nil {
+		fmt.Fprintln(os.Stderr, "gust:", err)
 		return run()
 	}
 	launcher := filepath.Join(dir, cppLauncher)
 	if err := os.Symlink(exe, launcher); err != nil {
+		fmt.Fprintln(os.Stderr, "gust:", err)
 		return run()
 	}
 	sock := filepath.Join(dir, "s")
@@ -376,6 +378,8 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 		if reply, err := restore(result); err == nil {
 			report(event{Event: "hit", Key: key, Cached: true, Duration: time.Since(start).Milliseconds()})
 			return reply, nil
+		} else {
+			report(event{Event: "cache", Key: key, Reason: "could not restore GCC result: " + err.Error()})
 		}
 	}
 	reason := "native C worker unavailable"

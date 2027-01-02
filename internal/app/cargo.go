@@ -320,6 +320,8 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 			b.report(event{Event: "hit", Key: key, Name: p.Name, Package: pkg, Cached: true, Duration: time.Since(start).Milliseconds(),
 				Scan: scan, ScanWait: scanWait, Probe: probe, IncrementalDisabled: removed})
 			return &reply
+		} else {
+			b.report(event{Event: "cache", Key: key, Name: p.Name, Package: pkg, Reason: "could not restore Rust result: " + err.Error()})
 		}
 	}
 	reason := rustLocalReason(b.cfg)

@@ -207,11 +207,14 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 	if err := b.tools.Verify(); err != nil {
 		return local(err.Error())
 	}
-	if r, ok := b.cache.Lookup(e.Key); ok && p.Install(b.cache, r) == nil {
-		rememberSSA()
-		e.Cached = true
-		report("hit", "")
-		return &rustcompile.Reply{}
+	if r, ok := b.cache.Lookup(e.Key); ok {
+		if err := p.Install(b.cache, r); err == nil {
+			rememberSSA()
+			e.Cached = true
+			report("hit", "")
+			return &rustcompile.Reply{}
+		}
+		report("cache", "could not restore Hare result: "+err.Error())
 	}
 	reason := "client selected"
 	done, err := b.pool.DoHare(b.tools, p, func(ctx context.Context) (store.Result, error) {

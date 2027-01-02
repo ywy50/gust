@@ -18,7 +18,10 @@ func (s *Store) captureFile(path, name string, remaining int64) (File, error) {
 	}
 	defer in.Close()
 	info, err := in.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() < 0 || info.Size() > remaining {
+	if err != nil {
+		return File{}, err
+	}
+	if !info.Mode().IsRegular() || info.Size() < 0 || info.Size() > remaining {
 		return File{}, errors.New("unexpected compiler output")
 	}
 	f := File{Path: name, Size: info.Size(), Exec: info.Mode()&0111 != 0}
