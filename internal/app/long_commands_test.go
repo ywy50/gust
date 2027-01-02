@@ -122,7 +122,8 @@ func (f *longFixture) build(tool string, args ...string) []event {
 	}
 	var events []event
 	for line := range bytes.Lines(log) {
-		var e event
+		// Go cannot allocate an embedded pointer to an unexported type.
+		e := event{rustRemoteMetrics: &rustRemoteMetrics{}}
 		if json.Unmarshal(line, &e) == nil && (e.Name == "app" || e.Event == "pass") {
 			events = append(events, e)
 		}
