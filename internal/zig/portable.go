@@ -334,6 +334,9 @@ func (c *cScan) close() error {
 				return err
 			}
 		}
+		if err := c.o.renamedProbes(); err != nil {
+			return err
+		}
 		for _, use := range c.o.uses {
 			if err := c.o.expand(use, map[string]bool{}); err != nil {
 				return err

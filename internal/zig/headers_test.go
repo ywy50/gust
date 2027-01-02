@@ -13,11 +13,11 @@ import (
 	"gust/internal/store"
 )
 
-func TestGeneratedConfigHeader(t *testing.T) {
+func TestGeneratedHeaders(t *testing.T) {
 	dir := scratch(t)
 	include := "project-cache/o/" + strings.Repeat("a", 32)
-	path := filepath.Join(dir, include, "config.h")
-	put(t, dir, "a.c", "#include <config.h>\nint answer = VALUE;\n")
+	path := filepath.Join(dir, include, "lib/config.h")
+	put(t, dir, "a.c", "#include <lib/config.h>\nint answer = VALUE;\n")
 	p, err := foreignPlan(t, dir, "build-obj", "--cache-dir", "project-cache", "-I"+include, "a.c")
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,8 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	if _, found := p.Before(s)[path]; found {
 		t.Fatal("observed a nonexistent cache directory")
 	}
-	put(t, dir, include+"/config.h", "#define VALUE 1\n")
+	put(t, dir, include+"/lib/config.h", "#define VALUE 1\n")
+	put(t, dir, include+"/other.h", "#define OTHER 1\n")
 	known := p.Before(s)
 	report := Report{Inputs: []string{"\x01a.c", "\x01" + path}}
 	observe := func() ([]Fact, error) {
@@ -49,7 +50,11 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	if _, hit := p.Recall(s); !hit {
 		t.Fatal("missed unchanged config")
 	}
-	put(t, dir, include+"/config.h", "#define VALUE 2\n")
+	put(t, dir, include+"/other.h", "#define OTHER 2\n")
+	if _, hit := p.Recall(s); !hit {
+		t.Fatal("an unused header of the same directory caused a miss")
+	}
+	put(t, dir, include+"/lib/config.h", "#define VALUE 2\n")
 	if _, err := observe(); err == nil {
 		t.Fatal("accepted a concurrent edit")
 	}
@@ -58,36 +63,42 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	}
 }
 
-func TestAmbiguousConfigDirectories(t *testing.T) {
+func TestUntrustedGeneratedHeaders(t *testing.T) {
 	cache := scratch(t)
 	generated := filepath.Join(cache, "o", strings.Repeat("b", 32))
 	f := Foreign{projectCache: cache, Search: []string{cache, generated}}
 	reject := func() {
 		t.Helper()
 		known := map[string]inputState{}
-		f.configHeaders(known)
+		f.generatedHeaders(known)
 		if len(known) != 0 {
 			t.Fatal("unexpected input", known)
 		}
 	}
 	reject()
-	put(t, generated, "config.h", "data")
-	put(t, generated, "extra.h", "extra")
-	reject()
-	if err := os.Remove(filepath.Join(generated, "extra.h")); err != nil {
+	put(t, cache, "config.h", "no digest")
+	put(t, cache, "o/short/config.h", "no digest")
+	f.Search = append(f.Search, filepath.Join(cache, "o/short"))
+	put(t, generated, "real/config.h", "data")
+	if err := os.Symlink("real/config.h", filepath.Join(generated, "linked.h")); err != nil {
 		t.Fatal(err)
+	}
+	known := map[string]inputState{}
+	f.generatedHeaders(known)
+	if _, ok := known[filepath.Join(generated, "real/config.h")]; !ok || len(known) != 1 {
+		t.Fatal("expected the regular file alone", known)
 	}
 	alias := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(cache, alias); err != nil {
 		t.Fatal(err)
 	}
 	link := Foreign{projectCache: alias, Search: []string{strings.Replace(generated, cache, alias, 1)}}
-	known := map[string]inputState{}
-	link.configHeaders(known)
+	known = map[string]inputState{}
+	link.generatedHeaders(known)
 	if len(known) != 0 {
 		t.Fatal("followed a symlinked generated path")
 	}
-	if err := os.Chmod(filepath.Join(generated, "config.h"), 0); err != nil {
+	if err := os.Chmod(filepath.Join(generated, "real/config.h"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if os.Geteuid() != 0 {
@@ -241,7 +252,16 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"#define PATH \"a\\\"b.h\"\n#include PATH",
 		"#define NAME(x) #x\n#include NAME(test.h)",
 		"#define NAME \"a\" \"b\"\n#include NAME",
-		"#define ALIAS __has_include\n#if ALIAS(\"file\")",
+		"#define ALIAS __has_include\n#if ALIAS(CMD)",
+		"#define ALIAS __has_include\n#if ALIAS(<a b.h>)",
+		"#define ALIAS __has_include\n#define OTHER ALIAS\n#if OTHER(\"file.h\")",
+		"#define HAS(x) __has_include(y)\n#if HAS(\"file.h\")",
+		"#define HAS(x) (__has_include(x) && 1)\n#if HAS(\"file.h\")",
+		"#define ALIAS __has_include\n#define CAT(a) ALI##a\n#if CAT(AS)(\"file.h\")",
+		"#define CAT(a) __has_##a\n#if CAT(include)(\"file.h\")",
+		"#define CAT(a) a##_include\n#if CAT(__has)(\"file.h\")",
+		"#define CAT(a,b) x##a##b\n#if CAT(y __has_,include)(\"file.h\")",
+		"#define ONE(a) TW##a\n#define TWO(a,b) a##b\n#if ONE(O)(__has_,include)(\"file.h\")",
 		"#define CALL(op) op\n#if CALL(__has_include)(\"maybe.h\")",
 		"#define CAT(a,b) a ## b\n#if CAT(__has_,include)(\"probe.h\")\n#endif",
 		"#define CAT(a,b) a%:%:b\n#define ALIAS CAT\n#elif ALIAS(__has_,embed)(\"probe.bin\")",
@@ -296,6 +316,29 @@ func TestIncludeMacroCandidates(t *testing.T) {
 		}
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// Real packages wrap __has_include, and paste names in conditions that
+// cannot turn into a header probe.
+func TestRenamedHeaderProbes(t *testing.T) {
+	dir := scratch(t)
+	p, err := foreignPlan(t, dir, "build-obj", "a.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Foreign.Search = nil
+	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1)\n#endif\n"+
+		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n")
+	put(t, dir, "sub/b.h", "#ifdef __has_include\n#define HAS __has_include\n#define WRAP(x) __has_include(x)\n#else\n#define HAS(x) 0\n#define WRAP(x) 0\n#endif\n#if HAS(\"three.h\")\n#endif\n")
+	facts, err := observed(t, p, "", "a.c", "sub/b.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one.h", "two.h", "sub/three.h"} {
+		if !slices.ContainsFunc(facts, func(f Fact) bool { return f.Path == filepath.Join(dir, name) && f.Hash == "" }) {
+			t.Errorf("missed the probe for %s", name)
 		}
 	}
 }

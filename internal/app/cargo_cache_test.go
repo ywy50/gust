@@ -167,10 +167,10 @@ func TestCargoLocalReplay(t *testing.T) {
 }
 
 func TestLocalCargoSkipsPrivateScans(t *testing.T) {
-	b := rustBuild{Context: t.Context(), localSlots: fleet.NewLocalSlots(1)}
-	for _, extra := range [][]string{{"-C", "incremental=/tmp/cache"}, {"--extern", "derive=/target/libderive.so"}} {
+	b := rustBuild{Context: t.Context(), localSlots: fleet.NewLocalSlots(1), incremental: func(string) bool { return false }}
+	for _, extra := range [][]string{{"-C", "incremental=/target/debug/incremental"}, {"--extern", "derive=/target/libderive.so"}} {
 		args := []string{"--crate-name", "leaf", "src/lib.rs", "--crate-type", "lib", "--error-format=json",
-			"--json=artifacts", "--emit=dep-info,link", "-C", "extra-filename=-abc", "--out-dir", "/target/deps"}
+			"--json=artifacts", "--emit=dep-info,link", "-C", "extra-filename=-abc", "--out-dir", "/target/debug/deps"}
 		called := false
 		b.compile(rustRequest{Args: append(args, extra...)}, func(context.Context) (store.Result, error) {
 			called = true
@@ -178,6 +178,36 @@ func TestLocalCargoSkipsPrivateScans(t *testing.T) {
 		}, nil)
 		if _, inspected := b.tools.Load(""); !called || inspected {
 			t.Fatalf("wanted unmodified local execution for %v", extra)
+		}
+	}
+}
+
+func TestCargoReportsSccacheOverride(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"cargo":   `test "${CARGO_INCREMENTAL-}" = "$WANT"`,
+		"sccache": `test "$1" = --version && echo "sccache $VERSION"`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for version, want := range map[string]string{"0.19.0": "0", "0.20.0": ""} {
+		cmd := exec.CommandContext(t.Context(), gustBinary(t), "--trace=json", "cargo", "build")
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + dir, "HOME=" + dir, "GUST_WORKERS=off", "VERSION=" + version, "WANT=" + want}
+		log, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("sccache %s: %v\n%s", version, err, log)
+		}
+		var e event
+		if want == "" {
+			if len(log) != 0 {
+				t.Errorf("sccache %s: unexpected trace %s", version, log)
+			}
+		} else if json.Unmarshal(log, &e) != nil || e.Event != "wrapper" || e.Command != "cargo" || e.Name != "sccache" ||
+			!e.IncrementalDisabled || e.Reason == "" {
+			t.Errorf("sccache %s: the override is missing from the JSON trace: %s", version, log)
 		}
 	}
 }

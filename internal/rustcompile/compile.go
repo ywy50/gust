@@ -153,6 +153,17 @@ func (a Action) Compile(ctx context.Context, t Tool, s *store.Store, compilerTim
 		"--ro-bind", t.Staged, "/gust-toolchain", "--ro-bind", filepath.Join(t.Staged, a.Compiler), a.Compiler,
 		"--bind", out, p.OutDir, "--chdir", a.Dir}
 	args = append(args, mounts...)
+	if p.incremental != "" {
+		// An empty directory gives the output of a clean Cargo build. Its
+		// contents disappear with the job and are never an output.
+		state := filepath.Join(work, "incremental")
+		for _, dir := range []string{state, filepath.Join(root, p.incremental)} {
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				return result, err
+			}
+		}
+		args = append(args, "--bind", state, p.incremental)
+	}
 	var env []string
 	for _, v := range a.Env {
 		if v.Value != nil {

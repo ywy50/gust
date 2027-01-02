@@ -480,7 +480,8 @@ type observer struct {
 	macros       map[string][]string        // see define
 	uses         []headerUse
 	replacements map[string][]string
-	conditions   []string
+	conditions   []condition
+	probes       map[string]bool // macros that stand for __has_include
 	definitions  int
 	macroBytes   int
 	search       []string
@@ -504,7 +505,7 @@ func (p Plan) Before(s *store.Store) map[string]inputState {
 		}
 	}
 	if p.Foreign.projectCache != "" && p.Foreign.projectCache != p.Cache {
-		p.Foreign.configHeaders(known)
+		p.Foreign.generatedHeaders(known)
 	}
 	return known
 }
@@ -585,6 +586,9 @@ func (p Plan) Observe(t Tool, r Report, log []byte, start time.Time, before map[
 		if err := o.expand(use, map[string]bool{}); err != nil {
 			return nil, err
 		}
+	}
+	if err := o.renamedProbes(); err != nil {
+		return nil, err
 	}
 	if o.pastedCondition() {
 		return nil, errors.New("token pasting in a preprocessor condition")
@@ -674,8 +678,10 @@ func (o *observer) name(name, dir string) {
 	o.names[name][dir] = true
 }
 
+const hasOperand = `\s*\(\s*(?:"([^"\n]+)"|<([^>\n]+)>)\s*\)`
+
 var (
-	hasLiteral = regexp.MustCompile(`\b__has_(?:include|include_next|embed)\s*\(\s*(?:"([^"\n]+)"|<([^>\n]+)>)\s*\)`)
+	hasLiteral = regexp.MustCompile(`\b__has_(?:include|include_next|embed)` + hasOperand)
 	hasAny     = regexp.MustCompile(`\b__has_(?:include|include_next|embed)\b`)
 	hasGuard   = regexp.MustCompile(`\bdefined\s*\(?\s*__has_(?:include|include_next|embed)\b`)
 	assembly   = regexp.MustCompile(`incbin|\.include\b`)

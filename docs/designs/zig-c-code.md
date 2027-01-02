@@ -50,9 +50,11 @@ Then search every output and the compiler reply for the private cache. Anything 
 
 [TestPrivateCacheStaysPrivate](../../internal/app/cobject_test.go) compares C, C++ and mixed Zig and C libraries for ELF, Mach-O and Windows with plain Zig, and native objects, a dynamic library and a program, each with and without debug information. When Zig builds an ELF or Windows library from Zig and C directly, it names the Zig object after a random directory. The test compares everything else there.
 
-#### Generated configuration headers
+#### Generated headers
 
-Retain the project cache location for `addConfigHeader`. Before compiling, snapshot a single regular `.h` in a declared `o/<digest>` include directory within bounded reads. Require the same content afterwards and on each hit. A digest-shaped directory alone confers no trust. Keep ambiguous, oversized or symlinked layouts on the ordinary timestamp checks.
+After a clean, Zig's build system writes `addConfigHeader` files and the header trees of linked libraries into the project cache just before it calls the compiler. They are always too new for the timestamp check. So retain the project cache location, and before compiling take a snapshot of every regular file below a declared `o/<digest>` include directory. Read at most 10,000 files and 64 MiB per compile.
+
+Require the same bytes in the same file afterwards and on each hit. A digest-shaped directory alone confers no trust. Files over the limit and anything behind a symlink stay on the timestamp check. [ccodecheck](../../scripts/ccodecheck/main.go) requires a hit after a clean build for a header in a subdirectory and for the installed headers of a linked library.
 
 Use a harmless unrelated path in unit and compiler tests. Change its contents and require a hit. Edit the included header, shadow it beside the source and in an earlier include directory, and require misses with the expected program output. Check ambiguous input, restoration after undo and the pinned public survey. Compare dependency counts and scanner cost with version 2.
 
