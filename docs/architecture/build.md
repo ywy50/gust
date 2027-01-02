@@ -77,7 +77,7 @@ Gust discovers C headers and libraries from compiler reports and linker output, 
 
 This observation path runs on the client. See [zig-c-code.md](../designs/zig-c-code.md) for exclusions and [ccodecheck](../../scripts/ccodecheck/main.go) for syscall-trace validation.
 
-For [portable C objects](../designs/zig-workers.md#first-worker-route-for-zig-c-objects), Gust hashes project C inputs into `gust-zig-c-object-v2`, or `gust-zig-c-object-search-v1` when the compile uses `-I`, with the existing Zig inputs and a second fingerprint covering the complete Zig library. Workers check that fingerprint before looking up an action or requesting files. Each job replans the staged inputs and validates the compiler report. Absolute C input names in verified replies become relative to the working directory before caching. The client rechecks sources on hits and misses.
+For [C code that a worker can compile](../designs/zig-workers.md#whole-programs-and-ordinary-c-sources), [portable.go](../../internal/zig/portable.go) finds every project file that any header name could select. Gust hashes those files into `gust-zig-c-v3` with the existing Zig inputs and a second fingerprint covering the complete Zig library. Workers check that fingerprint before looking up an action or requesting files. Each job replans the staged inputs and validates the compiler report. Absolute C input names in verified replies become relative to the working directory before caching. The client rechecks sources on hits and misses.
 
 ### C header translation
 

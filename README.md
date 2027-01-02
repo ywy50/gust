@@ -231,7 +231,7 @@ Wrap an entire interactive session with `gust bash` or `gust zsh`.
 | Dispatch Zig, Rust, C, C++ to workers | ✓ | | |
 | Act as a worker | ✓ | | |
 
-Tested on **Zig 0.17.1 and 0.16.0**. Other 0.16/0.17 releases are accepted and other versions pass through uncached. Cross-compilation works locally and on workers, including [selected stripped C objects](docs/designs/zig-workers.md#first-worker-route-for-zig-c-objects) for explicit Linux musl targets. Other Zig builds with C code compile locally and restore in the same directory because debug information can contain paths.
+Tested on **Zig 0.17.1 and 0.16.0**. Other 0.16/0.17 releases are accepted and other versions pass through uncached. Cross-compilation works locally and on workers, including [stripped programs with C code](docs/designs/zig-workers.md#whole-programs-and-ordinary-c-sources) for explicit Linux musl targets. Other Zig builds with C code compile locally and restore in the same directory because debug information can contain paths.
 
 Full test suites run on Linux x86-64; other platforms run startup checks per release. Build from source with `make install` (Go 1.27.5).
 

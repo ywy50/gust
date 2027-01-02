@@ -56,6 +56,21 @@ Tested both installed compilers with `zig build-obj` and a stripped `aarch64-lin
 
 Checked on Linux x86-64 on 2027-01-01. [GCC's search order](https://gcc.gnu.org/onlinedocs/cpp/Search-Path.html) considers the includer first for quotes and then `-I` directories in order. Zig 0.16.0 and 0.17.1 produced identical stripped ReleaseSmall AArch64 musl objects for absolute and project-relative spellings of two project directories (`-I first -Ilast`). Adding a different header under `first` changed both compilers' outputs with fresh local caches. This experiment used literal project headers only. A bundled header can have further includes subject to project shadowing.
 
+## Archive members of C libraries
+
+Checked on Linux x86-64 on 2027-01-03. A static library built from C sources names each member `.zig-cache/o/<digest>/file.o`. I built the same stripped ReleaseSmall AArch64 musl library in two directories with equal relative cache paths.
+
+| Compiler | C sources given as | Member digests in the two directories |
+| --- | --- | --- |
+| Zig 0.17.1 | Relative paths, with or without `-I` | Different |
+| Zig 0.17.1 | Absolute paths | Different |
+| Zig 0.16.0 | Relative paths | Equal |
+| Zig 0.16.0 | Absolute paths, as its build system passes them | Different |
+
+The digest decides the member name, so two checkouts of one project already produce different archives with plain Zig. Another machine would have to know the absolute directory to match.
+
+Programs have no such names. Two C files linked with `-target aarch64-linux-musl -fstrip` gave equal ReleaseFast and ReleaseSmall executables in both directories and for relative and absolute source paths, on both compilers. Debug executables differed.
+
 ## Quoted macro includes
 
 Checked on Linux x86-64 on 2027-01-01. The [libffi survey](../reports/zig-survey.md#a-separate-local-recompile) exposed an ordinary string in the system `paths.h`, included by `mntent.h`. The old scanner selected every quoted string on lines containing `#` or `%`. The header defines a log path but never includes it. Inspecting the header suffices to establish this distinction.

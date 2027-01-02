@@ -112,7 +112,15 @@ make build
 scripts/headless.sh go run ./scripts/fleetcheck --c-objects
 ```
 
-The generated project builds stripped AArch64 Linux musl objects at four-way concurrency. It mixes Zig and C, includes a bundled header and a project header, and uses a numeric macro. Every object must match plain Zig byte for byte. Each selected worker must serve at least one initial action. A clean client rebuild must hit every action, then editing the header must invalidate only its consumer. A direct x86-64 musl compile checks a second client gets a worker hit with no source upload. An explicit include directory stays local, and removing a required header must reproduce Zig's diagnostic. No foreign output runs.
+The generated project builds stripped AArch64 Linux musl objects at four-way concurrency. It mixes Zig and C, includes a bundled header and a project header, and uses a numeric macro. Every object must match plain Zig byte for byte. Each selected worker must serve at least one initial action. A clean client rebuild must hit every action, then editing the header must invalidate only its consumer. A direct x86-64 musl compile checks a second client gets a worker hit with no source upload. A library search directory stays local. After removing a required header the worker's failure must lead to one retry on the client and Zig's own diagnostic. No foreign output runs.
+
+The [program test](../../scripts/fleetcheck/clink_test.go) links a whole program from C, assembly, Zig and a static library on a simulated worker. It compares the bytes with plain Zig after each edited, added and removed header, and searches the worker's files for the project directory.
+
+```sh
+for z in zig zig16; do
+    scripts/headless.sh env GUST_TEST_ZIG="$z" go test ./scripts/fleetcheck -run '^TestPortableCLink$' -count=1 -v || exit 1
+done
+```
 
 For live placement use the [enrolled sessions](#check-enrolled-sortie-workers) above. To compare with the previous client-only route, install Gust 0.10.0 into an isolated directory and pass its path with `--baseline`.
 

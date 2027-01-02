@@ -16,9 +16,11 @@ type Sources struct {
 
 	// Cache is Gust's own directory. It remembers the library's fingerprint.
 	Cache string
-	full  sync.Once
-	id    string
-	idErr error
+	// worker is set where the client's home directory is unknown.
+	worker bool
+	full   sync.Once
+	id     string
+	idErr  error
 }
 
 // library identifies the whole Zig library. Only programs with C code need

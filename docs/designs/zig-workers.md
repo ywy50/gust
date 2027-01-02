@@ -75,6 +75,33 @@ Ship only the selected files. Include the ordered arguments and selected paths a
 
 Compare real objects with plain Zig on both versions. Assert worker placement, replay, a selected header edit, newly shadowing headers and fallback. Keep foreign binaries compile-only.
 
+#### Whole programs and ordinary C sources
+
+The two routes above refuse almost every real C file, because they stop at the first comment, `#if` or `#include <stdio.h>`. Replace their scan with the client's [header rules](zig-c-code.md#header-operands), applied before the compile.
+
+**Accept** `build-obj`, `build-exe` and `build-lib -dynamic` with C or assembly sources, project static libraries and objects, bundled libc headers, and every kind of include option, per file or per module. The target must still be `x86_64-linux-musl` or `aarch64-linux-musl`. Every module must be stripped and built in a release mode.
+
+**Stage every candidate.** Ignore conditions. For each header name in any file, look beside the includer, in every project search directory and in Zig's own directories for the target. Scan and stage every project file found this way. A name that finds nothing on the client finds nothing in the staged tree, so `__has_include`, `#include_next` and the search order give the same answer on both machines.
+
+**Scan Zig's headers too.** Their bytes are in the library fingerprint, but they can include a name that the project defines. Refuse a compiler report that names a library header outside the scanned directories.
+
+**Keep local paths local.** Make every path argument relative. Keep the action on the client if an input or macro contains the project, toolchain, cache or home directory. Do the same if the command used absolute paths and a source can store its own name, through `__FILE__` or an active `assert`.
+
+**Directories.** `"../shared.h"` passes through the search directory first. If nothing is staged there, send the directory's name so the worker creates it.
+
+**Key.** Hash the arguments, all candidates and these directories under `gust-zig-c-v3`. Plan again on every build, so a new candidate changes the key without notes. Check absent candidates once more before publishing or restoring.
+
+**What stays on the client**
+
+| Case | Why |
+| --- | --- |
+| Static libraries with C code | Zig names each archive member after a digest. In 0.17.1 it [depends on the project's absolute directory](../research/zig-c-inputs.md#archive-members-of-c-libraries), so a worker cannot produce the same bytes |
+| Debug builds and debug information | They store absolute source paths |
+| C++ | Its headers and runtime library have no worker check yet |
+| Native and glibc targets, `-L`, system libraries | They use this computer's files or an unchecked libc |
+
+Check a program with conditionals, a macro include, bundled headers, assembly, Zig and a static library on a simulated worker with both Zig versions. Require plain Zig's bytes after an edit, a shadowing header, one that shadows a bundled header's own include, and a removal. Require a client hit for each repeat. Search the worker's files for the project directory.
+
 ### 3. System libraries
 Hash Zig-reported system libs in client cache only (never send to or trust worker copies).
 

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,6 +25,8 @@ type Action struct {
 	SourceDateEpoch string `json:",omitempty"`
 	// CLibrary identifies the full Zig distribution for portable C objects.
 	CLibrary string `json:",omitempty"`
+	// Dirs are empty directories that a "../" header name passes through.
+	Dirs []string `json:",omitempty"`
 	// EmbedConcat is set when the action uses concatenated @embedFile paths.
 	// Omitempty keeps keys for ordinary literal paths unchanged.
 	EmbedConcat bool `json:",omitempty"`
@@ -34,10 +35,8 @@ type Action struct {
 func (a Action) Key() string {
 	data, _ := json.Marshal(a)
 	if a.CLibrary != "" {
-		if slices.ContainsFunc(a.Args, func(arg string) bool { return strings.HasPrefix(arg, "-I") }) {
-			return store.Sum(append([]byte("gust-zig-c-object-search-v1\x00"), data...))
-		}
-		return store.Sum(append([]byte("gust-zig-c-object-v2\x00"), data...))
+		// Earlier keys listed only the chosen headers, not every candidate.
+		return store.Sum(append([]byte("gust-zig-c-v3\x00"), data...))
 	}
 	// Previous worker archives may contain absolute, per-job member paths.
 	if len(a.Args) != 0 && a.Args[0] == "build-lib" {
@@ -129,7 +128,15 @@ func (shared *Sources) PlanCObject(t Tool, a Action, dir string) (Plan, error) {
 	if err := shared.CheckCLibrary(t, a); err != nil {
 		return Plan{}, err
 	}
-	job := &Sources{Cache: shared.Cache}
+	for _, name := range a.Dirs {
+		if !safePath(name) {
+			return Plan{}, errors.New("invalid C directory")
+		}
+		if err := os.MkdirAll(filepath.Join(dir, name), 0700); err != nil {
+			return Plan{}, err
+		}
+	}
+	job := &Sources{Cache: shared.Cache, worker: true}
 	job.full.Do(func() { job.id = a.CLibrary })
 	return job.plan(t, a.ToolID, dir, append(slices.Clone(a.Args), "--listen=-"), true, a.SourceDateEpoch)
 }
@@ -406,7 +413,7 @@ func (shared *Sources) plan(t Tool, id, dir string, args []string, listen bool, 
 	if err == nil && p.Foreign != nil {
 		err = p.finishForeign(t, shared)
 		if err == nil {
-			if err := p.tryCObject(id, src); err != nil {
+			if err := p.portable(t, id, src); err != nil {
 				p.ClientOnly = err.Error()
 			}
 		}
@@ -483,7 +490,7 @@ func (a Action) CheckInputs(r Report, dir, cache string) error {
 		path := input[1:]
 		switch input[0] {
 		case 2:
-			if !inToolchain(path) && !(a.CLibrary != "" && fs.ValidPath(path) && strings.HasPrefix(path, "libc/include/")) {
+			if !inToolchain(path) && !a.cHeader(path) {
 				return fmt.Errorf("unverified Zig library input %q", path)
 			}
 			continue

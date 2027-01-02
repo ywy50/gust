@@ -41,7 +41,7 @@ In summaries, `workers_requested: 0` confirms no worker reservation. A positive 
 
 For portable Zig, `remote` with `cached=true` and `discovered=true` confirms a verified result found through the [directory](../../docs/designs/result-index.md). Check `worker` and zero `sent_bytes`. An ordinary worker submission can hit without `discovered`. In the [JSON summary](../../docs/contracts/cli.md), compare `result_lookups`, `result_fetches`, `result_misses` and `result_hits`. Count directory traffic separately with `directory_requests`, `directory_sent_bytes` and `directory_received_bytes`. A missing or damaged copy can trigger another fetch. Verify which worker returned the result.
 
-Zig workers can compile stripped release-mode C objects for explicit x86-64 and AArch64 Linux musl targets. Host C dependencies, custom search paths and complex preprocessing remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
+Zig workers can compile and link stripped release-mode programs, dynamic libraries and objects with C code for explicit x86-64 and AArch64 Linux musl targets. Static C libraries, C++, debug builds and system libraries remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
 
 For a Zig step with C code that never reaches a worker, read `client_only` on its `hit` or `local` event. It gives the reason.
 
