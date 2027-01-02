@@ -94,7 +94,11 @@ func (p Plan) CompileForeign(ctx context.Context, t Tool, s *store.Store) (resul
 		}
 	}
 	facts, doubt = p.Observe(t, report, log, started, before)
-	result.Files, err = s.Capture(filepath.Join(p.Cache, "o", report.Digest))
+	dir := filepath.Join(p.Cache, "o", report.Digest)
+	if err := p.publicNames(dir); err != nil {
+		return result, nil, nil, err
+	}
+	result.Files, err = s.Capture(dir)
 	return result, facts, doubt, err
 }
 

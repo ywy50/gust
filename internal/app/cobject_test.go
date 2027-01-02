@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -282,5 +283,55 @@ func TestCObjectRejectsStaleHit(t *testing.T) {
 	}
 	if _, _, err := b.compile(p); !os.IsNotExist(err) {
 		t.Fatal("expected private cache failure", err)
+	}
+}
+
+// A static library names its objects after the compiler cache. The private
+// cache that Gust uses on a miss must not show up there.
+func TestStaticCLibrary(t *testing.T) {
+	zig := setupCObject(t)
+	for name, data := range map[string]string{
+		"one.c": "#include \"one.h\"\nint one(void) {return ONE;}\n", "one.h": "#define ONE 1\n", "second.c": "int two(void) {return 2;}\n",
+	} {
+		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cache := range []string{".zig-cache", filepath.Join(here, "deep/er/cache"), filepath.Join(t.TempDir(), "outside")} {
+		for _, target := range []string{"native", "aarch64-linux-musl"} {
+			args := []string{"build-lib", "one.c", "second.c", "-target", target, "-OReleaseSmall", "-fstrip", "-lc", "--name", "both", "--cache-dir", cache, "-femit-bin=libboth.a"}
+			library := func() []byte {
+				t.Helper()
+				out, err := os.ReadFile("libboth.a")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := errors.Join(os.Remove("libboth.a"), os.RemoveAll(cache)); err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			if out, err := exec.CommandContext(t.Context(), zig, args...).CombinedOutput(); err != nil {
+				t.Fatal(err, string(out))
+			}
+			want := library()
+			for hits := range int64(2) {
+				b := &build{ctx: t.Context(), opts: options{local: true, trace: true}}
+				if code, err := b.start(zig, args); code != 0 || err != nil {
+					t.Fatal(code, err)
+				}
+				if b.hits.Load() != hits || b.local.Load() != 1-hits {
+					t.Fatalf("%s %s: wanted %d hits, got %d", cache, target, hits, b.hits.Load())
+				}
+				if got := library(); !bytes.Equal(got, want) {
+					t.Fatalf("%s %s: library differs from plain Zig\n%.300q\n%.300q", cache, target, got, want)
+				}
+			}
+		}
 	}
 }

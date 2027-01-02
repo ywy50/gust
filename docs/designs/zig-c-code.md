@@ -40,6 +40,16 @@ For project `#if` and `#elif`, follow the identifiers through their possible rep
 
 After a Gust miss, [Zig's own cache can still select the old object](../research/zig-c-inputs.md#a-shadow-with-zigs-cache-retained). Extend the portable C object's fresh local compiler cache to actions compiling C, C++ or assembly on the client. Preserve the global cache, source arguments, include paths and link arguments. Stage captured outputs in the requested cache before replying. Leave links without source inputs and the existing translation isolation unchanged. Verify retained-cache shadowing against a fresh plain object and a subsequent Gust hit.
 
+#### Names in static libraries
+
+Zig names each object in a static library after its path in the local cache, such as `.zig-cache/o/<digest>/add.o`. The digest does not depend on where the cache is. With the private cache above, the library would name a random directory of this computer.
+
+Before capturing the outputs, replace that directory with the requested cache in the archive's name table and [move the offsets](../../internal/zig/archive.go) that follow it. The result must equal a plain build byte for byte. Only the GNU format, which Zig writes for ELF targets, is supported. Leave any other static library to Zig, and any output that still names the private cache. The request key of a static library includes the cache directory, because the names contain it. Client keys move to version 5, because version 4 stored libraries that named the private cache.
+
+[TestStaticCLibrary](../../internal/app/cobject_test.go) compares native and AArch64 libraries with plain Zig, for cache directories inside and outside the project.
+
+#### Generated configuration headers
+
 Retain the project cache location for `addConfigHeader`. Before compiling, snapshot a single regular `.h` in a declared `o/<digest>` include directory within bounded reads. Require the same content afterwards and on each hit. A digest-shaped directory alone confers no trust. Keep ambiguous, oversized or symlinked layouts on the ordinary timestamp checks.
 
 Use a harmless unrelated path in unit and compiler tests. Change its contents and require a hit. Edit the included header, shadow it beside the source and in an earlier include directory, and require misses with the expected program output. Check ambiguous input, restoration after undo and the pinned public survey. Compare dependency counts and scanner cost with version 2.
