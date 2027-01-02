@@ -76,6 +76,15 @@ func TestConfigEnrollment(t *testing.T) {
 	if got, err := Load("", ""); err != nil || !reflect.DeepEqual(got, saved) {
 		t.Fatalf("saved config: %+v, %v", got, err)
 	}
+	if err := os.Chmod("private/pool.json", 0666); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load("", ""); err == nil {
+		t.Fatal("loaded a world-writable worker config")
+	}
+	if err := os.Chmod("private/pool.json", 0600); err != nil {
+		t.Fatal(err)
+	}
 	// A replacement fleet does not inherit an unrelated saved gateway.
 	if got, err := Load("gust-only", ""); err != nil || !reflect.DeepEqual(got, Config{Workers: []string{"gust-only"}}) {
 		t.Fatalf("unsaved worker override: %+v, %v", got, err)

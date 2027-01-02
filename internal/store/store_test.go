@@ -20,6 +20,29 @@ func newStore(t *testing.T) *Store {
 	return s
 }
 
+func TestOpenRejectsSharedDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(dir); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("cache directory mode: %v %v", info, err)
+	}
+	if err := os.Chmod(filepath.Join(s.Dir, "tmp"), 0777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(filepath.Join(s.Dir, "tmp")); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("temporary directory mode: %v %v", info, err)
+	}
+}
+
 func TestRoundTrip(t *testing.T) {
 	s := newStore(t)
 	key := Sum([]byte("compiler action"))

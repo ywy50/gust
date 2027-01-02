@@ -2,6 +2,7 @@
 package gocompile
 
 import (
+	"bytes"
 	"debug/elf"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gust/internal/compiler"
@@ -108,7 +110,77 @@ func (a Action) Validate(id string) error {
 		(a.Tool == "asm" && a.AssemblyHeader) {
 		return ErrLocal
 	}
-	return store.Validate(a.Files)
+	if err := store.Validate(a.Files); err != nil {
+		return err
+	}
+	return a.checkConfig()
+}
+
+// checkConfig rejects import and embed paths the planner would never emit.
+// The worker writes these files into the sandbox; a host path would otherwise
+// be a request to read undeclared worker files if isolation failed.
+func (a Action) checkConfig() error {
+	have := make(map[string]bool, len(a.Files))
+	for _, f := range a.Files {
+		have[f.Path] = true
+	}
+	for line := range strings.SplitSeq(a.Imports, "\n") {
+		if line == "" {
+			continue
+		}
+		field, value, ok := strings.Cut(line, "=")
+		kind, pkg, _ := strings.Cut(field, " ")
+		if !ok || !logical(pkg) {
+			return ErrLocal
+		}
+		switch kind {
+		case "packagefile":
+			name, ok := strings.CutPrefix(value, "/")
+			if !ok || !stagedIndex(name, "exports/") || !have[name] {
+				return ErrLocal
+			}
+		case "importmap":
+			if !logical(value) {
+				return ErrLocal
+			}
+		default:
+			return ErrLocal
+		}
+	}
+	if a.Embeds == "" {
+		return nil
+	}
+	var embed struct {
+		Patterns map[string][]string
+		Files    map[string]string
+	}
+	dec := json.NewDecoder(bytes.NewReader([]byte(a.Embeds)))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&embed) != nil || len(embed.Files) == 0 {
+		return ErrLocal
+	}
+	for key, value := range embed.Files {
+		name, ok := strings.CutPrefix(value, "/")
+		if !logical(key) || !ok || !stagedIndex(name, "embeds/") || !have[name] {
+			return ErrLocal
+		}
+	}
+	for key, patterns := range embed.Patterns {
+		if !logical(key) {
+			return ErrLocal
+		}
+		for _, pattern := range patterns {
+			if pattern == "" || strings.ContainsAny(pattern, "\\\n\x00") {
+				return ErrLocal
+			}
+		}
+	}
+	return nil
+}
+
+func stagedIndex(path, prefix string) bool {
+	n, err := strconv.Atoi(strings.TrimPrefix(path, prefix))
+	return err == nil && n >= 0 && path == prefix+strconv.Itoa(n)
 }
 
 func logical(path string) bool {

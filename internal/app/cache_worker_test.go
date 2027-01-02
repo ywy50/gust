@@ -174,7 +174,13 @@ exec sh -c "$last"
 	if err := os.Chmod(remote.Dir, 0777); err != nil {
 		t.Fatal(err)
 	}
-	fail("internal")
+	output.Reset()
+	if _, err := cacheCommand(ctx, options{}, p, &output); err != nil {
+		t.Fatalf("repair world-writable worker cache: %v", err)
+	}
+	if info, err := os.Lstat(remote.Dir); err != nil || info.Mode().Perm() != 0700 {
+		t.Fatalf("worker cache mode after repair: %v %v", info, err)
+	}
 	// Simulate a provider that starts a relay instead of a worker. The
 	// cache stream must fail before sending any maintenance command.
 	write("sortie", "#!/bin/sh\necho GUST-HAVE\nexec \"$GUST_WORKER_BIN\" __relay\n")

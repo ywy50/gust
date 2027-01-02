@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"gust/internal/store"
@@ -129,10 +130,18 @@ func enrollment() (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	data, err := os.ReadFile(path)
+	st, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return c, nil
 	}
+	if err != nil {
+		return c, err
+	}
+	owner, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || !st.Mode().IsRegular() || int(owner.Uid) != os.Getuid() || st.Mode().Perm()&0022 != 0 {
+		return c, errors.New("worker config must be a regular file writable only by its owner")
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return c, err
 	}

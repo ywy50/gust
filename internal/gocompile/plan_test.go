@@ -55,6 +55,20 @@ func TestPackageInputs(t *testing.T) {
 	if key != plan() {
 		t.Fatal("unstable package key")
 	}
+	p, err := cfg.Plan("/tools/compile", id, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := p.Action
+	bad.Imports = "packagefile bar=/etc/passwd\n"
+	if bad.Validate(id) == nil {
+		t.Fatal("accepted an undeclared import path")
+	}
+	bad = p.Action
+	bad.Embeds = `{"Files":{"asset":"/etc/passwd"}}`
+	if bad.Validate(id) == nil {
+		t.Fatal("accepted an undeclared embed path")
+	}
 	for _, name := range []string{"main.go", "asset", "word.a"} {
 		write(name, "updated")
 		if next := plan(); next == key {
@@ -105,7 +119,7 @@ func TestPackageInputs(t *testing.T) {
 	if err := os.WriteFile(abi, []byte("symbols"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := cfg.Plan("/tools/compile", id, mixed)
+	p, err = cfg.Plan("/tools/compile", id, mixed)
 	if err != nil || !slices.Contains(p.Action.command(), "-asmhdr") {
 		t.Fatalf("missing assembly header: %v", err)
 	}

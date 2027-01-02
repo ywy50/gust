@@ -71,12 +71,37 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := secureDir(abs); err != nil {
+		return nil, err
+	}
 	for _, part := range []string{"actions", "blobs", "tmp"} {
-		if err := os.MkdirAll(filepath.Join(abs, part), 0700); err != nil {
+		if err := secureDir(filepath.Join(abs, part)); err != nil {
 			return nil, err
 		}
 	}
 	return &Store{Dir: abs}, nil
+}
+
+// secureDir creates path if needed, then refuses a cache another user owns
+// and strips group and other access from a directory this user owns.
+func secureDir(path string) error {
+	if err := os.MkdirAll(path, 0700); err != nil {
+		return err
+	}
+	st, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	owner, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || !st.IsDir() || int(owner.Uid) != os.Getuid() {
+		return fmt.Errorf("%s is not a private directory", path)
+	}
+	if st.Mode().Perm()&0077 != 0 {
+		if err := os.Chmod(path, 0700); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func Sum(data []byte) string {
