@@ -69,7 +69,7 @@ func (s *Sources) read(full, name string, info fs.FileInfo) (store.File, []depen
 	if err != nil {
 		return store.File{}, nil, err
 	}
-	file := store.File{Path: name, Hash: store.Sum(data), Size: int64(len(data))}
+	file := store.File{Path: name, Hash: store.Sum(data), Size: int64(len(data)), Exec: info.Mode()&0111 != 0}
 	var deps []dependency
 	err = imports(data, func(d dependency) error {
 		deps = append(deps, d)

@@ -331,7 +331,7 @@ func (pl *Planner) fact(path string) (fact, error) {
 	}
 	f := inspect(data)
 	f.stamp, f.settled = stamp, stamp.SettledAt(read)
-	f.file = store.File{Path: strings.TrimPrefix(path, "/"), Hash: store.Sum(data), Size: int64(len(data))}
+	f.file = store.File{Path: strings.TrimPrefix(path, "/"), Hash: store.Sum(data), Size: int64(len(data)), Exec: info.Mode()&0111 != 0}
 	pl.mu.Lock()
 	if pl.facts == nil {
 		pl.facts = make(map[string]fact)

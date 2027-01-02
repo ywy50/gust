@@ -204,7 +204,7 @@ func Parse(args []string) (Invocation, error) {
 				return p, errors.New("unsupported code generation option")
 			}
 			key += option
-		case "--cfg", "--check-cfg", "--force-warn", "--allow", "--warn", "--deny", "--forbid",
+		case "--cfg", "--check-cfg", "--cap-lints", "--force-warn", "--allow", "--warn", "--deny", "--forbid",
 			"--remap-path-prefix", "-A", "-W", "-D", "-F":
 			continue
 		}
