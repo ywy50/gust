@@ -353,7 +353,7 @@ func TestProcessClosesStdinWhenStdoutPipeFails(t *testing.T) {
 
 func openDescriptors(t *testing.T) int {
 	t.Helper()
-	entries, err := os.ReadDir("/proc/self/fd")
+	entries, err := os.ReadDir("/dev/fd")
 	if err != nil {
 		t.Fatal(err)
 	}
