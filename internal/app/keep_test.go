@@ -268,7 +268,7 @@ func followEdits(t *testing.T, p *zigProject, gust string, remote func(t *testin
 			if after := stored(t, p); step.event == "kept" && !slices.Equal(before, after) {
 				t.Errorf("Gust's store changed: %q", after)
 			}
-			if step.event == "kept" {
+			if step.event == "kept" && remote == nil {
 				running := processes(t, p.root, "-fincremental")
 				if len(running) < 2 {
 					t.Errorf("kept compilers: %v", running)

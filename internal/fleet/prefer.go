@@ -68,7 +68,15 @@ func (p *Pool) doPreferred(name string, files []store.File, submit func(*worker.
 	w = p.reserve(inputs, first, false)
 	p.mu.Unlock()
 	if w == nil {
-		return done, err
+		// The others can be full for a moment.
+		var failed error
+		if w, failed = p.take(inputs); failed != nil {
+			return done, err
+		}
+		if w.host == first {
+			p.release(w, nil, nil, nil)
+			return done, err
+		}
 	}
 	retry(done.Worker, err)
 	return p.runRemote(p.ctx, w, inputs, submit)

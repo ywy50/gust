@@ -82,18 +82,19 @@ func outputs(t *testing.T, p *zigProject, worker string) (actions, large int) {
 	return actions, large
 }
 
-func TestWorkerStateFollowsEdits(t *testing.T) {
-	p, gust := newStateProject(t, "gust-a")
-	full, updates := 0, 0
-	followEdits(t, p, gust, func(t *testing.T, e event) {
-		if e.Worker != "gust-a" {
-			t.Errorf("wrong machine: %+v", e)
+// reusesState checks placement, reuse and transfer of each edit.
+func reusesState(updates *int) func(*testing.T, event) {
+	full, machine := 0, map[string]string{}
+	return func(t *testing.T, e event) {
+		if e.Worker == "" || machine[e.Name] != "" && e.Worker != machine[e.Name] {
+			t.Errorf("wrong machine, was %s: %+v", machine[e.Name], e)
 		}
+		machine[e.Name] = e.Worker
 		if strings.HasPrefix(e.Reason, "started") {
 			full = bytesRead(t, e)
 		}
 		if strings.HasPrefix(e.Reason, "updated") {
-			updates++
+			*updates++
 			if read := bytesRead(t, e); read*10 > full {
 				t.Errorf("read %d bytes, and %d for the full compile", read, full)
 			}
@@ -101,6 +102,21 @@ func TestWorkerStateFollowsEdits(t *testing.T) {
 				t.Errorf("transfer: %+v", e)
 			}
 		}
+	}
+}
+
+func TestWorkerStateFollowsEdits(t *testing.T) {
+	p, gust := newStateProject(t, "gust-a")
+	updates := 0
+	check := reusesState(&updates)
+	var running []int
+	followEdits(t, p, gust, func(t *testing.T, e event) {
+		check(t, e)
+		now := processes(t, p.root, "-fincremental")
+		if strings.HasPrefix(e.Reason, "updated") && !slices.Equal(now, running) {
+			t.Errorf("processes %v became %v", running, now)
+		}
+		running = now
 	})
 	if updates < 15 {
 		t.Errorf("only %d updates", updates)
@@ -299,5 +315,37 @@ func TestWorkerStateIsPrivateAndEnds(t *testing.T) {
 		if left, _ := filepath.Glob(filepath.Join(p.root, pattern)); len(left) != 0 {
 			t.Errorf("left %q", left)
 		}
+	}
+}
+
+// TestWorkerStateLive repeats the edits on enrolled machines. Name a worker
+// file of its own in GUST_TEST_STATE_CONFIG. It keeps its session open only
+// for the test.
+func TestWorkerStateLive(t *testing.T) {
+	config := os.Getenv("GUST_TEST_STATE_CONFIG")
+	if config == "" {
+		t.Skip("set GUST_TEST_STATE_CONFIG to a worker file")
+	}
+	p, gust := newKeepProject(t)
+	run, err := os.MkdirTemp("", "zws-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(run)
+	p.env = slices.DeleteFunc(p.env, func(s string) bool { return strings.HasPrefix(s, "GUST_WORKERS=") || strings.HasPrefix(s, "HOME=") })
+	p.env = append(p.env, "HOME="+os.Getenv("HOME"), "SSH_AUTH_SOCK="+os.Getenv("SSH_AUTH_SOCK"), "XDG_RUNTIME_DIR="+run,
+		"GUST_CONFIG="+config, "GUST_KEEPALIVE=5m", "GUST_ZIG_KEEP=5m", "GUST_ROUTE=remote", "GUST_WORKER_BIN="+gust)
+	defer func() {
+		out, err := p.command(gust, "workers", "disconnect").CombinedOutput()
+		t.Logf("%s%v", out, err)
+	}()
+	updates := 0
+	check := reusesState(&updates)
+	followEdits(t, p, gust, func(t *testing.T, e event) {
+		t.Logf("%s on %s: %s, sent %d, received %d of %d bytes", e.Name, e.Worker, e.Reason, e.WireSent, e.WireReceived, e.Received)
+		check(t, e)
+	})
+	if updates < 15 {
+		t.Errorf("only %d updates", updates)
 	}
 }
