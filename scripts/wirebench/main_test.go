@@ -24,8 +24,8 @@ func TestScenarioFinalize(t *testing.T) {
 
 func TestHelpOutput(t *testing.T) {
 	var buf bytes.Buffer
-	_ = run([]string{"--help"}, &buf)
-	if !bytes.Contains(buf.Bytes(), []byte("scripts/wirebench")) {
-		t.Fatalf("unexpected help: %q", buf.String())
+	err := run([]string{"--help"}, &buf)
+	if err == nil || !bytes.Contains(buf.Bytes(), []byte("scripts/wirebench")) {
+		t.Fatalf("unexpected help: %v %q", err, buf.String())
 	}
 }

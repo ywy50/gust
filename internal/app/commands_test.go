@@ -163,7 +163,7 @@ func TestSizes(t *testing.T) {
 			t.Errorf("accepted %q", text)
 		}
 	}
-	if formatSize(0) != "0 B" || formatSize(1023) != "1023 B" || formatSize(1024) != "1.0 KiB" || formatSize(1536) != "1.5 KiB" || formatSize(1_048_575) != "1.0 MiB" || formatSize(1_048_576) != "1.0 MiB" {
+	if formatSize(0) != "0 B" || formatSize(1023) != "1023 B" || formatSize(1024) != "1.0 KiB" || formatSize(1536) != "1.5 KiB" || formatSize(1_048_575) != "1.0 MiB" || formatSize(1_048_576) != "1.0 MiB" || formatSize(1<<30) != "1.0 GiB" || formatSize(1<<40) != "1.0 TiB" {
 		t.Error("unexpected formatting")
 	}
 }
@@ -394,19 +394,40 @@ func TestSchema(t *testing.T) {
 		return d, json.Unmarshal(out.Bytes(), &d)
 	}
 	d, err := show()
-	if err != nil || len(d.Commands) != len(commands) || d.Version != "1.2.3" {
-		t.Fatal(len(d.Commands), err)
+	if err != nil || d.SchemaVersion != schemaVersion || d.Name != "gust" || d.Version != "1.2.3" || len(d.Commands) != len(commands) {
+		t.Fatal(d.SchemaVersion, d.Name, d.Version, len(d.Commands), err)
+	}
+	for i, c := range commands {
+		if d.Commands[i].Name != c.name {
+			t.Fatalf("command %d: %q, want %q", i, d.Commands[i].Name, c.name)
+		}
 	}
 	for _, c := range d.Commands {
 		if c.OutputKind == "data" && c.Name != "schema" && len(c.Fields) == 0 {
 			t.Errorf("%s does not describe its result", c.Name)
 		}
 	}
-	if d, err := show("cache"); err != nil || len(d.Commands) != 4 {
-		t.Fatal(d.Commands, err)
+	cache, err := show("cache")
+	if err != nil || len(cache.Commands) != 4 {
+		t.Fatal(cache.Commands, err)
 	}
-	if d, err := show("cache", "prune"); err != nil || len(d.Commands) != 1 || len(d.Commands[0].Args) != 4 {
-		t.Fatal(d.Commands, err)
+	for i, name := range []string{"cache stats", "cache verify", "cache prune", "cache clear"} {
+		if cache.Commands[i].Name != name {
+			t.Fatalf("cache command %d: %q, want %q", i, cache.Commands[i].Name, name)
+		}
+	}
+	prune, err := show("cache", "prune")
+	if err != nil || len(prune.Commands) != 1 || prune.Commands[0].Name != "cache prune" {
+		t.Fatal(prune.Commands, err)
+	}
+	wantArgs := []string{"--max-size", "--worker", "--dry-run", "--json"}
+	if len(prune.Commands[0].Args) != len(wantArgs) {
+		t.Fatal(prune.Commands[0].Args)
+	}
+	for i, name := range wantArgs {
+		if prune.Commands[0].Args[i].Name != name {
+			t.Fatalf("prune arg %d: %q, want %q", i, prune.Commands[0].Args[i].Name, name)
+		}
 	}
 	if _, err := show("cache", "prnue"); err == nil {
 		t.Fatal("accepted an unknown command")

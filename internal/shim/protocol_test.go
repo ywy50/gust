@@ -65,6 +65,23 @@ func TestRejectPartialMessages(t *testing.T) {
 	if _, err := ReadReply(bytes.NewReader(binary.LittleEndian.AppendUint32(nil, MaxReply+1))); err == nil {
 		t.Fatal("accepted huge message")
 	}
+	if _, _, err := ReadRequest(bytes.NewReader(binary.LittleEndian.AppendUint32(nil, MaxRequest+1))); err == nil {
+		t.Fatal("accepted huge request")
+	}
+	frame := func(payload string) []byte {
+		return append(binary.LittleEndian.AppendUint32(nil, uint32(len(payload))), payload...)
+	}
+	for _, payload := range []string{"", "/tmp", "\x00zig", "/tmp\x00"} {
+		if _, _, err := ReadRequest(bytes.NewReader(frame(payload))); err == nil {
+			t.Fatalf("accepted invalid request %q", payload)
+		}
+	}
+	reply := append(binary.LittleEndian.AppendUint32(nil, 4), "abcd"...)
+	for i := 0; i < len(reply); i++ {
+		if _, err := ReadReply(bytes.NewReader(reply[:i])); err == nil {
+			t.Fatalf("accepted %d-byte reply", i)
+		}
+	}
 	var bad bytes.Buffer
 	bad.WriteByte(0)
 	if err := Reply(&bad, []byte("no")); err == nil {
@@ -117,9 +134,9 @@ func TestZigShim(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = peer.SetDeadline(time.Now().Add(3 * time.Second))
-		_, got, err := ReadRequest(peer)
-		if err != nil || !slices.Equal(got, args) {
-			t.Fatal("wrong request", err)
+		gotDir, got, err := ReadRequest(peer)
+		if err != nil || gotDir != dir || !slices.Equal(got, args) {
+			t.Fatal("wrong request", gotDir, err)
 		}
 		if err := Reply(peer, want); err != nil {
 			t.Fatal("missing acknowledgment", err)

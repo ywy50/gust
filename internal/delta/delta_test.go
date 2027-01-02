@@ -243,4 +243,17 @@ func TestPickBestBase(t *testing.T) {
 	if got := PickBestBase(target, paths); got != 2 {
 		t.Fatalf("PickBestBase = %d, want 2", got)
 	}
+	if got := PickBestBase(target, nil); got != -1 {
+		t.Fatalf("empty candidates: %d, want -1", got)
+	}
+	if got := PickBestBase(target[:8], paths); got != -1 {
+		t.Fatalf("short target: %d, want -1", got)
+	}
+	if got := PickBestBase(target, []string{paths[2], paths[0], paths[1]}); got != 0 {
+		t.Fatalf("close match first: %d, want 0", got)
+	}
+	missing := filepath.Join(dir, "missing")
+	if got := PickBestBase(target, []string{missing, paths[2]}); got != 1 {
+		t.Fatalf("skipped missing candidate: %d, want 1", got)
+	}
 }

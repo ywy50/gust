@@ -47,8 +47,12 @@ func TestCanonicalSourceDateEpoch(t *testing.T) {
 			t.Errorf("CanonicalSourceDateEpoch(%q) = (%q, %v), want (%q, nil)", raw, got, err, want)
 		}
 	}
-	if _, err := CanonicalSourceDateEpoch("bad"); !errors.Is(err, ErrInvalidEpoch) {
-		t.Fatalf("expected ErrInvalidEpoch, got %v", err)
+	for _, bad := range []string{
+		"", " ", " 100", "100 ", "100\n", "-1", "+1", "1.0", "1e3", "0x10", "abc", "9223372036854775808",
+	} {
+		if _, err := CanonicalSourceDateEpoch(bad); !errors.Is(err, ErrInvalidEpoch) {
+			t.Errorf("CanonicalSourceDateEpoch(%q) error = %v, want ErrInvalidEpoch", bad, err)
+		}
 	}
 }
 

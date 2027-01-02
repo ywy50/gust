@@ -114,6 +114,19 @@ func TestLocalOnly(t *testing.T) {
 			t.Fatal(s)
 		}
 	}
+	t.Setenv("ZIG_BUILD_RUNNER", "")
+	if err := os.Unsetenv("ZIG_BUILD_RUNNER"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{nil, {}, {"-Doptimize=ReleaseSmall"}, {"--", "--watch"}} {
+		if !BuildSupported(args) {
+			t.Fatalf("rejected supported build %q", args)
+		}
+	}
+	t.Setenv("ZIG_BUILD_RUNNER", "custom")
+	if BuildSupported(nil) {
+		t.Fatal("accepted ZIG_BUILD_RUNNER")
+	}
 }
 
 func TestExplicitCrossTarget(t *testing.T) {
