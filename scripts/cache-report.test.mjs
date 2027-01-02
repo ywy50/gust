@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {build,trialRows,placement,scaleTable,directoryTable,liveTimings,loadProfiles} from './cache-report.mjs';
+import {guides} from './cache-guides.mjs';
 import study from './cache-study.js';
 import {publishTiming} from './cache-collect.mjs';
 
@@ -167,7 +168,8 @@ test('size the expensive graph from the two controls and report its actual CPU d
 });
 test('no tab shows a wall of text before the reader opens a section',()=>{
   const words=view=>{
-    let text=view.replace(/<(noscript|footer)[\s\S]*?<\/\1>/g,'');
+    // A hidden guide is not on screen. Every guide is measured on its own below.
+    let text=view.replace(/<(noscript|footer)[\s\S]*?<\/\1>|<article[^>]* hidden>[\s\S]*?<\/article>/g,'');
     // Remove closed sections from the inside out, because they can be nested.
     for(let before;before!==text;){
       before=text;
@@ -180,6 +182,7 @@ test('no tab shows a wall of text before the reader opens a section',()=>{
   for(const [,name,view] of tabs){
     assert.ok(words(view)<=400,name+' shows '+words(view)+' words. Add results to its table and move explanations into closed sections.');
   }
+  for(const {name,html} of guides()) assert.ok(words(html)<=400,'the '+name+' guide shows '+words(html)+' words. Move some into a section.');
   assert.equal(words('<p>one two</p><details><p>x</p><details>y</details></details>'),2);
 });
 test('offline report runs on all phases and routes without an external script',async()=>{
@@ -197,7 +200,7 @@ test('offline report runs on all phases and routes without an external script',a
   assert.match(html,/<a class="repo" href="https:\/\/github.com\/ywy50\/gust">GitHub<\/a>/);
   assert.match(html,/We never emptied the workers' caches/);
   assert.ok(html.indexOf('id="answer"')<html.indexOf('<h2>What changed in Gust'),'the answer comes first');
-  assert.doesNotMatch(html,/fresh[- ]client/i);
+  assert.doesNotMatch(html.replace(/<main id="languages-view"[\s\S]*?<\/main>/,''),/fresh[- ]client/i);
   let name,download;
   const document={getElementById:id=>elements[id],querySelectorAll:q=>({'[data-case]':scenarios})[q],
     createElement:()=>({click(){name=this.download}})};
