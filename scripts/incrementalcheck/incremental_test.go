@@ -120,7 +120,10 @@ func TestIncremental(t *testing.T) {
 					missing(t, tool)
 				}
 			}
-			out, err := exec.CommandContext(t.Context(), c.version[0], c.version[1:]...).CombinedOutput()
+			version := exec.CommandContext(t.Context(), c.version[0], c.version[1:]...)
+			home := t.TempDir()
+			version.Env = append(os.Environ(), "HOME="+home, "GRADLE_USER_HOME="+home, "DOTNET_CLI_HOME="+home)
+			out, err := version.CombinedOutput()
 			if err != nil {
 				missing(t, "a working "+c.tools[0])
 			}
