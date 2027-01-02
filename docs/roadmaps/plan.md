@@ -146,7 +146,9 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 [Trial 7 rebuilds](../reports/large-programs.md#rebuilding-the-309-programs) recovered 2 of 38 original worker results before discovery and 43 of 43 with discovery. Both versions restored all 315 jobs from a retained client store. [Repeat on trial 8](../designs/sustained-compilation.md#rebuilds-after-distributed-compilation) and keep per-program suppliers, costs, misses and elapsed time visible in [Rebuilds](https://ywy50.github.io/gust/?tab=rebuilds).
 
-[Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 programs parsing 258 JSON fields each. Total plain Zig CPU cost was within 1% of 8,192 two-field parsers. Only 3 and 1 seconds passed all five CPU checks. Compare 8,192 parsers with 66 fields each next.
+[Trial 8](../reports/json-66.md) measured 8,192 parsers with 66 fields each. Mean CPU cost rose 93.23%. Workers contributed 77 and 70 programs. Neither version reached 25% or sustained simultaneous CPU use. Measure worker reuse on the same inputs. Test the effect of [the 36-job budget](../reports/json-66.md#why-8192-programs-did-not-mean-8192-simultaneous-jobs) separately from total project size.
+
+[Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 programs parsing 258 JSON fields each. Total plain Zig CPU cost was within 1% of 8,192 two-field parsers. Only 3 and 1 seconds passed all five CPU checks.
 
 [Trial 6](../reports/large-programs.md#four-records-in-one-compilation) measured 16 programs with 1,024 metrics each. Mean plain CPU time was 702.71 seconds. Neither version requested a worker.
 

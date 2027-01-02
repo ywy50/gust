@@ -674,6 +674,12 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
 <main id="caveats-view" class="wrap" hidden>
  <div id="study-costs"></div>
  <section><h2>Finding files on a rebuild also uses the network</h2><p id="rebuild-cost"></p><a href="?tab=rebuilds">Compare worker hits and rebuild times</a></section>
+ <section><h2>Searching worker caches</h2><p id="parser-cost"></p>
+  <details><summary>Which transfers count?</summary><div class="inside">
+   <p>We count requests and replies for accepted worker results and directory messages. Connection setup and discarded attempts are excluded.</p>
+   <a href="?tab=sustained&amp;trial=8#load-accounting">See the 8,192-program build and its transfer counts</a>
+  </div></details>
+ </section>
  <section><h2>When the client and workers race</h2><p id="screen-cost"></p><p id="screen-directory"></p><a href="?tab=sustained#pilot-details">See the bigger builds and results from each worker</a></section>
  <section>
   <h2>Costs found in earlier tests</h2>

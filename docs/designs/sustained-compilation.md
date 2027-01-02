@@ -79,6 +79,25 @@ do
 done
 ```
 
+### More work at the original width
+
+Trial 8 repeats the first timed project's 8,192 independent programs and small optimization with 66 fields instead of two. The [calibration](../reports/compilation-cost.md) indicated about 1.73 times as much CPU work on a second machine. Measure the actual increase on this client. The same [four routes](#measured-baselines) run on each version with new inputs, first with discovery and then before discovery. Do not alter the scheduling defaults.
+
+In the [prepared study directory](#measure-the-follow-up), run and import the initial comparison. Measure each version on the five machines and check all outputs. At least 2,048 numbered results must come from workers on each version to meet the share requirement. Keep the [simultaneous CPU requirement](#observer-evidence) independent of that count.
+
+```sh
+GUST_HEADLESS_MEMORY=12G GUST_HEADLESS_TASKS=3500 scripts/headless.sh go test -timeout 3h -count=1 -v -run '^TestInstrumentedLoad$' ./scripts/projectcheck -args -live-load="$PWD/.scratch/cache-study" -live-trial=8 -live-programs=8192 -live-fields=64
+scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study 8
+```
+
+After both initial observations pass output verification, measure the [same inputs again](#rebuilds-after-distributed-compilation) in reverse version order. The two cache states test reuse regardless of the worker share on the first build. Only the initial builds contribute to pilot qualification.
+
+```sh
+GUST_HEADLESS_MEMORY=12G GUST_HEADLESS_TASKS=3500 scripts/headless.sh go test -timeout 3h -count=1 -v -run '^TestInstrumentedLoad$' ./scripts/projectcheck -args -live-load="$PWD/.scratch/cache-study" -live-trial=8 -live-programs=8192 -live-fields=64 -repeat-cache
+scripts/headless.sh node scripts/cache-collect.mjs .scratch/cache-study 8 --replay
+make pagescheck
+```
+
 ### Fewer large programs
 
 **Do workers help when a project has fewer, more expensive programs?** Keep this comparison separate. The [older test](../research/zig-and-scheduling.md#measuring-simultaneous-compilation) used a different client limit. Use normal automatic scheduling and all 32 logical CPUs. Start with 16 independent programs parsing 66 typed JSON fields, using Zig's fast release optimization. A project narrower than the client may leave all workers idle. That is a result worth measuring.
