@@ -49,7 +49,8 @@ check:
 	scripts/headless-test.sh
 	scripts/headless.sh scripts/install-test.sh
 	scripts/hooks/require-background-test.sh
-	test -z "$$("$$( $(GO) env GOROOT )/bin/gofmt" -l cmd internal scripts docs)"
+	test -z "$$("$$( $(GO) env GOROOT )/bin/gofmt" -s -l cmd internal scripts docs examples)"
+	@if command -v zig >/dev/null; then zig fmt --check scripts internal/zig internal/shim examples; fi
 	scripts/headless.sh $(GO) mod tidy -diff
 	scripts/headless.sh $(GO) vet ./...
 	scripts/headless.sh $(GO) test -race -timeout 5m ./...

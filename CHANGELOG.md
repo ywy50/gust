@@ -23,6 +23,7 @@
 
 ### Changed
 
+- `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.
 - Zig can [find verified results on other workers](docs/guides/zig.md#will-the-next-build-go-back-to-worker-a) even with an empty client cache. Gust records successful transfers automatically, shares concurrent reads and checks the bytes again before use. JSON traces distinguish discovered copies from ordinary worker cache hits.
 - Opt-in native C and C++ links sharing a Gust cache run one at a time when Linux reports [under 4 GiB of available memory](docs/designs/linking.md#memory-pressure-on-c-and-c-links). Driver flags and linker selection stay unchanged. If the private scheduling marker makes the original command too large to start, Gust releases the slot and retries without the marker.
 - On Linux x86-64 with an empty Zig global object cache, Gust can build Zig 0.17.1's own Maker faster using Zig's self-hosted backend. Project flags and explicit runner choices are unchanged. [First-use checks](docs/cookbook/performance.md#measure-maker-without-a-project).
