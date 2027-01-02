@@ -17,6 +17,39 @@ journal.splice(4,0,snapshot);
 const publish=(events,prior='',done)=>publishRebuild(events,done,original,workload,prior,true);
 const parse=text=>inventoryTimings(text,original,workload);
 
+function measuredPair(trial){
+  const data=JSON.parse(build().match(/const data=(.*);/)[1]);
+  const {runs,profile}=data.loads.find(p=>p.profile.trial===trial);
+  const report=readFileSync('docs/reports/worker-copy-check.md','utf8')
+    .split('## The '+profile.size+'-program rebuild')[1].split('\n## ')[0];
+  return ['baseline','candidate'].map(side=>{
+    const {rows,snapshot,recovery:r}=runs.find(run=>run.side===side).inventory;
+    assert.equal(rows.length,4);
+    assert.ok(rows.every(row=>row.verified));
+    const {reuse}=rows[2];
+    assert.equal(r.available,r.served+r.local+r.remote+r.other);
+    assert.equal(r.served+r.other+r.unseen,reuse.hits);
+    assert.equal(r.copies+r.invalid+r.missing,profile.size*4);
+    assert.equal(rows[3].reuse.allHits,profile.size+6);
+    assert.equal(rows[3].reuse.activity,0);
+    assert.ok(report.includes(r.served+' of '+r.available));
+    for(const us of [snapshot.InventoryUS,...rows.map(row=>row.WallUS)]){
+      const time=us<1e6?(us/1000).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ms':(us/1e6).toFixed(3)+' seconds';
+      assert.ok(report.includes(time),time);
+    }
+    return {r,reuse,snapshot};
+  });
+}
+
+test('the 64-program baseline has a supporting hit but none of the seven verified programs came back',()=>{
+  const [a,b]=measuredPair(5);
+  assert.deepEqual([a.r.available,a.r.priorClient,a.r.local,a.r.served,a.reuse.allHits],[7,3,7,0,1]);
+  assert.deepEqual([b.r.available,b.r.priorClient,b.r.local,b.r.served,b.reuse.allHits],[4,0,1,3,3]);
+  assert.equal(b.snapshot.Stores[1][11],'+');
+  assert.equal(b.reuse.outcomes[11],'L');
+  assert.deepEqual([0,13,39].map(i=>b.reuse.outcomes[i]),['A','A','B']);
+});
+
 test('only a verified supplier gets credit, with one opportunity per numbered program',()=>{
   const stores=['+++++--','+-----!','-------','-------'];
   const r=copyRecovery(stores,'112LL3L','BaL3CdL');
