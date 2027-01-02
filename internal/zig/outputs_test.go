@@ -306,7 +306,8 @@ pub fn main() void {
 		for _, name := range slices.Concat(tc.served, tc.passed) {
 			t.Run(tc.target+" "+tc.kind+" "+name, func(t *testing.T) {
 				t.Parallel()
-				args := append(strings.Fields(tc.kind), "demo.zig", "-OReleaseSmall", "-fstrip", "-target", tc.target, "-mcpu", "baseline", "-femit-bin=out/"+name)
+				// The number of compiler threads can change the numbers in Zig's internal symbol names.
+				args := append(strings.Fields(tc.kind), "demo.zig", "-OReleaseSmall", "-fstrip", "-j1", "-target", tc.target, "-mcpu", "baseline", "-femit-bin=out/"+name)
 				ref, dir := scratch(t), scratch(t)
 				for _, path := range []string{ref, dir} {
 					put(t, path, "demo.zig", source)
