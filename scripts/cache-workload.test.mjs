@@ -9,8 +9,8 @@ const workloads=read('workloads'),sizes=read('source-sizes');
 const profiles=sourceProfiles(workloads,sizes);
 
 test('each project describes the computation before presenting the source inventory',()=>{
-  const context={fmt:n=>n.toLocaleString('en-US'),table:(_caption,_keys,rows)=>rows};
-  runInNewContext(readFileSync('scripts/cache-parsers.js','utf8'),context);
+  const context={page:'',fmt:n=>n.toLocaleString('en-US'),table:(_caption,_keys,rows)=>rows};
+  runInNewContext(readFileSync('scripts/cache-sustained.js','utf8'),context);
   const labels=new Set();
   for(const p of profiles){
     const title=context.parserTitle(p),task=context.parserTask(p);
