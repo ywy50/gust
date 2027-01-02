@@ -11,30 +11,52 @@ import (
 	"gust/internal/store"
 )
 
-// Windows embeds PDB/DLL basenames inside binaries/import libs: key the requested
-// stem (keeping caller dir private) and preserve p.Name for import-lib naming.
-func (p *Plan) prepareOutput() {
-	if p.Listen || p.Output == "" {
-		return
+var errOutputName = errors.New("the file contains its output name")
+
+// Some files contain their output name. Windows binaries and import libraries
+// name their PDB and DLL, so ask Zig for the requested stem. It becomes part of
+// the key, keeps the caller's directory private and leaves p.Name for the
+// import library. Elsewhere --name would also reorder the program's functions,
+// so only the default name gives the bytes of plain Zig.
+func (p *Plan) prepareOutput(version string) error {
+	i := slices.Index(p.Args, "-target")
+	if p.Listen || p.Output == "" || i < 0 || i+1 >= len(p.Args) {
+		return nil
 	}
+	target := p.Args[i+1]
+	apple := slices.ContainsFunc([]string{"-macos", "-maccatalyst", "-ios", "-tvos", "-watchos", "-visionos", "-driverkit"},
+		func(system string) bool { return strings.Contains(target, system) })
+	base := filepath.Base(p.Output)
 	switch p.Args[0] {
 	case "build-exe", "test":
+		name := p.Name
+		if p.Args[0] == "test" && !slices.Contains(p.Args, "--name") {
+			name = "test"
+		}
+		if apple && base != name {
+			return errOutputName // In the signature.
+		}
 	case "build-lib":
 		if !slices.Contains(p.Args, "-dynamic") {
-			return
+			if strings.HasPrefix(version, "0.16.") && base != "lib"+p.Name+".a" && base != p.Name+".lib" {
+				return errOutputName // In the label of the archive's member.
+			}
+			return nil
+		}
+		if apple {
+			return errOutputName // The install name is the whole path.
 		}
 	default:
-		return
+		return nil
 	}
-	i := slices.Index(p.Args, "-target")
-	if i < 0 || i+1 >= len(p.Args) || !strings.Contains(p.Args[i+1], "-windows") {
-		return
+	if !strings.Contains(target, "-windows") {
+		return nil
 	}
-	base := filepath.Base(p.Output)
 	stem := strings.TrimSuffix(base, filepath.Ext(base))
 	if safePath(stem) && !strings.HasPrefix(stem, "-") {
 		p.Args = append(p.Args, "--name", stem)
 	}
+	return nil
 }
 
 // Publish returns the digest-dir filename (direct compiles copy outputs; build graphs let Zig install).

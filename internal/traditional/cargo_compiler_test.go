@@ -110,3 +110,63 @@ func TestCargoCompilerChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestCargoIncrementalSettings(t *testing.T) {
+	for _, name := range []string{"CARGO_INCREMENTAL", "CARGO_BUILD_INCREMENTAL", "CARGO_PROFILE_DEV_INCREMENTAL", "CARGO_PROFILE_RELEASE_INCREMENTAL"} {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
+	type dirs struct{ debug, release, custom bool }
+	all, none := dirs{true, true, true}, dirs{}
+	for _, tc := range []struct {
+		name, env, file, text string
+		want                  dirs
+	}{
+		{"default", "", "", "", none},
+		{"on", "CARGO_INCREMENTAL=1", "", "", all},
+		{"off", "CARGO_INCREMENTAL=0", "", "", none},
+		{"word that Cargo reads as off", "CARGO_INCREMENTAL=true", "", "", none},
+		{"build on", "CARGO_BUILD_INCREMENTAL=true", "", "", all},
+		{"build off", "CARGO_BUILD_INCREMENTAL=false", "", "", none},
+		{"dev on", "CARGO_PROFILE_DEV_INCREMENTAL=true", "", "", dirs{true, false, true}},
+		{"dev off", "CARGO_PROFILE_DEV_INCREMENTAL=false", "", "", none},
+		{"release on", "CARGO_PROFILE_RELEASE_INCREMENTAL=true", "", "", dirs{false, true, true}},
+		{"config on", "", ".cargo/config.toml", "[build]\nincremental = true\n", all},
+		{"config off", "", ".cargo/config.toml", "[build]\nincremental = false\n", none},
+		{"config profile", "", ".cargo/config.toml", "[profile.dev]\nincremental = true\n", dirs{true, false, true}},
+		{"dotted config", "", ".cargo/config.toml", "build.incremental=true\n", all},
+		{"alias", "", ".cargo/config.toml", "[alias]\nb = \"build --config profile.dev.incremental=true\"\n", all},
+		{"dev", "", "Cargo.toml", "[profile.dev]\nopt-level = 1\nincremental = true # faster edits\n", dirs{true, false, true}},
+		{"dev off", "", "Cargo.toml", "[profile.dev]\nincremental = false\n", none},
+		{"test", "", "Cargo.toml", "[ profile . \"test\" ]\nincremental=true\n", dirs{true, false, true}},
+		{"release", "", "Cargo.toml", "[profile.release]\nincremental = true\n[profile.dev]\nincremental = false\n", dirs{false, true, true}},
+		{"package", "", "Cargo.toml", "[profile.dev.package.leaf]\nincremental = true\n", dirs{true, false, true}},
+		{"custom", "", "Cargo.toml", "[profile.fast]\ninherits = \"release\"\nincremental = true\n", dirs{false, false, true}},
+		{"dotted", "", "Cargo.toml", "profile.dev.incremental = true\n", dirs{true, false, true}},
+		{"inline table", "", "Cargo.toml", "[profile]\ndev = { incremental = true }\n", all},
+		{"after another table", "", "Cargo.toml", "[profile.release]\nlto = true\n[workspace.metadata.x]\nincremental = true\n", all},
+		{"other workspace", "", "Cargo.toml", "[package]\nworkspace = \"../other\"\n", all},
+		{"member's own", "", "Cargo.toml", "[package]\nedition.workspace = true\n[features]\nincremental = []\n", none},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			t.Setenv("CARGO_HOME", filepath.Join(dir, "home"))
+			if name, value, ok := strings.Cut(tc.env, "="); ok {
+				t.Setenv(name, value)
+			}
+			if tc.file != "" {
+				if err := os.MkdirAll(filepath.Dir(tc.file), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(tc.file, []byte(tc.text), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			on := CargoIncremental([]string{"build"})
+			if got := (dirs{on("debug"), on("release"), on("fast")}); got != tc.want {
+				t.Fatalf("explicitly on %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

@@ -71,6 +71,8 @@ Direct Rust events report `command: "rustc"`. Without sccache or workers, eligib
 
 Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler uses CPU instructions workers lack; `GUST_RUSTC` overrides for one build, and explicit Cargo settings take precedence. Worker listing and checks include the saved `rustc` path. Cargo opens up to four Sortie connections per worker (sharing cache and compile capacity), closing at build end.
 
+In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rebuilds only what changed. `explicit incremental setting` means the user or project turned incremental builds on. Both are expected, so leave them alone. Use the default route for edits. With `GUST_ROUTE=remote` a crate without state compiles in full on a worker after every edit.
+
 `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
 
 For link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
