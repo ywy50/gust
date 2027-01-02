@@ -15,24 +15,24 @@ export const slug=s=>s.toLowerCase().replace(/`/g,'').replace(/[^\p{L}\p{N} _-]/
 const tab=name=>'?tab=languages&amp;language='+name;
 
 // Links between guides stay on the site. Everything else opens on GitHub.
-function target(href,name){
+function target(href,name,base){
   const site=href.match(/^https:\/\/ywy50\.github\.io\/gust\/(.*)$/);
   if(site) return escape(site[1]||'?tab=architecture');
   if(/^https?:/.test(href)) return escape(href);
   const [path,anchor]=href.split('#');
   if(!path) return '#'+name+'-'+anchor;
-  const file=posix.normalize(root+path);
+  const file=posix.normalize(base+path);
   const guide=file.match(/^docs\/guides\/([\w-]+)\.md$/)?.[1];
   if(guide==='README') return anchor?'#guide-'+anchor:'?tab=languages';
   if(guide) return tab(guide)+(anchor?'#'+guide+'-'+anchor:'');
   return escape('https://github.com/ywy50/gust/blob/main/'+file+(anchor?'#'+anchor:''));
 }
 
-function inline(text,name){
+export function inline(text,name,base=root){
   return text.split(/(`[^`]+`)/).map((part,i)=>{
     if(i%2) return '<code>'+escape(part.slice(1,-1))+'</code>';
     return escape(part);
-  }).join('').replace(/\[((?:[^\]])+)\]\(([^)]+)\)/g,(_,label,href)=>'<a href="'+target(href.replace(/&amp;/g,'&'),name)+'">'+label+'</a>')
+  }).join('').replace(/\[((?:[^\]])+)\]\(([^)]+)\)/g,(_,label,href)=>'<a href="'+target(href.replace(/&amp;/g,'&'),name,base)+'">'+label+'</a>')
     .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 }
 
