@@ -234,6 +234,22 @@ func TestIdleCommandExpires(t *testing.T) {
 	l.greet(t)
 }
 
+func TestIdleOverflowKeepsMaximum(t *testing.T) {
+	l := start(t)
+	s, _, err := l.Open(t.Context(), Request{Key: "lines", Name: "gust-1", Args: []string{"lines"}, Idle: 9223372037})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Keep(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if names, err := l.Detach(t.Context(), time.Minute); err != nil || len(names) != 1 {
+		t.Fatal("overflowing idle expired immediately", names, err)
+	}
+	l.greet(t)
+}
+
 // Streams that end in every way just before a handover must not leave a
 // frame behind for the next client.
 func TestHandoverIsClean(t *testing.T) {

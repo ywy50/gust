@@ -362,9 +362,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 					continue
 				}
 				ms := func(us int64) string { return fmt.Sprintf("%.1f ms", float64(us)/1000) }
-				mb := func(kb int64) string { return fmt.Sprintf("%.1f MB", float64(kb)/1024) }
+				mib := func(kb int64) string { return fmt.Sprintf("%.1f MiB", float64(kb)/1024) }
 				mid := median(wall)
-				fmt.Fprintf(out, "%-6d %-8s %-10s %11s %11s %11s %11s %9s %9s %5d %6d %7d %8d\n", n, phase, name, ms(mid), ms(wall[0]), ms(wall[len(wall)-1]), ms(median(cpu)), mb(median(memory)), mb(median(written)), hits, local, remote, retries)
+				fmt.Fprintf(out, "%-6d %-8s %-10s %11s %11s %11s %11s %9s %9s %5d %6d %7d %8d\n", n, phase, name, ms(mid), ms(wall[0]), ms(wall[len(wall)-1]), ms(median(cpu)), mib(median(memory)), mib(median(written)), hits, local, remote, retries)
 			}
 		}
 	}

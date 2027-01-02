@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -237,7 +238,12 @@ func (p *Pool) connect(ctx context.Context, s *slot) error {
 		if limit == 0 {
 			// Leave room for transfers while the worker limits compiles.
 			cpus := s.conn.conn.CPUs()
-			limit = max(1, 2*cpus)
+			limit = 1
+			if cpus > math.MaxInt/2 {
+				limit = math.MaxInt
+			} else if cpus > 0 {
+				limit = 2 * cpus
+			}
 		}
 		s.host.limit = limit
 		p.file(s.host)

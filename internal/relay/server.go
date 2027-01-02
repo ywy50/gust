@@ -97,7 +97,7 @@ func (s *server) serve() error {
 				return err
 			}
 			greeted, err = false, s.farewell()
-			s.watch.Reset(silence + min(max(time.Duration(p.Wait)*time.Second, 0), 24*time.Hour))
+			s.watch.Reset(silence + clampedSeconds(p.Wait, 0))
 		case ping:
 		case open:
 			var r Request
@@ -248,7 +248,7 @@ func (s *server) leave(t *session, keep bool) {
 		return
 	}
 	s.idle[p.Key] = append(s.idle[p.Key], p)
-	p.expire = time.AfterFunc(min(max(time.Duration(p.Idle)*time.Second, time.Second), 24*time.Hour), func() {
+	p.expire = time.AfterFunc(clampedSeconds(p.Idle, time.Second), func() {
 		s.mu.Lock()
 		waiting := slices.Contains(s.idle[p.Key], p)
 		s.forget(p)
@@ -312,4 +312,16 @@ func (s *server) close() {
 		s.processes.Go(p.stop)
 	}
 	s.processes.Wait()
+}
+
+// clampedSeconds maps a wire second count onto [floor, 24h] without overflow.
+func clampedSeconds(seconds int64, floor time.Duration) time.Duration {
+	const maxSeconds = int64(24 * time.Hour / time.Second)
+	if seconds > maxSeconds {
+		seconds = maxSeconds
+	}
+	if d := time.Duration(seconds) * time.Second; d >= floor {
+		return d
+	}
+	return floor
 }
