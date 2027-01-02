@@ -33,6 +33,7 @@ func TestWorkerList(t *testing.T) {
 	}
 	stdout := os.Stdout
 	os.Stdout = out
+	defer func() { os.Stdout = stdout }()
 	code, showErr := show(c, true)
 	os.Stdout = stdout
 	if err := out.Close(); err != nil {
@@ -106,13 +107,22 @@ func TestCacheCommand(t *testing.T) {
 	if err := s.Save(store.Sum([]byte("key")), store.Result{Reply: []byte("r"), Files: []store.File{f}}); err != nil {
 		t.Fatal(err)
 	}
-	if r := run(0, "stats"); r.Actions != 1 || r.Blobs != 1 {
-		t.Fatalf("%+v", r)
+	usage := func() store.Usage {
+		t.Helper()
+		u, err := s.Usage()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
 	}
-	if r := run(0, "prune", "--max-size", "1G"); r.Actions != 1 || *r.Removed != 0 {
-		t.Fatalf("%+v", r)
+	stored := usage()
+	if r := run(0, "stats"); r.Usage != stored || stored.Actions != 1 || stored.Blobs != 1 || stored.Bytes == 0 {
+		t.Fatalf("stats %+v, store %+v", r, stored)
 	}
-	if r := run(0, "clear", "--dry-run"); !r.DryRun || r.Removed == nil || *r.Removed == 0 || r.Actions != 1 || r.Blobs != 1 {
+	if r := run(0, "prune", "--max-size", "1G"); r.Usage != stored || r.Removed == nil || *r.Removed != 0 {
+		t.Fatalf("prune under the limit: %+v", r)
+	}
+	if r := run(0, "clear", "--dry-run"); !r.DryRun || r.Removed == nil || *r.Removed != stored.Bytes || r.Usage != stored || usage() != stored {
 		t.Fatalf("dry-run clear changed a populated cache: %+v", r)
 	}
 	if r := run(0, "clear"); r.DryRun || r.Removed == nil || *r.Removed == 0 || r.Actions != 0 || r.Blobs != 0 {
@@ -153,7 +163,7 @@ func TestSizes(t *testing.T) {
 			t.Errorf("accepted %q", text)
 		}
 	}
-	if formatSize(1023) != "1023 B" || formatSize(1536) != "1.5 KiB" || formatSize(1_048_575) != "1.0 MiB" {
+	if formatSize(0) != "0 B" || formatSize(1023) != "1023 B" || formatSize(1024) != "1.0 KiB" || formatSize(1536) != "1.5 KiB" || formatSize(1_048_575) != "1.0 MiB" || formatSize(1_048_576) != "1.0 MiB" {
 		t.Error("unexpected formatting")
 	}
 }

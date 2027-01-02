@@ -120,6 +120,11 @@ func TestHareWorker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		outputs := []string{dir + "x.ssa.tmp", dir + "x.ssa.td.tmp"}
+		if stage == "qbe" {
+			outputs = []string{dir + "x.s.tmp"}
+		}
+		var first [][]byte
 		for _, cached := range []bool{false, true} {
 			r, err := c.SubmitHare(s, tool, p)
 			if err != nil || r.Cached != cached {
@@ -127,6 +132,23 @@ func TestHareWorker(t *testing.T) {
 			}
 			if err := p.Install(s, r.Result); err != nil {
 				t.Fatal(err)
+			}
+			got := make([][]byte, len(outputs))
+			for i, path := range outputs {
+				data, err := os.ReadFile(path)
+				if err != nil || len(data) == 0 {
+					t.Fatalf("%s output %s: %v", stage, path, err)
+				}
+				got[i] = data
+			}
+			if !cached {
+				first = got
+				continue
+			}
+			for i := range got {
+				if !bytes.Equal(got[i], first[i]) {
+					t.Fatalf("%s cache hit changed %s", stage, outputs[i])
+				}
 			}
 		}
 		if stage == "harec" {

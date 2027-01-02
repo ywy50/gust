@@ -68,7 +68,7 @@ func TestRustLinkRoutes(t *testing.T) {
 		t.Fatalf("missing setting diagnostic: %q", diag)
 	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return
+		t.Skip("Linux x86-64 rust link routes")
 	}
 	f.env = append(f.env, "GUST_LINKER=auto")
 	f.script("rustc", `printf 'compiler'

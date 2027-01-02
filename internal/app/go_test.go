@@ -59,7 +59,7 @@ func TestGoDriverFallback(t *testing.T) {
 	}
 	run(7, "version")
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return
+		t.Skip("Go cache and workers need Linux x86-64")
 	}
 	t.Setenv("GUST_WORKERS", "wrong")
 	run(2, "build")
