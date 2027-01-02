@@ -75,7 +75,7 @@ func runC3(ctx context.Context, opts options, args []string) int {
 			if done.Worker != "" && current() && p.Restore(s, dir, done.Result) == nil {
 				e.Event, e.Worker, e.Cached = "remote", done.Worker, done.Cached
 				e.Sent, e.Received, e.WireSent, e.WireReceived = done.Sent, done.Received, done.WireSent, done.WireReceived
-				e.rustRemoteMetrics = nativeMetrics(done.Outcome)
+				e.RemoteMetrics = nativeMetrics(done.Outcome)
 				if s.Save(p.Key, done.Result) != nil {
 					e.Reason = "cache write failed"
 				}

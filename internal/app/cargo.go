@@ -258,12 +258,13 @@ func (b *rustBuild) share(a rustcompile.Action, result store.Result) {
 	}
 }
 
-func nativeMetrics(out worker.Outcome) *rustRemoteMetrics {
-	return &rustRemoteMetrics{
+func nativeMetrics(out worker.Outcome) *RemoteMetrics {
+	return &RemoteMetrics{
 		ToolSetup: out.ToolSetup.Milliseconds(), ToolSent: out.ToolSent, Connect: out.Connect.Milliseconds(),
 		ToolWireSent: out.ToolWireSent,
 		Send:         out.Send.Milliseconds(), Receive: out.Receive.Milliseconds(), Schedule: out.Schedule.Milliseconds(),
 		Queue: out.Queue.Milliseconds(), Compile: out.Compile.Milliseconds(), Stage: out.Stage.Milliseconds(),
+		SpareSent: out.SpareSent, SpareReceived: out.SpareReceived,
 	}
 }
 
@@ -460,6 +461,6 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	b.share(a, out.Result)
 	b.report(event{Event: "remote", Reason: note, Name: p.Name, Package: pkg, Key: key, Worker: host, Cached: out.Cached,
 		Sent: out.Sent, Received: out.Received, WireSent: out.WireSent, WireReceived: out.WireReceived, Duration: time.Since(start).Milliseconds(), Scan: scan, ScanWait: scanWait,
-		Probe: probe, rustRemoteMetrics: nativeMetrics(out)})
+		Probe: probe, RemoteMetrics: nativeMetrics(out)})
 	return &compilerReply{Stdout: reply.Stdout, Stderr: reply.Stderr}
 }

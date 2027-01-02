@@ -88,7 +88,7 @@ func TestProjectGuides(t *testing.T) {
 
 func TestHandbook(t *testing.T) {
 	idx := read(t, "INDEX.md")
-	pages := []string{"../AGENTS.md", "../README.md", "../CHANGELOG.md", "../RELEASES.md", "../CONTRIBUTING.md", "../SECURITY.md", "../skills/gust/SKILL.md"}
+	pages := []string{"../AGENTS.md", "../README.md", "../CHANGELOG.md", "../RELEASES.md", "../CONTRIBUTING.md", "../SECURITY.md", "../skills/gust/SKILL.md", "../skills/gust/tools.md"}
 	if err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -138,6 +138,13 @@ func TestHandbook(t *testing.T) {
 				t.Errorf("%s: missing heading in %s", path, m[1])
 			}
 		}
+	}
+}
+
+// An agent loads the whole skill for every build. Details belong in tools.md.
+func TestSkillLength(t *testing.T) {
+	if n := len(strings.Fields(read(t, "../skills/gust/SKILL.md"))); n > 700 {
+		t.Errorf("the agent skill has %d words, the limit is 700", n)
 	}
 }
 
