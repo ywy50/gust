@@ -42,6 +42,7 @@ Place Gust options before the tool; arguments after the tool belong to that tool
 | `gust emerge` | Run [Gentoo Portage](../cookbook/traditional.md#gentoo-portage) with its own sandbox and compiler selection. A `pass` trace reports the wrapper request or delegation reason |
 | `gust sh`, `bash`, `zsh`, `fish` and other shells | Run the shell normally with automatic Gust shims for installed tools |
 | `gust workers set`, `list`, `check`, `disconnect`, `clear` | Manage trusted workers: [Sortie sessions](../cookbook/sortie.md) or [other machines](../cookbook/providers.md). `set` accepts `--rustc=/absolute/path/to/rustc`. `list` and `check` show the saved compiler and accept `--json` |
+| `gust compilers list`, `stop` | Show or stop the [kept Zig compilers](#kept-zig-compilers). Both accept `--json` |
 | `gust cache` | [Manage the local cache or inspect and prune one enrolled worker](#cache-maintenance) |
 | `gust doctor` | [Check the installation](#installation-check) without contacting a worker |
 | `gust completion bash`, `zsh`, `fish` | [Print a completion script](#shell-completion) |
@@ -98,6 +99,8 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
+| `kept` | A [kept Zig compiler](#kept-zig-compilers) compiled the step on the client. `reason` starts with `started` or `updated`. Counts as `local` in the summary |
+| `unkept` | With `GUST_ZIG_KEEP` set, no kept compiler was used for the step (`reason` explains). The event of the ordinary path follows |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
 | `wrapper` | [Gust turned incremental compilation off](#rust-incremental-compilation) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
@@ -130,6 +133,28 @@ For `gust zig build` on Linux x86-64, a direct Zig 0.17.1 installation can [boot
 For Bazel and Buck2, `pass` describes delegation of the whole invocation and `command` identifies the client. Gust's `--local` and `--no-cache` cannot disable a client's own executor or cache. Use native logs to determine where actions ran.
 
 Gust caches pure Zig sources, declared modules, generated Zig sources in-project, `zig-pkg` packages, literal imports, `@embedFile` and, on [Linux clients](../designs/zig-c-code.md), C/C++/asm sources, libc and system libraries. Embed paths can also [join plain quoted strings](../designs/zig-workers.md#concatenated-embed-paths) with `++`. Other computed paths, symlinked or out-of-project Zig files, `@cImport` and unsupported flags pass through to Zig. Unverifiable compiler replies rerun the original command so real diagnostics appear.
+
+### Kept Zig compilers
+
+With `GUST_ZIG_KEEP=on`, Gust keeps the Zig compiler of an edited step running. The next `gust zig build` after an edit then recompiles only what changed. The [design](../designs/zig-fast-edits.md) explains the rules.
+
+| Build of a step | Trace |
+| --- | --- |
+| First build in this project, or with other build options | `unkept` with `first build of this step`, then the ordinary event |
+| First edit. The whole program compiles once | `kept`, `started: no compiler was running` |
+| Later edits of Zig files | `kept`, `updated` and the number of updates |
+| Edit with a compile error | `kept`, ending in `compile errors`. The diagnostics come from an ordinary compiler |
+| A file was added or removed, or a file other than Zig source changed | `kept`, `started` and the cause |
+| Exact result in Gust's cache, for example the first build's sources again | `hit` |
+| Library, object, release build, C code, native library, other target or Zig version | `unkept` and the cause, then the ordinary event |
+
+These programs behave like ordinary debug builds, but their bytes differ and depend on earlier edits. Gust never stores them in its cache or sends them to a worker.
+
+Gust keeps at most four compilers and 4 GiB in total. They stop after 10 idle minutes, and stopping them early is safe:
+
+```sh
+gust compilers stop
+```
 
 ### Zig builds without the cache
 

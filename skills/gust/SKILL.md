@@ -82,6 +82,8 @@ gust --trace=json zig build 2> gust-trace.jsonl
 | `script` | `build.zig` compiled (or restored if `cached: true`); excluded from totals |
 | `unavailable` | `worker` failed to open; build continues without it |
 | `pass` | Delegated to original compiler or build tool. Group by `command`, `reason` and the optional Zig graph artifact `name` |
+| `kept` | With `GUST_ZIG_KEEP`, a compiler that stays running compiled the Zig step. `reason` says `started` or `updated` |
+| `unkept` | With `GUST_ZIG_KEEP`, the step took the ordinary path for the cause in `reason` |
 | `cache` | Cache maintenance note in `reason` |
 | `summary` | Build totals |
 
@@ -110,6 +112,8 @@ For `command` equal to `translate-c`, expect a local translation or a client hit
 Linux Zig executables linked to project shared libraries can show `local` followed by `hit`, even with workers enabled. Changing `-rpath` or the library's bytes invalidates the link. Use the [shared library checks](../../docs/cookbook/verification.md#shared-library-consumers) to verify this path.
 
 `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` stays with Zig. Expect one `pass` event with `command: "build"` and no summary. With `-fincremental`, or `incremental = true` on a step in `build.zig`, expect one `pass` event per step.
+
+For repeated edits of a Zig debug program on x86-64 Linux, set `GUST_ZIG_KEEP=on`. Expect `unkept` on the first build, `kept` with `started` on the first edit and `kept` with `updated` afterwards. Run `gust compilers stop` when the work is done.
 
 Do not tell users that incremental compilation works on workers. A worker compiles the whole file, crate or program that changed. Only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.
 

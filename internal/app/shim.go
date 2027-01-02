@@ -124,7 +124,9 @@ func (b *build) handle(c net.Conn) {
 	}
 	var reply []byte
 	if err == nil {
-		reply, _, err = b.compile(p)
+		if reply = b.keep(p, args); reply == nil {
+			reply, _, err = b.compile(p)
+		}
 	}
 	if err != nil {
 		if !errors.Is(err, zig.ErrScript) {

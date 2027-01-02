@@ -81,6 +81,8 @@ Gust keeps the compiler running between ordinary `gust zig build` commands and s
 - **Copy outputs out** of the compiler's directory. Zig modifies its own copy in place.
 - **Limit** the number, memory and idle time of kept compilers. Stop them with `gust` and never leave one holding a lock another Zig process needs.
 
+**Implemented** behind [`GUST_ZIG_KEEP`](../contracts/cli.md#kept-zig-compilers). The [separate design](zig-fast-edits.md) covers the life of a kept compiler. Timings are open.
+
 ### 6. Rust incremental compilation
 
 This step keeps incremental compilation working on the client and makes workers give the bytes of a clean Cargo build. It does not make a worker compile incrementally.
@@ -139,7 +141,7 @@ Rules:
 
 ## Settings
 
-None for steps 1 to 4, 6 and 7. Step 5 needs one opt-in setting, named when it is built. Step 8 uses `GUST_ROUTE` and adds the cache-only route.
+None for steps 1 to 4, 6 and 7. Step 5 has one opt-in setting, [`GUST_ZIG_KEEP`](../contracts/configuration.md#environment-variables). Step 8 uses `GUST_ROUTE` and adds the cache-only route.
 
 ## Failure handling
 

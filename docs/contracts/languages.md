@@ -43,7 +43,7 @@ Builds in any language through [Bazel and Buck2](../cookbook/traditional.md#baze
 
 | Language | Selective rebuild with workers | Incremental compilation |
 | --- | --- | --- |
-| Zig | Yes, for each program, library or object | On the client only, with `-fincremental`. The state is in the memory of the running compiler, and [Zig cannot load it anywhere else](../research/incremental-builds.md#where-the-state-lives) |
+| Zig | Yes, for each program, library or object | On the client only, with `-fincremental --watch` or, in plain `gust zig build`, with [`GUST_ZIG_KEEP=on`](cli.md#kept-zig-compilers). The state is in the memory of the running compiler, and [Zig cannot load it anywhere else](../research/incremental-builds.md#where-the-state-lives) |
 | Rust | Yes, for each crate | On the client only. The state is in Cargo's `target/debug/incremental` directory |
 | C and C++ | Yes, for each source file | GCC and Clang have none |
 | Go | Yes, for each package | The Go compiler has none |

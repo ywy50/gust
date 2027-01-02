@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Opt-in: with `GUST_ZIG_KEEP=on`, `gust zig build` [recompiles only what changed](docs/contracts/cli.md#kept-zig-compilers) after an edit, without `--watch`. Gust keeps Zig's incremental compiler running between builds. This covers debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. `gust compilers list` and `gust compilers stop` manage the kept compilers.
+
 ### Fixed
 
 - The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.

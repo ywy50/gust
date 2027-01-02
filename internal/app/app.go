@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"gust/internal/fleet"
+	"gust/internal/kept"
 	"gust/internal/report"
 	"gust/internal/store"
 	"gust/internal/traditional"
@@ -62,6 +63,7 @@ USAGE
   gust [options] workers [list | set NAME... | check | disconnect | clear]
   gust cache [stats | prune --max-size SIZE] [--worker NAME] [--json]
   gust cache [verify | clear] [--json]
+  gust compilers [list | stop] [--json]
   gust doctor [--json]
   gust update [--check] [--version TAG] [--from DIR] [--json]
   gust upgrade [--check] [--version TAG] [--from DIR] [--json]
@@ -130,6 +132,7 @@ ENVIRONMENT
   GUST_CACHE_DIR    Directory for verified compiler outputs
   GUST_ZIG          Zig executable to use
   GUST_ZIG_SHIM     Select auto, go, zig or a trusted executable path
+  GUST_ZIG_KEEP     Fast Zig edits: on, off (default) or an idle time
   GUST_TRACE        Set to 1 for traces or json for compiler events
   GUST_CPP_SCAN_JOBS    Maximum simultaneous C and C++ dependency scans
   GUST_LINKER       Native linker: default, auto, mold, lld or wild
@@ -202,6 +205,8 @@ type build struct {
 	pool                           *fleet.Pool
 	sources                        zig.Sources
 	hits, local, remote, fallbacks atomic.Int64
+	keepIdle                       time.Duration // of kept compilers, zero without them
+	began                          time.Time
 }
 
 func getenv(key, def string) string {
@@ -288,6 +293,12 @@ func Main(ctx context.Context, args []string, version, revision string) int {
 	}
 	if len(args) == 2 && args[0] == "__keep" {
 		if fleet.Keep(args[1]) != nil {
+			return 1
+		}
+		return 0
+	}
+	if len(args) == 2 && args[0] == "__keep-zig" {
+		if kept.Keep(args[1]) != nil {
 			return 1
 		}
 		return 0
@@ -382,7 +393,7 @@ func Main(ctx context.Context, args []string, version, revision string) int {
 }
 
 // pages holds the longer help of commands that have one.
-var pages = map[string]string{"workers": workersHelp, "cache": cacheHelp, "doctor": doctorHelp, "completion": completionHelp, "update": upgrade.Help, "upgrade": upgrade.Help, "uninstall": uninstallHelp}
+var pages = map[string]string{"workers": workersHelp, "cache": cacheHelp, "compilers": compilersHelp, "doctor": doctorHelp, "completion": completionHelp, "update": upgrade.Help, "upgrade": upgrade.Help, "uninstall": uninstallHelp}
 
 // own dispatches Gust management commands, normalizing errors to kind/hint/exit code.
 func own(ctx context.Context, opts options, args []string, version, revision string) (int, error) {
@@ -414,6 +425,8 @@ func own(ctx context.Context, opts options, args []string, version, revision str
 		return 0, uninstall(ctx, opts, p, os.Stdout, upgrade.Uninstall)
 	case "workers":
 		return workers(ctx, opts, p)
+	case "compilers":
+		return compilers(p)
 	case "schema":
 		return 0, schema(p, version, os.Stdout)
 	case "version":
@@ -518,6 +531,11 @@ func (b *build) start(exe string, args []string) (int, error) {
 	}
 	var shim string
 	if args[0] == "build" {
+		if b.keepIdle, err = kept.Idle(); err != nil {
+			fmt.Fprintln(os.Stderr, "gust:", err)
+			return 2, nil
+		}
+		b.began = time.Now()
 		if zig.Incremental(args[1:]) {
 			config.Workers = nil // Every step passes, so extra jobs would only crowd the client.
 		}
