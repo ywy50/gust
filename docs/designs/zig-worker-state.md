@@ -9,7 +9,7 @@ status: planned
 
 ## Goal
 
-After an edit, a worker that still runs the compiler of a program redoes only the changed code and returns the new program. The [incremental build design](incremental-builds.md) requires this for every route that uses workers. This page covers `GUST_ROUTE=remote` with `GUST_ZIG_KEEP=on`.
+After an edit, a worker that still runs the compiler of a program redoes only the changed code and returns the new program. The [parent design](incremental-builds.md#8-incremental-compilation-on-workers) requires this for every route that uses workers. This page covers `GUST_ROUTE=remote` with `GUST_ZIG_KEEP=on`.
 
 ## Current behavior
 
