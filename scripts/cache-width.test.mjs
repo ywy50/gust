@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {liveTimings,loadProfiles} from './cache-report.mjs';
+import {liveTimings,loadProfiles,rebuildTimings} from './cache-report.mjs';
 
 const read=name=>readFileSync('docs/reports/cache-discovery/'+name+'.jsonl','utf8');
 const profiles=loadProfiles(read('workloads'));
@@ -56,4 +56,24 @@ test('a program running on both sides contributes one accepted result',()=>{
     for(let i=1;i<=4;i++)assert.equal(run.result.places[i]+run.result.wins[i-1],run.rows[3].seen[i]);
   }
   assert.equal(((result.action+result.directory)/(old.result.action+old.result.directory)).toFixed(2),'5.56');
+});
+
+test('same inputs recover previous worker and client programs separately on a wide rebuild',()=>{
+  const repeats=[old,current].map(run=>rebuildTimings(read('replay-8-'+run.side),run,profiles[7].workload));
+  for(const rows of repeats){
+    assert.equal(rows.length,4);
+    assert.ok(rows.every(r=>r.verified));
+    assert.deepEqual(rows[3].seen,[0,0,0,0,0]);
+    assert.equal(rows[3].reuse.allHits,8198);
+    assert.equal(rows[3].reuse.activity,0);
+  }
+  const [a,b]=repeats.map(r=>r[2].reuse);
+  assert.deepEqual([a.same,a.other,a.client,a.local,a.compiled,a.allHits,a.misses],[1,0,1,8112,78,2,8196]);
+  assert.deepEqual([b.same,b.other,b.client,b.local,b.compiled,b.allHits,b.misses],[70,0,2,8053,67,76,8122]);
+  assert.deepEqual([b.lookups,b.fetches,b.reused,b.found,b.hits],[8164,74,74,70,72]);
+  assert.deepEqual([a.action,a.directory,b.action,b.directory],[394019,0,561810,1825353]);
+  assert.equal(((b.action+b.directory)/a.action).toFixed(2),'6.06');
+  const section=report.split('## Rebuilding the same 8192 programs')[1];
+  for(const rows of repeats)for(const r of rows)
+    assert.ok(section.includes((r.WallUS/1e6).toFixed(3)+' seconds'),r.Phase);
 });
