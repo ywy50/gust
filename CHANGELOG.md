@@ -6,6 +6,10 @@
 
 - Opt-in: with `GUST_ZIG_KEEP=on`, `gust zig build` [recompiles only what changed](docs/contracts/cli.md#kept-zig-compilers) after an edit, without `--watch`. Gust keeps Zig's incremental compiler running between builds. This covers debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. `gust compilers list` and `gust compilers stop` manage the kept compilers.
 
+### Fixed
+
+- `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed

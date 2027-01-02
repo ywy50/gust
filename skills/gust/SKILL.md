@@ -51,7 +51,7 @@ For Rebrew, `--trace=json` reports delegation with `rebrew_delegate`. On the exp
 
 For Go, check `remote` events for `go compile` and `go asm`. A warm Go cache can suppress both. Go owns cgo, links and any `GOCACHEPROG`. Explicit `-toolexec` and builds without `-trimpath` stay local.
 
-Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it.
+Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it. Exit code 2 with `Not updated` means a development build is still installed. Only replace it with the printed `gust update --version TAG` command if the user wants the release.
 
 For a Linux user install, `gust uninstall --dry-run --json` verifies the running `~/.local/bin/gust` and reports `path`, `dry_run` and `removed`. Only use `gust uninstall --yes` for explicitly authorized removal. It preserves caches, configuration, skills, sessions and worker files. Use the package manager for packaged installations.
 
