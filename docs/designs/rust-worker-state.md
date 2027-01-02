@@ -58,7 +58,7 @@ With `GUST_ROUTE=remote`, for each crate that Cargo compiles incrementally:
 
 1. Look for a clean result in the client's cache, as today. An undone edit is a `hit`.
 2. Otherwise ask the worker that has the state.
-3. If it has no free place within two seconds, cannot be reached or dropped the state, compile in full, on another worker if needed. That worker keeps its state and is asked next time.
+3. If it has no free place within one second, cannot be reached or dropped the state, compile in full, on another worker if needed. That worker keeps its state and is asked next time.
 4. If no worker can compile the crate, the client does, as today.
 
 A crate whose state is on the client [stays there](incremental-builds.md#6-rust-incremental-builds). So does one with an explicit `incremental = true`. The `auto` and `local` routes do not change yet.
@@ -109,7 +109,7 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 
 | Problem | Result |
 | --- | --- |
-| The worker with the state is busy for more than two seconds | Another worker, or the same one later, compiles in full |
+| The worker with the state is busy for more than one second, with this build or another client's | Another worker compiles, from older state if it has some. If there is no other worker, the job waits |
 | The worker is lost before or during the job | Another worker compiles in full. Without one, the client compiles |
 | The worker dropped the state | It compiles in full and keeps the new state |
 | The worker restarts | The state is not used again |
