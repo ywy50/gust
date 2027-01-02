@@ -11,7 +11,7 @@ status: in progress
 
 After an edit, a plain `gust zig build` recompiles only the changed code. Zig can do that, but only inside a compiler that is still running. Gust therefore keeps that compiler running between two builds.
 
-This page settles who owns the kept compiler, how a build finds it and when it stops. The [incremental build design](incremental-builds.md#5-fast-zig-edits-without-watch-mode) sets the rules.
+This page settles who owns the kept compiler, how a build finds it and when it stops. This is Zig's incremental compilation. The [parent design](incremental-builds.md#5-fast-zig-edits-without-watch-mode) sets the rules.
 
 ## Current behavior
 
@@ -167,4 +167,4 @@ No speed is claimed. This protocol is committed before the first timed run, and 
 
 - **Starting the compiler in the background after a clean build.** It would make the first edit fast too, at the cost of a second compile that may never be used.
 - **Libraries, objects and programs with C code.** Zig does not update native inputs.
-- **Retire this** once `zig build` [keeps its own compiler](../research/incremental-builds.md#zig-keeps-and-expands-incremental-builds) without `--watch`.
+- **Retire this** once `zig build` [keeps its own compiler](../research/incremental-builds.md#zig-keeps-and-expands-incremental-compilation) without `--watch`.

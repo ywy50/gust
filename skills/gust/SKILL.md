@@ -99,6 +99,8 @@ For opt-in local Rust links, `GUST_LINKER=auto` tries LLD first. Cargo freshness
 
 With self-contained Rust LLD, `GUST_LINKER=auto` or `GUST_LINKER=lld` reports `Rust sysroot` before `selected` when the native GCC probe succeeds. A failed probe or a Clang-backed driver keeps the original command.
 
+In Cargo `dev` and `test` builds, `local incremental state` means the client compiled this crate before and rustc redoes only the changed code inside it. `explicit incremental setting` means the user or project turned incremental compilation on. Both are expected, so leave them alone. Use the default route for edits. With `GUST_ROUTE=remote` a crate without state compiles in full on a worker after every edit.
+
 For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
 
 Zig workers can compile stripped release-mode C objects for explicit x86-64 and AArch64 Linux musl targets. Host C dependencies, custom search paths and complex preprocessing remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
@@ -112,6 +114,8 @@ Linux Zig executables linked to project shared libraries can show `local` follow
 `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` stays with Zig. Expect one `pass` event with `command: "build"` and no summary. With `-fincremental`, or `incremental = true` on a step in `build.zig`, expect one `pass` event per step.
 
 For repeated edits of a Zig debug program on x86-64 Linux, set `GUST_ZIG_KEEP=on`. Expect `unkept` on the first build, `kept` with `started` on the first edit and `kept` with `updated` afterwards. Run `gust compilers stop` when the work is done. With `GUST_ROUTE=remote` the compilers run on workers and `kept` names the `worker`. End those with `gust workers disconnect`.
+
+Do not tell users that incremental compilation works on workers. A worker compiles the whole file, crate or program that changed. Only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.
 
 Zig 0.17.1 can spend most of a first build compiling Maker before the first `script` event. On Linux x86-64 Gust can compile the installed Maker with Zig's self-hosted backend when the global object cache starts empty. Keep this setup separate from project action counts.
 

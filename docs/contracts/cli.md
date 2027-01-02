@@ -102,6 +102,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `kept` | A [kept Zig compiler](#kept-zig-compilers) compiled the step, on `worker` if it is set and otherwise on the client. `reason` starts with `started` or `updated`. Counts as `remote` or `local` in the summary |
 | `unkept` | With `GUST_ZIG_KEEP` set, no kept compiler was used for the step (`reason` explains). The event of the ordinary path follows |
 | `cache` | Cache entry discarded or not saved (`reason` explains) |
+| `wrapper` | [Gust turned incremental compilation off](#rust-incremental-compilation) for an installed sccache. JSON only. The text trace shows `CARGO_INCREMENTAL=0` |
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
@@ -187,6 +188,18 @@ On misses with C, C++ or assembly sources, Gust gives Zig a fresh local compiler
 On Linux, `gust zig build` caches eligible [Zig 0.17.1 translation steps](../designs/zig-c-code.md#translate-c-headers) locally. Look for `command` equal to `translate-c` in `local` and `hit` events. The input can be one project `.h` or `.c` file with ordinary include paths, simple macro names or decimal integer definitions, target, optimization, language standard and libc options. Other versions, computed macro values and unsupported flags stay with Zig. Direct `gust zig translate-c` and its stdout are unchanged.
 
 Cache entries may retain debug paths/data and have no automatic size cap; use [`gust cache prune`](#cache-maintenance).
+
+### Rust incremental compilation
+
+When [Cargo compiles crates incrementally](../cookbook/traditional.md#incremental-compilation), the `reason` of a `local` event names why a crate stayed on the client.
+
+| `reason` or field | Meaning |
+| --- | --- |
+| `local incremental state` | The client compiled this crate before, so rustc redoes only the changed code inside it |
+| `explicit incremental setting` | You or the project turned incremental compilation on |
+| `unsupported incremental directory` | Your own compiler flags chose a directory outside Cargo's target directory |
+| `incremental compilation, macro or link needs local rustc` | No workers are enrolled |
+| `incremental_disabled: true` on a `wrapper` event | sccache is older than 0.20, so Gust set `CARGO_INCREMENTAL=0` and workspace crates compile without incremental state |
 
 ## Uninstall
 
