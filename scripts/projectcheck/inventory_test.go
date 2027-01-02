@@ -96,7 +96,7 @@ func TestSourceInventory(t *testing.T) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	for i := 1; ; i++ {
-		p := loadProfile{Records: 1}
+		p := loadDeclaration{loadProfile: loadProfile{Records: 1}}
 		if err := dec.Decode(&p); err == io.EOF {
 			break
 		} else if err != nil {
@@ -105,11 +105,14 @@ func TestSourceInventory(t *testing.T) {
 		if p.Trial != i || p.Size < 1 {
 			t.Fatalf("invalid workload %d", i)
 		}
-		a, err := inventory(p, loadSeed(i, 0))
+		if err := p.checkPlan(); err != nil {
+			t.Fatal(err)
+		}
+		a, err := inventory(p.loadProfile, loadSeed(i, 0))
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := inventory(p, loadSeed(i, 1))
+		b, err := inventory(p.loadProfile, loadSeed(i, 1))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -374,12 +374,34 @@ type loadProfile struct {
 	Records      int    `json:"records"`
 }
 
+// Trials 1–8 were declared before the structured protocol was introduced.
+type loadDeclaration struct {
+	loadProfile
+	Plan map[string]string `json:"plan,omitempty"`
+}
+
+func (d loadDeclaration) checkPlan() error {
+	if d.Trial <= 8 && d.Plan == nil {
+		return nil
+	}
+	fields := []string{"hypothesis", "alternative", "change", "controls", "metric", "prediction", "contrary", "analysis"}
+	for _, key := range fields {
+		if strings.TrimSpace(d.Plan[key]) == "" {
+			return fmt.Errorf("trial %d: missing plan.%s", d.Trial, key)
+		}
+	}
+	if len(d.Plan) != len(fields) || strings.TrimSpace(d.Plan["prediction"]) == strings.TrimSpace(d.Plan["contrary"]) {
+		return fmt.Errorf("trial %d: unexpected plan fields or identical predictions", d.Trial)
+	}
+	return nil
+}
+
 func declaredLoad(in io.Reader, want loadProfile) error {
 	d := json.NewDecoder(in)
 	d.DisallowUnknownFields()
 	found := false
 	for n := 1; ; n++ {
-		got := loadProfile{Records: 1}
+		got := loadDeclaration{loadProfile: loadProfile{Records: 1}}
 		err := d.Decode(&got)
 		if err == io.EOF {
 			break
@@ -393,7 +415,10 @@ func declaredLoad(in io.Reader, want loadProfile) error {
 		if _, err := loadArgs(got.Optimization); err != nil {
 			return err
 		}
-		if got == want {
+		if err := got.checkPlan(); err != nil {
+			return err
+		}
+		if got.loadProfile == want {
 			found = true
 		}
 	}
@@ -401,6 +426,33 @@ func declaredLoad(in io.Reader, want loadProfile) error {
 		return fmt.Errorf("workload %+v must match a declared trial", want)
 	}
 	return nil
+}
+
+func TestPilotDeclaration(t *testing.T) {
+	d := loadDeclaration{loadProfile: loadProfile{Trial: 9}}
+	if d.checkPlan() == nil {
+		t.Fatal("accepted an undeclared prediction")
+	}
+	d.Plan = map[string]string{
+		"hypothesis": "Additional checks increase CPU cost", "alternative": "CPU cost remains unchanged",
+		"change": "Double the metrics", "controls": "Same compiler, width and optimization",
+		"metric": "Plain Zig CPU seconds per program", "prediction": "Higher cost", "contrary": "Equal or lower cost",
+		"analysis": "One pair in reversed order, descriptive only",
+	}
+	if err := d.checkPlan(); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range d.Plan {
+		d.Plan[k] = " "
+		if d.checkPlan() == nil {
+			t.Fatal("accepted blank", k)
+		}
+		d.Plan[k] = v
+	}
+	d.Plan["contrary"] = d.Plan["prediction"]
+	if d.checkPlan() == nil {
+		t.Fatal("no contrary observation")
+	}
 }
 
 func TestDeclaredLoad(t *testing.T) {
@@ -426,12 +478,18 @@ func TestInstrumentedLoad(t *testing.T) {
 	if *liveTrial < 1 || *liveSize < 1 || *liveFields < 0 || os.Getenv("GUST_CONFIG") == "" || os.Getenv("FLEET_ROOT") != "" || *studyRoot != "" || *sustainedRoot != "" || *measureRemote {
 		t.Fatal("expected a live default study")
 	}
-	manifest, err := os.Open(filepath.Join("..", "..", "docs", "reports", "cache-discovery", "workloads.jsonl"))
+	const registry = "docs/reports/cache-discovery/workloads.jsonl"
+	manifest, err := os.ReadFile(filepath.Join("..", "..", registry))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer manifest.Close()
-	if err := declaredLoad(manifest, loadProfile{*liveTrial, *liveSize, *liveFields, *liveOptimization, *liveRecords}); err != nil {
+	if *liveTrial > 8 {
+		committed, err := exec.CommandContext(t.Context(), "git", "show", "HEAD:"+registry).Output()
+		if err != nil || !bytes.Equal(committed, manifest) {
+			t.Fatal("commit the workload and prediction before running this trial")
+		}
+	}
+	if err := declaredLoad(bytes.NewReader(manifest), loadProfile{*liveTrial, *liveSize, *liveFields, *liveOptimization, *liveRecords}); err != nil {
 		t.Fatal(err)
 	}
 	root, err := filepath.Abs(*liveRoot)
