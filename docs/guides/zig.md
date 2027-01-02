@@ -95,6 +95,16 @@ jq -se -f placement.jq zig-out/trace.jsonl
 
 Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile.
 
+## Recompile only what you edited
+
+While you edit a debug program, Gust can keep its compiler running between builds:
+
+```sh
+GUST_ZIG_KEEP=on gust --trace zig build
+```
+
+The first edit compiles the whole program once and the trace says `kept` with `started`. From the next edit on it says `updated`, and Zig recompiles only the changed code. This is opt-in and covers [programs and tests without C code](../contracts/cli.md#kept-zig-compilers) on x86-64 Linux with Zig 0.17.
+
 ## Limits
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.

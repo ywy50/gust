@@ -225,7 +225,6 @@ func TestIdleCompilersHoldNoLocks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
 		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); !errors.Is(err, syscall.EWOULDBLOCK) {
 			t.Fatalf("the fake compiler holds no lock: %v", err)
 		}
@@ -233,6 +232,7 @@ func TestIdleCompilersHoldNoLocks(t *testing.T) {
 		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 			t.Error("an idle compiler blocks others:", err)
 		}
+		f.Close()
 		if !alive(l.PID) {
 			t.Error("the compiler was stopped")
 		}

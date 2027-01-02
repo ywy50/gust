@@ -196,7 +196,12 @@ func (k *keeper) serve(conn net.Conn) {
 			k.drop(c)
 			return
 		}
-		if <-accepted {
+		ok := false
+		select {
+		case ok = <-accepted:
+		case <-c.dead: // stopped. The build may take long to notice.
+		}
+		if ok {
 			k.release(c, m.Idle)
 			_, _ = conn.Write([]byte{1})
 		} else {

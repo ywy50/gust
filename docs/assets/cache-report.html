@@ -788,6 +788,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>With <code>--watch</code>, <code>--webui</code>, <code>--fuzz</code> or an editor's build server, Gust starts Zig and stays out of the way. The trace has one <code>pass</code> event that names the flag.</p>
     <p>With <code>-fincremental</code>, Zig keeps its own unfinished work for the next edit. Nobody else can use that, so every compile step is a <code>pass</code> event. A single step can also choose this in <code>build.zig</code>. Gust still caches the other steps.</p>
+    <p>You can have fast edits in a normal build too. With <code>GUST_ZIG_KEEP=on</code>, Gust keeps the compiler of an edited debug program running for ten minutes. The first edit compiles everything once and the trace shows <code>kept</code> with <code>started</code>. After that it shows <code>updated</code>, and Zig recompiles only what you changed. These programs never go into Gust’s cache or to a worker. <a href="https://github.com/ywy50/gust/blob/main/docs/contracts/cli.md#kept-zig-compilers">See which programs this covers</a>.</p>
    </div>
   </details>
   <details id="calc-scale">

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Opt-in: with `GUST_ZIG_KEEP=on`, `gust zig build` [recompiles only what changed](docs/contracts/cli.md#kept-zig-compilers) after an edit, without `--watch`. Gust keeps Zig's incremental compiler running between builds. This covers debug programs and tests without C code, with Zig 0.17 on x86-64 Linux. `gust compilers list` and `gust compilers stop` manage the kept compilers.
+
 ### Fixed
 
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.

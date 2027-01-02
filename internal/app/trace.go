@@ -103,7 +103,7 @@ func (b *build) report(e event) {
 		fmt.Fprintf(os.Stderr, "gust: %-9s %.12s   %s %s   %s%s\n", e.Event, e.Key, e.Command, e.Name, d, note)
 	default:
 		name := ""
-		if e.Event == "pass" && e.Name != "" {
+		if (e.Event == "pass" || e.Event == "kept" || e.Event == "unkept") && e.Name != "" {
 			name = e.Name + "   "
 		}
 		fmt.Fprintf(os.Stderr, "gust: %-9s %s%s\n", e.Event, name, e.Reason)
