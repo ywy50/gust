@@ -239,6 +239,15 @@ func TestCargoIncremental(t *testing.T) {
 		return // The other phases need a worker this test can stop and inspect.
 	}
 
+	// An editor's cargo check leaves state that a build cannot use.
+	c.clean()
+	if check := c.cargo(true, nil, "check"); check.code != 0 {
+		t.Fatal(check.stderr)
+	}
+	c.placed("build after cargo check", c.cargo(false, nil, "build"), "hit", "", "base", "app", "tool")
+	c.clean()
+	c.cargo(false, nil, "build")
+
 	// No crate has state yet. An idle client compiles the edited crate and its
 	// dependants in full, and keeps their state.
 	c.edit("base/src/lib.rs", base(14))
@@ -412,7 +421,7 @@ func (c *incrementalCheck) interrupted() {
 	if err := cmd.Start(); err != nil {
 		c.Fatal(err)
 	}
-	jobs := filepath.Join(c.root, "homes", "*", "*", "*", "*", "rust-job-*")
+	jobs := filepath.Join(c.root, "homes", "*", ".cache", "gust", "worker", "tmp", "rust-job-*")
 	wait := func(pattern string, present bool) {
 		c.Helper()
 		for {
