@@ -1,5 +1,5 @@
 // Command cpusample measures numbered Zig compilers from an isolated pilot.
-// Only aggregate counters and program numbers leave the machine.
+// Only counters, program numbers and copy checks for supplied keys leave the machine.
 package main
 
 import (
@@ -184,6 +184,17 @@ func main() {
 		case req, ok := <-requests:
 			if !ok || req == "stop" {
 				return
+			}
+			if line, ok := strings.CutPrefix(req, "copies "); ok {
+				home, err := os.UserHomeDir()
+				if err != nil {
+					return
+				}
+				state, err := checkCopies(filepath.Join(home, ".cache", "gust", "worker"), line)
+				if err != nil || enc.Encode(state) != nil {
+					return
+				}
+				continue
 			}
 			ms, err := strconv.Atoi(req)
 			if err != nil || ms < 0 || ms > 1000 {
