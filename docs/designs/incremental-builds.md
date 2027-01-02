@@ -82,7 +82,7 @@ Gust keeps the compiler running between ordinary `gust zig build` commands and s
 2. **An explicit `true` keeps the crate on the client.** Gust reads `CARGO_INCREMENTAL=1`, `CARGO_BUILD_INCREMENTAL`, `CARGO_PROFILE_<NAME>_INCREMENTAL`, `build.incremental` and `profile.<name>.incremental`. A setting for `release` does not affect `dev`, or the reverse. Cargo itself applies an explicit `false`. Those crates are nonincremental and can be cached and distributed. `--config` leaves the whole build to Cargo.
 3. **A crate with local state stays on the client**, without a dependency scan. A crate has state when both are true:
    - Its dependency file exists in the target directory, so this job ran there before.
-   - `incremental/<crate name>-*` holds a finished session that this rustc version can read. Unfinished sessions, missing dependency graphs and other compiler versions do not count. Files Gust cannot read do count, so rustc reports the problem.
+   - `incremental/<crate name>-*` holds a finished session that this rustc version can read. Unfinished sessions, missing dependency graphs and other compiler versions do not count. Files that Gust cannot read or whose format it does not know do count. Gust stores a local result only when nothing counts as state.
 4. **With sccache 0.20 or later**, Gust sets `SCCACHE_ALLOW_INCREMENTAL=1`. Older versions still get `CARGO_INCREMENTAL=0`, so that they can cache workspace crates. JSON traces report this as a `wrapper` event.
 5. **Open:** measure returning the worker's state to the client. Ship it only if the next edit gains more than the transfer costs.
 

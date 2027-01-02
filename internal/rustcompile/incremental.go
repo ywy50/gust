@@ -41,7 +41,7 @@ func (p Invocation) Built() bool {
 // HasState reports whether rustc could reuse an earlier compilation of a crate
 // with this name. Like rustc, it ignores unfinished sessions, sessions without
 // a dependency graph and those of another compiler version. Anything it cannot
-// read counts as state, so that the client's rustc deals with it.
+// read or does not recognize counts as state.
 //
 // The directory name also ends in a hash of the crate's metadata, which Gust
 // does not compute. Cargo check, tests and all build scripts therefore share
@@ -72,18 +72,23 @@ func (p Invocation) HasState(t Tool) bool {
 	return false
 }
 
-// usableState compares the header of rustc's state files: a magic number, the
-// format version 0 in two bytes, then the length and text of its version.
+// usableState reads the header of rustc's state files: a magic number, the
+// format version 0 in two bytes, then the length and text of its version. Only
+// another version in this known format proves that rustc ignores the file. A
+// local result is stored as if it had started empty, so doubt means state.
 func usableState(path, version string) bool {
 	f, err := os.Open(path)
 	if err != nil {
 		return !errors.Is(err, fs.ErrNotExist)
 	}
 	defer f.Close()
-	want := "RSIC\x00\x00" + string([]byte{byte(len(version))}) + version
-	got := make([]byte, len(want))
-	if _, err := io.ReadFull(f, got); err != nil {
+	header := make([]byte, 7)
+	if _, err := io.ReadFull(f, header); err != nil || string(header[:6]) != "RSIC\x00\x00" {
 		return true
 	}
-	return string(got) == want
+	text := make([]byte, header[6])
+	if _, err := io.ReadFull(f, text); err != nil {
+		return true
+	}
+	return string(text) == version
 }
