@@ -53,6 +53,7 @@ func serve(ctx context.Context) int {
 	}
 	s, err := store.Open(home + "/.cache/gust/worker")
 	if err == nil {
+		defer worker.StopCompilers(s)
 		// One process serves every job the client sends to this machine.
 		err = relay.Serve(ctx, os.Stdin, os.Stdout, func(relay.Request) (*relay.Command, error) {
 			return relay.Conversation(ctx, func(ctx context.Context, in io.Reader, out io.Writer) error {
@@ -140,6 +141,9 @@ func workers(ctx context.Context, opts options, p parsed) (int, error) {
 		}
 		if _, err := fleet.Disconnect(); err != nil {
 			return 0, report.As("network", "The sessions close by themselves when idle", err)
+		}
+		if err := forgetPrograms(); err != nil {
+			return 0, err
 		}
 		return show(config, p.json)
 	case "workers set":

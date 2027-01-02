@@ -2,9 +2,12 @@ package zig
 
 import (
 	"bytes"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
+
+	"gust/internal/store"
 )
 
 // Options that -fincremental accepts without selecting LLVM or another linker.
@@ -59,4 +62,18 @@ func (r Report) Renamed(data []byte, digest [16]byte) []byte {
 	data = bytes.Clone(data)
 	copy(data[r.flagOffset+1:], digest[:])
 	return data
+}
+
+// Program names the output among Zig's files in dir.
+func (p Plan) Program(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	var files []store.File
+	for _, e := range entries {
+		files = append(files, store.File{Path: e.Name()})
+	}
+	program, err := p.Primary(files)
+	return program.Path, err
 }

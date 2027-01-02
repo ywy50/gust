@@ -42,8 +42,9 @@ func (b *build) keep(p zig.Plan, args []string) []byte {
 	}
 	r := kept.Request{Key: store.Sum(identity), Dir: b.dir, Args: command, Env: env, Idle: b.keepIdle, Since: b.began}
 	// A clean build uses the cache and workers. Only an edit needs a compiler.
+	// The note also names the worker that has it.
 	built := filepath.Join(p.Cache, "gust", "built", r.Key)
-	_, err = os.Stat(built)
+	note, err := os.ReadFile(built)
 	first := err != nil
 	if first {
 		if err := os.MkdirAll(filepath.Dir(built), 0755); err != nil {
@@ -59,6 +60,17 @@ func (b *build) keep(p zig.Plan, args []string) []byte {
 	}
 	if first {
 		return unkept("first build of this step")
+	}
+	if b.remoteState {
+		reply, done, reason, err := b.updateRemote(p, r.Key, built, string(note), args)
+		if err != nil {
+			unkept(err.Error())
+			return nil
+		}
+		b.remote.Add(1)
+		b.report(event{Event: "kept", Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Reason: reason, Sent: done.Sent, Received: done.Received,
+			WireSent: done.WireSent, WireReceived: done.WireReceived, Duration: time.Since(start).Milliseconds()})
+		return reply
 	}
 	if r.Inputs, err = keptInputs(p, b.dir); err != nil {
 		return unkept(err.Error())
@@ -131,24 +143,37 @@ func (b *build) updateKept(ctx context.Context, p zig.Plan, r kept.Request, args
 	if err != nil {
 		return nil, "", err
 	}
-	digest, err := copyKept(p, filepath.Join(lease.Dir, "o", report.Digest))
+	dir := filepath.Join(lease.Dir, "o", report.Digest)
+	program, err := p.Program(dir)
 	if err != nil {
 		return nil, "", err
 	}
-	if err := p.VerifySources(b.dir); err != nil {
-		return nil, "", err
-	}
-	after, err := keptInputs(p, b.dir)
+	digest, err := copyKept(p, filepath.Join(dir, program), program)
 	if err != nil {
 		return nil, "", err
 	}
-	for i := range after {
-		if after[i].Stamp != r.Inputs[i].Stamp {
-			return nil, "", fmt.Errorf("input changed during compilation: %q", after[i].Path)
-		}
+	if err := unchanged(p, b.dir, r.Inputs); err != nil {
+		return nil, "", err
 	}
 	lease.Accept()
 	return report.Renamed(lease.Reply, digest), reason, nil
+}
+
+// unchanged reports an edit since the inputs were recorded, even if it was undone.
+func unchanged(p zig.Plan, dir string, before []kept.Input) error {
+	if err := p.VerifySources(dir); err != nil {
+		return err
+	}
+	after, err := keptInputs(p, dir)
+	if err != nil {
+		return err
+	}
+	for i := range after {
+		if after[i].Stamp != before[i].Stamp {
+			return fmt.Errorf("input changed during compilation: %q", after[i].Path)
+		}
+	}
+	return nil
 }
 
 // ordinary runs Zig's own command for its diagnostics.
@@ -167,22 +192,11 @@ func (b *build) ordinary(ctx context.Context, args []string) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// copyKept copies the program out of the compiler's directory, where the next
-// update changes it in place. The new directory is named after the contents.
-func copyKept(p zig.Plan, dir string) (digest [16]byte, err error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return digest, err
-	}
-	var files []store.File
-	for _, e := range entries {
-		files = append(files, store.File{Path: e.Name()})
-	}
-	program, err := p.Primary(files)
-	if err != nil {
-		return digest, err
-	}
-	in, err := os.Open(filepath.Join(dir, program.Path))
+// copyKept copies a program to where Zig's build system looks for it. The
+// next update changes the original in place. The new directory is named after
+// the contents.
+func copyKept(p zig.Plan, path, name string) (digest [16]byte, err error) {
+	in, err := os.Open(path)
 	if err != nil {
 		return digest, err
 	}
@@ -192,12 +206,12 @@ func copyKept(p zig.Plan, dir string) (digest [16]byte, err error) {
 		return digest, err
 	}
 	defer os.RemoveAll(tmp)
-	out, err := os.OpenFile(filepath.Join(tmp, program.Path), os.O_CREATE|os.O_EXCL|os.O_WRONLY, store.File{Exec: true}.Mode())
+	out, err := os.OpenFile(filepath.Join(tmp, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, store.File{Exec: true}.Mode())
 	if err != nil {
 		return digest, err
 	}
 	h := sha256.New()
-	fmt.Fprintf(h, "gust-kept-v1\x00%s\x00", program.Path)
+	fmt.Fprintf(h, "gust-kept-v1\x00%s\x00", name)
 	_, err = io.Copy(io.MultiWriter(out, h), in)
 	if err = errors.Join(err, out.Close()); err != nil {
 		return digest, err
@@ -207,5 +221,5 @@ func copyKept(p zig.Plan, dir string) (digest [16]byte, err error) {
 	if err := os.MkdirAll(final, 0755); err != nil {
 		return digest, err
 	}
-	return digest, os.Rename(out.Name(), filepath.Join(final, program.Path))
+	return digest, os.Rename(out.Name(), filepath.Join(final, name))
 }

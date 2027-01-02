@@ -55,14 +55,20 @@ func Serve(ctx context.Context, s *store.Store, in io.Reader, out io.Writer) err
 	c.enableDict = true
 	sources := &zig.Sources{Cache: s.Dir}
 	for {
-		var a zig.Action
+		var a zigRequest
 		if err := c.recv(&a); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
 		}
-		if err := c.process(ctx, s, h, t, a, sources); err != nil {
+		if a.State != nil {
+			if err := c.processState(ctx, s, h, t, a.Action, *a.State); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := c.process(ctx, s, h, t, a.Action, sources); err != nil {
 			return err
 		}
 	}

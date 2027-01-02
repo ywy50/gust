@@ -64,19 +64,25 @@ type Request struct {
 	Inputs []Input // sorted by path
 	Idle   time.Duration
 	Since  time.Time // start of the build. Newer compilers are never evicted for it
+	Fresh  bool      // the last answer was wrong, so start over
+
+	// Stage, if set, writes the named inputs into the compiler's own source
+	// directory, where the compiler then runs. It must replace files, not
+	// write into them. The keeper fills in Dir and the stamps.
+	Stage func(dir string, paths []string) error `json:"-"`
 }
 
 // Update is the answer to a request.
 type Update struct {
 	Started bool   // a new compiler did the work
-	Reason  string // why it was started, or why there is no answer
-	Busy    bool
-	OK      bool
+	Reason  string // why it was started
 	Reply   []byte // a complete compiler conversation
 	Log     string // what the compiler wrote to stderr
 	Dir     string // the compiler's private cache directory
+	Sources string // where Stage wrote
 	PID     int
 	Updates int
+	Read    int64 // bytes that the compiler read for it
 }
 
 // Compiler describes one kept compiler.
@@ -101,8 +107,6 @@ func restart(old, now []Input) string {
 			return "the set of input files changed"
 		case in.Hash != was.Hash && !in.Zig:
 			return in.Path + " changed"
-		case in.unseen(was):
-			return in.Path + " changed but kept its size and time"
 		}
 	}
 	return ""

@@ -180,6 +180,12 @@ func stored(t *testing.T, p *zigProject) []string {
 func TestKeptCompilerFollowsEdits(t *testing.T) {
 	p, gust := newKeepProject(t)
 	p.env = append(p.env, "GUST_ZIG_KEEP=on")
+	followEdits(t, p, gust, nil)
+}
+
+// followEdits compares every kind of edit with a clean plain build. remote, if
+// set, checks each event of a build that uses workers.
+func followEdits(t *testing.T, p *zigProject, gust string, remote func(t *testing.T, e event)) {
 	project := filepath.Join(p.root, "project")
 	edit := func(pairs ...string) func() {
 		return func() { p.write("part.zig", strings.NewReplacer(pairs...).Replace(keepPart)) }
@@ -241,12 +247,21 @@ func TestKeptCompilerFollowsEdits(t *testing.T) {
 			for _, name := range []string{"app", "checks"} {
 				e := events[name]
 				if step.event == "unkept" {
-					if e.Event != "local" {
+					if e.Event != "local" && (remote == nil || e.Event != "remote") {
 						t.Errorf("%s: %+v", name, e)
 					}
 					e = events[name+" unkept"]
 				}
-				if e.Event != step.event || !strings.HasPrefix(e.Reason, step.want) {
+				want := step.want
+				if remote != nil && e.Event == "kept" {
+					remote(t, e)
+					if failure != "" {
+						want = "compile errors"
+					} else if step.name == "edit with the old time" {
+						want = "updated" // The worker writes a new file.
+					}
+				}
+				if e.Event != step.event || !strings.HasPrefix(e.Reason, want) {
 					t.Errorf("%s: %+v", name, e)
 				}
 			}
