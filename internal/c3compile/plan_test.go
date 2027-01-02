@@ -180,17 +180,12 @@ func TestC3LibrarySearchOrder(t *testing.T) {
 	if err := p.libraries(dir); err != nil {
 		t.Fatal(err)
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	entries, err := d.ReadDir(-1)
+	entries, err := inCompilerOrder(dir)
 	if err != nil || len(entries) != 2 || len(p.Files) != len(entries) {
 		t.Fatal(entries, err, p.Files)
 	}
 	for i, entry := range entries {
-		if filepath.Dir(p.Files[i].Path) != entry.Name() {
+		if p.Files[i].Path != filepath.Join(entry.Name(), "manifest.json") {
 			t.Fatalf("C3 search order %v, manifest %v", entries, p.Files)
 		}
 	}

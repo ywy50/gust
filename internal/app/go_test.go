@@ -97,9 +97,13 @@ func TestGoLocalCallback(t *testing.T) {
 	calls := 0
 	local := func(context.Context) (store.Result, error) { calls++; return store.Result{}, nil }
 	b.start = func() (*gocompile.Tools, error) { return nil, errors.New("tool unavailable") }
-	b.compile(rustRequest{Compiler: "compile"}, local, nil)
+	if b.compile(rustRequest{Compiler: "compile"}, local, nil) != nil {
+		t.Fatal("unavailable tools reported a remote compile")
+	}
 	b.start = func() (*gocompile.Tools, error) { return &gocompile.Tools{}, nil }
-	b.compile(rustRequest{Compiler: "asm"}, local, nil)
+	if b.compile(rustRequest{Compiler: "asm"}, local, nil) != nil {
+		t.Fatal("unplanned asm reported a remote compile")
+	}
 	if calls != 2 {
 		t.Fatalf("fallback count %d", calls)
 	}

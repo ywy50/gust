@@ -27,8 +27,28 @@ func TestWorkerList(t *testing.T) {
 		t.Fatalf("workers %+v, expected %+v", report.Workers, want)
 	}
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	if code, err := show(c, true); code != 0 || err != nil {
-		t.Fatal(code, err)
+	out, err := os.CreateTemp(t.TempDir(), "workers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = out
+	code, showErr := show(c, true)
+	os.Stdout = stdout
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if code != 0 || showErr != nil {
+		t.Fatal(code, showErr)
+	}
+	data, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed workerReport
+	wantClosed := []workerStatus{{"gust-1", "closed", "false"}, {"gust-2", "closed", "false"}, {"gust-3", "closed", "false"}}
+	if json.Unmarshal(data, &listed) != nil || !slices.Equal(listed.Workers, wantClosed) {
+		t.Fatalf("show JSON %s", data)
 	}
 }
 

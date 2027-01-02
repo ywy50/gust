@@ -25,6 +25,9 @@ func TestValidHashAlphabet(t *testing.T) {
 		if ValidHash(prefix[:63]+string([]byte{byte(i)})) != (strings.IndexByte(digits, byte(i)) >= 0) {
 			t.Fatalf("wrong result for byte %x", i)
 		}
+		if ValidHash(string([]byte{byte(i)})+prefix[:63]) != (strings.IndexByte(digits, byte(i)) >= 0) {
+			t.Fatalf("wrong result for first byte %x", i)
+		}
 	}
 }
 

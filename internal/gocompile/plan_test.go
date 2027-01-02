@@ -200,6 +200,26 @@ func TestPackageToolAndOutput(t *testing.T) {
 	if action.CheckResult(r) != nil {
 		t.Fatal("valid result rejected")
 	}
+	empty := r
+	empty.Files = []store.File{{Path: "artifact", Size: 0, Hash: store.Sum(nil)}}
+	if action.CheckResult(empty) == nil {
+		t.Fatal("empty artifact accepted")
+	}
+	exec := r
+	exec.Files = []store.File{{Path: "artifact", Size: 1, Hash: artifact.Hash, Exec: true}}
+	if action.CheckResult(exec) == nil {
+		t.Fatal("executable artifact accepted")
+	}
+	reply := r
+	reply.Reply = []byte("stdout")
+	if action.CheckResult(reply) == nil {
+		t.Fatal("reply bytes accepted")
+	}
+	wrong := r
+	wrong.Files = []store.File{{Path: "out.a", Size: 1, Hash: artifact.Hash}}
+	if action.CheckResult(wrong) == nil {
+		t.Fatal("wrong output path accepted")
+	}
 	action.AssemblyHeader = true
 	if action.CheckResult(r) == nil {
 		t.Fatal("missing header")

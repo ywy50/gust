@@ -3,6 +3,7 @@ package zig
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -21,11 +22,12 @@ func TestProtocol(t *testing.T) {
 		msg(1, make([]byte, 8)),
 	}, nil)
 	r, err := Parse(data, "0.17.1")
-	if err != nil || r.Digest != strings.Repeat("ab", 16) || r.Hit || len(r.Inputs) != 2 {
+	wantInputs := []string{"\x05src/main.zig", "\x02std/std.zig"}
+	if err != nil || r.Digest != strings.Repeat("ab", 16) || r.Hit || !slices.Equal(r.Inputs, wantInputs) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	hit, err := Parse(r.Cached(data), "0.17.1")
-	if err != nil || !hit.Hit || data[r.flagOffset] != 0 {
+	if err != nil || !hit.Hit || data[r.flagOffset] != 0 || !slices.Equal(hit.Inputs, wantInputs) {
 		t.Fatal("invalid replay")
 	}
 	for i := range len(data) {
@@ -49,11 +51,11 @@ func TestTranslationProtocol(t *testing.T) {
 	digest := msg(digestTag, make([]byte, 17))
 	data := bytes.Join([][]byte{version, config, inputs, digest}, nil)
 	r, err := parse(data, "0.17.1", true)
-	if err != nil || r.Hit || r.Digest != strings.Repeat("0", 32) {
+	if err != nil || r.Hit || r.Digest != strings.Repeat("0", 32) || !slices.Equal(r.Inputs, []string{"\x01local.h"}) {
 		t.Fatal(r, err)
 	}
 	cached, err := parse(r.Cached(data), "0.17.1", true)
-	if err != nil || !cached.Hit {
+	if err != nil || !cached.Hit || !slices.Equal(cached.Inputs, []string{"\x01local.h"}) {
 		t.Fatal(cached, err)
 	}
 	if _, err := Parse(data, "0.17.1"); err == nil {

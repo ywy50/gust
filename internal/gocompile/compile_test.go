@@ -47,6 +47,13 @@ func TestSandboxOutputs(t *testing.T) {
 	run(s, true)
 	action.Language = "go1.27"
 	result := run(s, false)
+	if len(result.Files) != 1 || result.Files[0].Path != "artifact" || result.Files[0].Size == 0 {
+		t.Fatalf("sandbox compile produced %+v", result.Files)
+	}
+	got, err := os.ReadFile(s.Blob(result.Files[0].Hash))
+	if err != nil || !strings.HasPrefix(string(got), "!<arch>\n") {
+		t.Fatalf("sandbox output is not a Go archive: %v", err)
+	}
 	blob := s.Blob(result.Files[0].Hash)
 	if err := os.Remove(blob); err != nil {
 		t.Fatal(err)

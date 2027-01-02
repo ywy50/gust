@@ -32,7 +32,9 @@ func TestSharedLinkIdentity(t *testing.T) {
 		return p
 	}
 	p := plan(args...)
-	if !slices.Equal(p.Args, args) || len(p.Files) != 4 || p.Name != "consumer" || p.VerifySources(dir) != nil {
+	if !slices.Equal(p.Args, args) || len(p.Files) != 4 || p.Files[0].Path != lib || p.Files[1].Path != "file.o" ||
+		p.Files[2].Path != "liba.a" || p.Files[3].Path != "main.zig" || p.Name != "consumer" || p.VerifySources(dir) != nil ||
+		!slices.Contains(p.Foreign.Inputs, filepath.Join(dir, "source.c")) {
 		t.Fatalf("changed shared link: %+v", p)
 	}
 	if err := new(Sources).CheckCLibrary(Tool{}, p.Action); err == nil {
