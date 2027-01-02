@@ -34,7 +34,6 @@ type Config struct {
 	LocalJobs int    `json:"-"`
 }
 
-var namePattern = regexp.MustCompile(`^gust-[a-zA-Z0-9][a-zA-Z0-9_.-]{0,57}$`)
 var hostPattern = regexp.MustCompile(`^([a-zA-Z0-9][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 var binPattern = regexp.MustCompile(`^[a-zA-Z0-9_./][a-zA-Z0-9_./+-]*$`)
 
@@ -60,7 +59,7 @@ func (c Config) validateNames(positions map[string]int) error {
 			if c.provider() != sortieProvider {
 				return fmt.Errorf("invalid worker name %q", name)
 			}
-			return fmt.Errorf("invalid worker %q, expected gust- followed by a session name", name)
+			return fmt.Errorf("invalid worker %q: a Sortie session name has 1 to 63 letters, digits, dots, underscores or dashes and starts with a letter, but not with bc-", name)
 		}
 		if _, duplicate := positions[name]; duplicate || r.contains(name) {
 			return fmt.Errorf("duplicate worker %q", name)

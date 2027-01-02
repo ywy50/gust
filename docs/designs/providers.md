@@ -45,7 +45,7 @@ Extend [large-fleet gateway groups](large-fleets.md#several-gateways) with a per
 
 ### Trust
 
-Providers come strictly from user config (never projects). Sortie keeps the `gust-` prefix; other providers accept safe single-arg names not starting with `-`. Every worker still verifies its compiler before receiving source.
+Providers come strictly from user config (never projects). Gust accepts [every valid Sortie session name](../contracts/configuration.md#worker-names) the user lists; other providers accept safe single-arg names. No name can start with `-`. Every worker still verifies its compiler before receiving source.
 
 ### Bazel and Buck2
 

@@ -772,7 +772,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <div class="inside">
     <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
-    <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
+    <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Gust uses only the machines you name, so name only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>
   </details>
   <details id="calc-cache">
@@ -963,7 +963,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <summary>How does Gust find and verify a worker copy?</summary>
   <div class="inside">
    <p>After a successful worker transfer, Gust records where it got the result. This list, called the directory, lives on the client for direct connections and on the gateway for shared connections. It stores locations. The object bytes stay in the caches.</p>
-   <p>A listing lets Gust ask an enrolled worker for the exact result by key. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
+   <p>A listing lets Gust ask one of the workers you named for the exact result by key. With Sortie, any valid session name works. This read cannot start Zig or upload source files. The worker verifies the bytes. The client checks the transfer and compiler reply, rechecks the current inputs and restores the object.</p>
    <p>A confirmed missing or damaged copy lets Gust remove that version of the listing. A timeout or disconnect leaves it intact. Gust tries other known copies before scheduling a compile. A normal submission can still find an unlisted result on the selected worker.</p>
    <p>With multiple holders, Gust tries to leave scarce copies available. If both A and B have <code>add.o</code> and only B has <code>mul.o</code>, a batch requesting both can fetch addition from A and multiplication from B. <a href="?tab=cache#placement">See the measured placements</a>.</p>
   </div>
@@ -1034,7 +1034,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-worker">
   <summary>Which worker gets the file?</summary>
   <div class="inside">
-   <p>The first worker with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
+   <p>The first of your named workers with a free place. If several are free, Gust prefers the one with the least work, then the one that already has most of the code it needs. It connects to workers only when a file has to wait, and never lets a slow connection hold up your computer.</p>
    <p>If workers are behind a shared SSH gateway and at most two files are waiting, Gust gives your computer up to one second to take them before it connects. A longer line starts connecting immediately.</p>
    <p>If a worker fails, its file goes to another worker or back to your computer. A worker can have several places. This example gives each worker one.</p>
    <p>After an edit, a worker compiles the whole changed file. It cannot yet redo only the lines you changed, as some compilers do on your computer. <a href="?tab=architecture#calc-edit">See why</a>.</p>

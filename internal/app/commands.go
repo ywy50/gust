@@ -39,7 +39,7 @@ var (
 	jsonOption  = option{Name: "--json", Type: "boolean", Default: false, Description: "Print one machine-readable result"}
 	dryRun      = option{Name: "--dry-run", Type: "boolean", Default: false, Description: "Report what would be removed and change nothing"}
 	cacheWorker = option{Name: "--worker", Type: "string", Description: "Select one worker from saved enrollment"}
-	names       = option{Name: "NAME...", Type: "string[]", Required: true, Description: "Session names that begin with gust-"}
+	names       = option{Name: "NAME...", Type: "string[]", Required: true, Description: "Sortie session names, or machine names for another provider"}
 )
 
 var groups = map[string]string{

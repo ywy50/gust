@@ -25,6 +25,12 @@ func TestEnrolledOnly(t *testing.T) {
 	if _, err := configuration(true, "gust-1"); err == nil {
 		t.Fatal("live mode accepted an unenrolled session")
 	}
+	if err := (fleet.Config{Workers: []string{"other-1"}}).Save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := configuration(true, ""); err == nil {
+		t.Fatal("a live check accepted a session outside this project")
+	}
 	want := fleet.Config{Workers: []string{"gust-3", "gust-1"}, Via: "lab", Sortie: "bin/sortie"}
 	if err := want.Save(); err != nil {
 		t.Fatal(err)
