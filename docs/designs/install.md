@@ -49,7 +49,7 @@ Offline/unknown tag, corrupt download, full disk/permissions, lock contention, c
 
 1. Unauthenticated installer. **Done**
 2. Unauthenticated updater with `gh` fallback. **Done**
-3. Automate clean-`$HOME` README walkthrough in every release.
+3. Automate clean-`$HOME` [README walkthrough](../cookbook/verification.md#follow-the-readme-as-a-new-user) in every release. **Done for Linux x86-64.** The job after publishing first runs with the next release.
 4. Verify the public updater against [published release assets](../cookbook/update.md#verification-and-recovery). **Done**
 5. Implement `gust uninstall`. **Done for the default Linux user path.** [Identity and recovery tests](../../internal/upgrade/uninstall_test.go).
 6. Consider Homebrew/AUR/Nix packages after CLI stabilizes.

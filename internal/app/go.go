@@ -208,7 +208,7 @@ func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.
 	}
 	e.Event, e.Worker, e.Cached = "remote", done.Worker, done.Cached
 	e.Sent, e.Received, e.WireSent, e.WireReceived = done.Sent, done.Received, done.WireSent, done.WireReceived
-	e.Duration, e.rustRemoteMetrics = time.Since(start).Milliseconds(), nativeMetrics(done.Outcome)
+	e.Duration, e.RemoteMetrics = time.Since(start).Milliseconds(), nativeMetrics(done.Outcome)
 	b.client.report(e)
 	return &compilerReply{}
 }

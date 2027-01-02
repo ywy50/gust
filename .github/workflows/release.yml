@@ -176,3 +176,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish.sh
+
+  walkthrough:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify and install Zig 0.17.1
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo '3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz' | sha256sum -c -
+          tar -xf zig.tar.xz
+          echo "$PWD/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: Wait until the release is the latest one
+        run: |
+          for attempt in {1..12}; do
+            latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$GITHUB_REPOSITORY/releases/latest" || true)
+            if [[ ${latest##*/} == "$GITHUB_REF_NAME" ]]; then exit 0; fi
+            echo "Attempt $attempt: latest is ${latest##*/}"
+            sleep 10
+          done
+          exit 1
+      - name: Follow the README and the agent skill with the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/headless.sh go run ./scripts/walkthrough --published "$GITHUB_REF_NAME"
