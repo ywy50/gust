@@ -218,6 +218,17 @@ input-check:
 links:
 	scripts/check-links.sh
 
+# Set REBUILD_REQUIRE=all to fail when a tool is missing.
+.PHONY: rebuildcheck rebuildtools
+REBUILD_TOOLS ?= $(CURDIR)/.scratch/rebuild-tools
+REBUILD_REQUIRE ?=
+rebuildcheck: build
+	scripts/headless.sh $(GO) test -count=1 -v -timeout 25m ./scripts/rebuildcheck -args -gust="$(CURDIR)/bin/gust" \
+		-tools="$(wildcard $(REBUILD_TOOLS))" -require="$(REBUILD_REQUIRE)"
+
+rebuildtools:
+	scripts/rebuildcheck/tools.sh "$(REBUILD_TOOLS)" gradle maven sbt c3 hare swift
+
 .PHONY: jvmcheck
 jvmcheck: build
 	GUST_TEST_JVM="$(CURDIR)/bin/gust" scripts/headless.sh $(GO) test -timeout 15m -count=1 -v ./scripts/jvmcheck

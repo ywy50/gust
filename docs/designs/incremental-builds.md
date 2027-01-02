@@ -103,6 +103,8 @@ This step keeps incremental compilation working on the client and makes workers 
 
 Add one automated check per supported language that compares Gust with the plain tool. It counts compiled files, packages or crates. It does not test incremental compilation.
 
+**In progress.** [`make rebuildcheck`](../cookbook/verification.md#selective-rebuilds-in-every-language) runs the checks and lists which languages are verified. Rust and Zig have their own tests.
+
 | Language | After an unchanged second build | After one edit |
 | --- | --- | --- |
 | C and C++ | No compiler runs | One source file compiles |
