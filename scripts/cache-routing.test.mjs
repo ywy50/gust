@@ -26,6 +26,9 @@ test('commands use the CLI settings and trace fields of this checkout',()=>{
   for(const [i,mode] of choices.mode.entries()) assert.equal(path({mode}).command,prefixes[i]+' --trace=json zig build');
   for(const key of ['event','cached','discovered']) assert.ok(trace.includes('json:"'+key));
   for(const event of ['hit','remote','local']) assert.ok(trace.includes('case "'+event+'"'));
+  // Only Cargo with an older sccache reports this. The Zig job on the page never does.
+  assert.ok(trace.includes('json:"incremental_disabled'));
+  for(const mode of choices.mode) assert.ok(!('incremental_disabled' in path({mode}).trace));
 });
 
 test('trace and placement invariants hold for every combination of example conditions',()=>{
