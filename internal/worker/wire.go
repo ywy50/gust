@@ -27,7 +27,7 @@ import (
 	"gust/internal/zig"
 )
 
-const Protocol = 9
+const Protocol = 10
 
 const (
 	failureRustCPU = "rust-cpu"
@@ -79,6 +79,9 @@ type answer struct {
 	Result                store.Result
 	ReplyHash             []byte        `json:",omitempty"`
 	ReplySize             int64         `json:",omitempty"`
+	Push                  []int         `json:",omitempty"` // indexes of outputs that follow
+	PushReply             bool          `json:",omitempty"` // the reply follows first
+	Spare                 int64         `json:",omitempty"` // input bytes sent unasked that the worker had
 	Queue, Compile, Stage time.Duration `json:",omitempty"`
 }
 
@@ -100,6 +103,10 @@ type Conn struct {
 	cpus                    int
 	nativeID                string
 	setup                   Outcome            // the native compiler's setup, reported with the next action
+	offered                 []store.File       // inputs the worker may lack, for the next action
+	extras                  extras             // what came with the current action
+	pushed                  []byte             // its compressed files, until stored
+	spare                   int64              // bytes of them that were not needed
 	sentFiles               map[store.File]int // numbered by the client
 	knownFiles              []store.File       // numbered by the worker
 	ConnectTime             time.Duration
@@ -902,6 +909,7 @@ type Outcome struct {
 	ToolSent                                       int64
 	ToolSetup, Connect                             time.Duration
 	WireSent, WireReceived, ToolWireSent           int64
+	SpareSent, SpareReceived                       int64 // sent unasked although the other side had them
 	Send, Receive, Queue, Compile, Schedule, Stage time.Duration
 }
 
@@ -988,8 +996,29 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 		out.WireSent = c.outBytes() - wireOut
 	}()
 	start := time.Now()
+	meta := extractActionMeta(action)
+	x, payload, err := c.gather(dir, files)
+	if err != nil {
+		return out, err
+	}
+	var heldFiles, heldReplies map[string]store.File
+	x.Bases, heldFiles = basisFor(s).candidates(s, meta, nil, maxBasisHints)
+	x.ReplyBases, heldReplies = basisFor(s).candidates(s, meta, []store.File{{Path: replyBasisExt}}, maxReplyHints)
 	if err := c.send(action); err != nil {
 		return out, err
+	}
+	if err := c.send(x); err != nil {
+		return out, err
+	}
+	if _, err := c.out.Write(payload); err != nil {
+		return out, err
+	}
+	if err := c.out.Flush(); err != nil {
+		return out, err
+	}
+	var pushed int64
+	for _, f := range x.Files {
+		pushed += f.Size
 	}
 	out.Send = time.Since(start)
 	response, err := c.receiveAnswer(s, dir, files, &out)
@@ -1023,6 +1052,11 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 	if err := store.Validate(response.Result.Files); err != nil {
 		return out, err
 	}
+	if response.Spare < 0 || response.Spare > pushed {
+		return out, errors.New("invalid worker input report")
+	}
+	out.SpareSent = response.Spare
+	out.Sent += pushed - response.Spare
 
 	reply := response.Result.Reply
 	var replyFile store.File
@@ -1032,6 +1066,16 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 			return out, errors.New("invalid worker reply metadata")
 		}
 		replyFile = store.File{Path: "reply" + replyBasisExt, Hash: hex.EncodeToString(response.ReplyHash), Size: response.ReplySize}
+		if response.PushReply {
+			start = time.Now()
+			if validBlob(s, replyFile) {
+				out.SpareReceived += replyFile.Size
+			}
+			if err := c.readBlob(s, replyFile, heldReplies); err != nil {
+				return out, err
+			}
+			out.Receive = time.Since(start)
+		}
 		if validBlob(s, replyFile) {
 			data, err := os.ReadFile(s.Blob(replyFile.Hash))
 			if err == nil && int64(len(data)) == replyFile.Size && store.Sum(data) == replyFile.Hash {
@@ -1054,7 +1098,18 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 		}
 	}
 
-	meta := extractActionMeta(action)
+	start = time.Now()
+	for _, i := range response.Push {
+		f := response.Result.Files[i]
+		if validBlob(s, f) {
+			out.SpareReceived += f.Size
+		}
+		if err := c.readBlob(s, f, heldFiles); err != nil {
+			return out, err
+		}
+	}
+	out.Receive += time.Since(start)
+
 	seenHash := make(map[string]bool, len(response.Result.Files))
 	var needIdx []int
 	var needFiles []store.File
@@ -1105,7 +1160,7 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 			return out, err
 		}
 	}
-	out.Receive = time.Since(start)
+	out.Receive += time.Since(start)
 	for _, f := range response.Result.Files {
 		out.Received += f.Size
 	}
@@ -1119,6 +1174,9 @@ func (c *Conn) exchange(s *store.Store, action any, dir string, files []store.Fi
 func (c *Conn) receiveAnswer(s *store.Store, dir string, files []store.File, out *Outcome) (answer, error) {
 	var response answer
 	if err := c.recv(&response); err != nil {
+		return response, err
+	}
+	if err := response.checkPush(); err != nil {
 		return response, err
 	}
 	if len(response.Need) > 0 {
@@ -1161,6 +1219,9 @@ func (c *Conn) receiveAnswer(s *store.Store, dir string, files []store.File, out
 		}
 		if response.Hit || len(response.Need) > 0 {
 			return response, errors.New("unexpected worker response after upload")
+		}
+		if err := response.checkPush(); err != nil {
+			return response, err
 		}
 	}
 	return response, nil

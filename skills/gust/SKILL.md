@@ -91,6 +91,8 @@ Check `remote` events to confirm distribution. Local CPUs run first. Cargo overf
 
 In Zig summaries, `workers_requested: 0` confirms no worker reservation. A positive count includes cancelled or failed opens. Automatic Zig builds can wait up to one second before opening an SSH gateway for a short queue.
 
+For a slow Zig worker job with `--trace=json`, compare `compile_ms` with `duration_ms` and look for the rest in `schedule_ms`, `connect_ms`, `stage_ms`, `queue_ms` and `receive_ms`. `spare_sent_bytes` and `spare_received_bytes` count small files sent ahead that the other side already had.
+
 For Rust link timings with `--trace=json`, compare `compile_ms` against `send_ms`, `receive_ms`, `queue_ms` and `tool_setup_ms`. Inspect `wire_sent_bytes` / `wire_received_bytes` for action traffic. Setup counts the compiler runtime and selected sysroot files in `tool_sent_bytes` and `tool_wire_sent_bytes` (before and after framing and compression).
 
 For opt-in local Rust links, `GUST_LINKER=auto` tries LLD first. Cargo freshness still applies. Check the final `linker` decision after Cargo exits. A retry or an unsupported selection uses the original linker.

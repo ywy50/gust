@@ -770,7 +770,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <details id="calc-transfer">
    <summary>What crosses the network?</summary>
    <div class="inside">
-    <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target and input hashes. The worker asks for any missing files, compiles and returns the compiler reply and output hashes. The client requests the output bytes it needs.</p>
+    <p>The client checks that the worker has a matching Zig toolchain. For a new compilation it sends the options, target, input hashes and any small source files the worker may lack. The worker compiles and answers with the compiler reply, output hashes and small outputs.</p>
+    <p>That is one trip there and back, which matters when the worker is far away. Larger files cost one more trip each way, because the other side asks for them first. A small file can arrive twice. The trace counts those extra bytes.</p>
     <p>An object file such as <code>add.o</code> contains compiled machine code. It needs the other objects and main program before you can run it. The client checks the reply and file hashes, rechecks its inputs and puts verified outputs where Zig expects them.</p>
     <p>These checks catch damage or changed inputs. A malicious worker could still send harmful code. Enroll only <a href="https://github.com/ywy50/gust/blob/main/docs/architecture/trust.md">workers you trust</a>. If a connection fails, Gust can try another worker or compile locally.</p>
    </div>

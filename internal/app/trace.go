@@ -57,6 +57,9 @@ type rustRemoteMetrics struct {
 	Compile      int64 `json:"compile_ms"`
 	Stage        int64 `json:"stage_ms"`
 	Connect      int64 `json:"connect_ms"`
+	// Uncompressed bytes sent unasked that the other side already had.
+	SpareSent     int64 `json:"spare_sent_bytes"`
+	SpareReceived int64 `json:"spare_received_bytes"`
 }
 
 func (b *build) report(e event) {
@@ -129,7 +132,11 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 	case "remote":
 		b.remote.Add(1)
 	}
-	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+	var spans *rustRemoteMetrics
+	if kind == "remote" {
+		spans = nativeMetrics(done.Outcome)
+	}
+	b.report(event{rustRemoteMetrics: spans, Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
 }
 
 // Planning can stop before the build runner's --name option. Report only

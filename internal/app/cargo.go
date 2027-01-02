@@ -239,6 +239,7 @@ func nativeMetrics(out worker.Outcome) *rustRemoteMetrics {
 		ToolWireSent: out.ToolWireSent,
 		Send:         out.Send.Milliseconds(), Receive: out.Receive.Milliseconds(), Schedule: out.Schedule.Milliseconds(),
 		Queue: out.Queue.Milliseconds(), Compile: out.Compile.Milliseconds(), Stage: out.Stage.Milliseconds(),
+		SpareSent: out.SpareSent, SpareReceived: out.SpareReceived,
 	}
 }
 

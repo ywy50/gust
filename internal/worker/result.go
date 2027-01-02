@@ -46,11 +46,14 @@ func (c *Conn) serveZigResults(s *store.Store, h Hello) error {
 	c.enableDict = true
 	for {
 		var request resultRequest
-		if err := c.recv(&request); err != nil {
+		if err := c.receiveAction(&request); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
+		}
+		if len(c.extras.Files) != 0 {
+			return errors.New("cache-only request included files")
 		}
 		result, err := s.ReadAction(request.Key)
 		var snapshots map[string][]byte
