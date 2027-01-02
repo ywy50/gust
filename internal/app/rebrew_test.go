@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -207,6 +208,45 @@ func TestRebrewWorkerCompilerFailureAndFallback(t *testing.T) {
 	prepare(`printf '%s\n' '{"decision":"compiled","image":"` + image + `","exit_code":null}'`)
 	if result := workers.compile(t.Context(), action); result.Decision != "local" {
 		t.Fatalf("missing compiler status did not fall back: %+v", result)
+	}
+}
+
+func TestRebrewCompileKillsDescendants(t *testing.T) {
+	image := "sha256:" + strings.Repeat("a", 64)
+	action := rebrewcompile.Action{
+		Version: 1, Image: image, Profile: "msvc-6.0-sp5", Runner: "wine", TimeoutMS: 400,
+		Args: []string{"/c", "hang.c"}, Inputs: map[string][]byte{"hang.c": []byte("int hang;\n")}, Outputs: []string{"hang.obj"},
+	}
+	dir := t.TempDir()
+	peer := filepath.Join(dir, "sortie")
+	pidFile := filepath.Join(dir, "child.pid")
+	script := "#!/bin/sh\nset -eu\ncat >/dev/null\nsleep 30 &\necho $! > '" + pidFile + "'\nwait\n"
+	if err := os.WriteFile(peer, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	workers := rebrewWorkers{
+		config: fleet.Config{Sortie: peer, Workers: []string{"gust-fixture"}},
+		ready:  make(chan string, 1),
+	}
+	workers.ready <- "gust-fixture"
+	if result := workers.compile(t.Context(), action); result.Decision != "local" {
+		t.Fatalf("hung worker did not fall back: %+v", result)
+	}
+	data, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || pid <= 0 {
+		t.Fatalf("child pid: %q", data)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	deadline := time.Now().Add(2 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("descendant survived the worker timeout")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

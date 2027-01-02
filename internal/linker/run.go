@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"syscall"
+	"unsafe"
 )
 
 // Run returns handled=false when the caller should keep its existing route.
@@ -162,7 +163,28 @@ func driverCommand(ctx context.Context, driver string, args []string, lease *os.
 	if lease != nil {
 		cmd.Env = append(cmd.Environ(), linkActive+"=1")
 	}
+	isolateDriver(cmd)
 	return cmd
+}
+
+// isolateDriver lets a cancelled link kill the driver and the programs it started.
+// A terminal stdin keeps the driver in the foreground group so Ctrl-C still reaches it.
+func isolateDriver(cmd *exec.Cmd) {
+	var size [4]uint16
+	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stdin.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size))); errno == 0 {
+		return
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return os.ErrProcessDone
+		}
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
 }
 
 func original(ctx context.Context, driver string, args []string, opts Options, lease *os.File) int {

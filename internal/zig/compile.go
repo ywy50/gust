@@ -3,13 +3,16 @@ package zig
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
+	"unsafe"
 
 	"gust/internal/store"
 )
@@ -118,6 +121,7 @@ func (a Action) run(ctx context.Context, t Tool, dir, cache string, extra, env [
 	cmd := exec.CommandContext(ctx, t.Exe, args...)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(UpdateExit[:])
+	isolateCompiler(cmd)
 	// Never forward worker or launcher credentials to the compiler.
 	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "LC_ALL=C", "TZ=UTC"}, env...)
 	if a.SourceDateEpoch != "" {
@@ -131,4 +135,24 @@ func (a Action) run(ctx context.Context, t Tool, dir, cache string, extra, env [
 	}
 	report, err := parse(reply.Bytes(), a.Version, a.Translation())
 	return store.Result{Reply: reply.Bytes()}, report, diagnostics.Bytes(), err
+}
+
+// isolateCompiler lets a cancelled compile kill Zig and the linkers it started.
+// A terminal stdin keeps Zig in the foreground group so Ctrl-C still reaches it.
+func isolateCompiler(cmd *exec.Cmd) {
+	var size [4]uint16
+	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stdin.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size))); errno == 0 {
+		return
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return os.ErrProcessDone
+		}
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
 }

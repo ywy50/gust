@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"gust/internal/fleet"
@@ -246,6 +249,7 @@ func (w *rebrewWorkers) compileOffer(ctx context.Context, offer rebrewcompile.Of
 	}
 	cmd.Stdin = &request
 	cmd.WaitDelay = 2 * time.Second
+	isolateGroup(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
 		return local
@@ -255,7 +259,7 @@ func (w *rebrewWorkers) compileOffer(ctx context.Context, offer rebrewcompile.Of
 	result := rebrewcompile.OfferResult{ExitCode: -1}
 	readErr := readRebrewResult(ctx, stdout, &result, rebrewcompile.MaxOfferResponse)
 	if readErr != nil {
-		_ = cmd.Process.Kill()
+		killGroup(cmd)
 	}
 	if err := cmd.Wait(); err != nil || readErr != nil || result.Validate(action) != nil {
 		return local
@@ -285,6 +289,7 @@ func (w *rebrewWorkers) compile(ctx context.Context, action rebrewcompile.Action
 	}
 	cmd.Stdin = &request
 	cmd.WaitDelay = 2 * time.Second
+	isolateGroup(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
 		w.trace("rebrew_fallback", name)
@@ -295,6 +300,7 @@ func (w *rebrewWorkers) compile(ctx context.Context, action rebrewcompile.Action
 	readErr := readRebrewResult(ctx, stdout, &result, rebrewcompile.MaxMessage)
 	if readErr != nil {
 		cancel()
+		killGroup(cmd)
 	}
 	if err := cmd.Wait(); err != nil || readErr != nil || result.Validate(action) != nil {
 		w.trace("rebrew_fallback", name)
@@ -302,6 +308,26 @@ func (w *rebrewWorkers) compile(ctx context.Context, action rebrewcompile.Action
 	}
 	w.trace("rebrew_remote", name)
 	return result
+}
+
+// isolateGroup puts the provider in its own process group so a timeout can
+// kill descendants that still hold the result pipe.
+func isolateGroup(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		return killGroup(cmd)
+	}
+}
+
+func killGroup(cmd *exec.Cmd) error {
+	if cmd.Process == nil {
+		return os.ErrProcessDone
+	}
+	err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+	return err
 }
 
 func readRebrewResult(ctx context.Context, stdout io.ReadCloser, result any, limit int64) error {
