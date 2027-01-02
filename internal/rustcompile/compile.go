@@ -244,7 +244,10 @@ func (a Action) collect(s *store.Store, p Invocation, out string, reply Reply) (
 	if err := a.checkDependencies(filepath.Join(out, names[0])); err != nil {
 		return result, err
 	}
-	var err error
+	err := checkOutputs(out, names)
+	if err != nil {
+		return result, err
+	}
 	if result.Reply, err = json.Marshal(reply); err != nil {
 		return result, err
 	}
