@@ -180,6 +180,9 @@ func TestCargoIncremental(t *testing.T) {
 	if *workspaceGust == "" {
 		t.Skip("pass -rust-gust to compare development builds with plain Cargo")
 	}
+	if *workspaceLTO {
+		t.Skip("-rust-lto measures two release links")
+	}
 	rustc := os.Getenv("GUST_TEST_RUSTC")
 	if rustc == "" {
 		rustc = "/usr/bin/rustc"
@@ -196,11 +199,14 @@ func TestCargoIncremental(t *testing.T) {
 	if err := zigcheck.Setup(root, "/usr/bin/false"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := zigcheck.Configuration(false, "gust-rust-fixture")
+	cfg, err := zigcheck.Configuration(*workspaceLive, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := zigcheck.Environment(root, "/usr/bin/false", "", "cache", cfg, false, false)
+	if !*workspaceLive {
+		cfg.Workers = cfg.Workers[:1]
+	}
+	env, err := zigcheck.Environment(root, "/usr/bin/false", "", "cache", cfg, *workspaceLive, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +235,9 @@ func TestCargoIncremental(t *testing.T) {
 	replay := c.cargo(false, nil, "build", "--all-targets")
 	c.equal("clean build from the cache", replay, plain)
 	c.placed("clean build from the cache", replay, "hit", "", all...)
+	if *workspaceLive {
+		return // The other phases need a worker this test can stop and inspect.
+	}
 
 	// No crate has state yet. An idle client compiles the edited crate and its
 	// dependants in full, and keeps their state.
