@@ -350,6 +350,7 @@ EXAMPLES
                 if v == "0.17.1"
                 else ["-Doptimize=ReleaseSmall", "--seed", "0x3a"]
             )
+            obj_opt = "-Osmall" if v == "0.17.1" else "-OReleaseSmall"
             result["build"] = compare(
                 binaries,
                 cwd,
@@ -363,7 +364,7 @@ EXAMPLES
                 cwd,
                 env,
                 options.samples,
-                ["build-obj", "unit.zig", "-femit-bin=unit.o"],
+                ["build-obj", "unit.zig", obj_opt, "-femit-bin=unit.o"],
                 ["unit.o"],
             )
     if options.out:

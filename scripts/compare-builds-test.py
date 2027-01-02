@@ -76,6 +76,10 @@ class CompareBuilds(unittest.TestCase):
             "build": [f"zig-out/bin/{n}" for n in ("north", "east", "south", "west")],
             "build-obj": ["unit.o"],
         }[argv[4]]
+        if argv[4] == "build":
+            self.assertIn("-Doptimize=small", argv)
+        else:
+            self.assertIn("-Osmall", argv)
         events = []
         for name in files:
             path = cwd / name
