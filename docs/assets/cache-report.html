@@ -475,6 +475,27 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div class="scroll" tabindex="0" role="region" aria-label="Every project with workers off and on"><table id="load-overview" class="plain"></table></div>
   <p class="note">The client is the computer that starts the build. A faster build that finished entirely on the client cannot establish a benefit from remote compilation. The versions differ in how they find saved files on workers. Each version used its own inputs. One run per condition cannot establish a typical speedup.</p>
  </section>
+ <section id="job-limit">
+  <h2>Do workers help more when Zig may start more jobs?</h2>
+  <p><b>Yes.</b> With the default limit, four workers supplied about 2% of a build and saved no time. With 128 jobs they supplied 28% to 35%, and the build took about a quarter less time.</p>
+<!--share-results-->
+  <p class="note">A larger limit can only be set by hand so far. Other programs shared the computers, so treat the times as a first indication. <a href="?tab=caveats#job-limit-cost">See what it costs</a>.</p>
+  <details id="job-limit-why">
+   <summary>Why does the default limit keep workers idle?</summary>
+   <div class="inside">
+    <p>Your computer takes 32 jobs at a time here. The default adds one job per worker, 36 in total. Your computer is rarely full, so few jobs are left over.</p>
+    <p>It also repeats jobs that a worker already has. With the default limit it did so for every one of them and finished first about half the time. Workers were not slower at compiling. Each job needed about 0.7 seconds more to travel there and back.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-share.md">Full report with the hypotheses and what contradicted them</a></p>
+   </div>
+  </details>
+  <details id="job-limit-builds">
+   <summary>Every build, including failed and disturbed ones</summary>
+   <div class="inside">
+<!--share-every-->
+    <p>Each program is the 66-field JSON parser from the 8,192-program project below. Workers are virtual machines with four CPUs, reached directly. <a href="https://github.com/ywy50/gust/tree/main/docs/reports/worker-share">Download every build and every job</a>.</p>
+   </div>
+  </details>
+ </section>
  <section id="load-project">
   <h2 id="load-name"></h2>
   <p id="workload-note"></p>
@@ -592,6 +613,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
     <p>We tried the 1,024-program project again with <code>-j64</code>. This allowed up to 64 jobs at once. Gust still chose where to run them. <b>All four workers supplied new programs in both builds.</b></p>
     <p id="screen-wide"></p>
     <p>Both were below the 256 programs required. We kept this test separate because it changes the usual settings. One run per version cannot explain the difference between them.</p>
+    <p>A <a href="#job-limit">later test</a> with the same limit got 19% to 23% from workers. Three things differ. Each program has 66 JSON fields instead of two and takes longer to compile. The workers are reached directly instead of through a gateway. The Gust version is newer. We did not test which of these matters most.</p>
     </div>
     <div class="choices"><button id="screen-download">Download this pilot as CSV</button></div>
    </div>
@@ -827,6 +849,13 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <a href="?tab=sustained&amp;trial=8#load-accounting">See the 8,192-program build and its transfer counts</a>
   </div></details>
  </section>
+ <section id="job-limit-cost"><h2>More jobs at once cost more duplicate work</h2>
+  <p>Your computer then also repeats more of the jobs that workers have.</p>
+  <details><summary>CPU, memory and traffic for each job limit</summary><div class="inside">
+<!--share-costs-->
+   <p>Traffic counts accepted worker results only. Times and shares are on <a href="?tab=sustained#job-limit">Bigger builds</a>.</p>
+  </div></details>
+ </section>
  <section><h2>When the client and workers race</h2><p id="screen-cost"></p><p id="screen-directory"></p><a href="?tab=sustained#pilot-details">See the bigger builds and results from each worker</a></section>
  <section>
   <h2>Costs found in earlier tests</h2>
@@ -1056,6 +1085,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
   <div id="answer"></div>
   <div class="scroll" tabindex="0" role="region" aria-label="Main result"><table id="summary"></table></div>
   <p class="note">100 rebuilds per version, each with an empty local Gust cache and 166 jobs. Later experiments tracked <a href="#recovery">which programs came back</a> and <a href="#availability">what the workers had saved</a>. See <a href="?tab=caveats">costs and limits</a>.</p>
+  <p class="note">This test is about reuse. To see how much new work workers take, <a href="?tab=sustained#job-limit">compare job limits</a>.</p>
   <details id="denominators">
    <summary>How can every fetch succeed when so few jobs hit?</summary>
    <div class="inside">

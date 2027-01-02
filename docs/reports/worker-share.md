@@ -7,15 +7,58 @@ date: 2027-01-03
 
 # Why did four workers supply under 1% of 8,192 programs?
 
-**The small job budget is only half of the answer.** In a simulation of Gust's scheduler, the client repeated almost every job that a worker held and finished it first. Raising the budget from 36 to 64 jobs barely helped slower workers. With 128 jobs, workers 1.5 times slower than the client supplied 14% to 18%, and the simulated build took 37% to 38% less time. Workers three times slower still supplied about 1%.
-
-**This is a simulation of placement. No compiler or worker ran, so it cannot show a real speedup.** The [live test](../designs/scheduling-experiments.md#stage-2-live) is registered and has not run yet.
+**The default job budget leaves workers almost nothing to do.** In three live builds with four workers, they supplied about 2% of 1,024 programs and saved no time. Allowing 128 jobs at once raised that to 28% to 35%, and the builds took about 27% less time than with workers off.
 
 Gust's default lets Zig start 36 jobs at once: 32 for the client and one for each of four workers. A *race* means a free client slot also compiles a job that a worker already holds. The first result counts.
 
+**Racing wastes work but does not cause the 2%.** The client repeated every job that a worker held, yet at the default that was only 41 to 46 of 1,024 jobs. A *simulation* of the scheduler, run first, had suggested racing mattered more.
+
 ## Hypotheses and controls
 
-The [protocol](https://github.com/ywy50/gust/blob/9bc3163/docs/designs/scheduling-experiments.md#why-workers-supply-under-1) was committed before these runs. It lists what was already known. The `-j128` route was added after seeing the simulation and before any live build.
+The [protocol](../designs/scheduling-experiments.md#why-workers-supply-under-1) was committed before any run and lists what was already known. Its amendments are dated. The `-j128` route was added after seeing the simulation and before any live build.
+
+| Explanation | Verdict from the live builds on four workers |
+| --- | --- |
+| **Budget.** 36 jobs expose too little work. | **Supported, though the registered prediction failed.** It said 64 jobs would bring workers to at least 25%. They reached 19.43% to 22.85%. 128 jobs brought them to 28.42% to 35.06%. |
+| **Feeding.** Zig hands out work in waves. | **Supported in part.** At the default, jobs waited for a slot during 5% to 6% of the build while client slots were 73% to 77% busy. No steady feeder exists to compare with live. |
+| **Racing.** The client repeats jobs that workers hold. | **Real, but not the cause.** Every held job was raced at 36 and 64 jobs. At 36 jobs, winning all of them would still have given workers under 5%. |
+| **Connection and transfer.** | **Contradicted as registered.** Compiling took longer than all other steps together at 36 jobs. Those steps still add about 0.7 s per job, which decides many races. |
+| **Worker limits.** Streams or compile slots are full. | **Contradicted at 36 jobs, true at 64.** At 64 jobs a raced job that the worker lost had waited a median of 0.68 to 0.88 s for a compile slot, because Gust opens eight streams on four CPUs. |
+| **Slow workers.** | **Contradicted.** Workers compiled the jobs they lost in a median of 1.12 to 1.28 s. The client needed 1.33 to 1.47 s for jobs of its own. |
+
+## Four live workers
+
+1,024 programs with 66 JSON fields each, three blocks, values in block order. Every installed file matched plain Zig. There were no retries.
+
+| Route | Results from workers | Elapsed seconds | Client CPU seconds |
+| --- | ---: | ---: | ---: |
+| Plain Zig | none | 52.4 / 52.5 / 53.0 | 1,139 / 1,130 / 1,145 |
+| Workers off | none | 52.8 / 52.2 / 54.1 | 1,153 / 1,154 / 1,187 |
+| 36 jobs, the default | 2.25% / 2.25% / 2.15% | 53.1 / 53.2 / 52.3 | 1,278 / 1,235 / 1,235 |
+| 64 jobs | 22.85% / 21.78% / 19.43% | 46.4 / 46.9 / 45.9 | 1,257 / 1,234 / 1,232 |
+| 128 jobs | 35.06% / 28.42% / 32.81% | 37.9 / 40.1 / 38.7 | 1,079 / 1,138 / 1,105 |
+
+### What the duplicated work cost
+
+| Jobs at once | Jobs a worker held | Also compiled by the client | Client finished first | Lost client CPU | Lost worker compile time |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 36 | 46 / 44 / 41 | 46 / 44 / 41 | 23 / 21 / 19 | 14.8 / 14.8 / 14.8 s | 26.5 / 26.4 / 22.9 s |
+| 64 | 459 / 447 / 458 | 459 / 447 / 458 | 225 / 224 / 259 | 187.5 / 165.7 / 156.8 s | 251.9 / 252.1 / 296.0 s |
+| 128 | 407 / 383 / 392 | 289 / 266 / 271 | 48 / 92 / 56 | 157.7 / 111.4 / 150.3 s | 54.6 / 109.7 / 61.3 s |
+
+The worker had held a job for a median of about 1.2 s when the client started its copy at 36 and 64 jobs, and for 1.5 to 1.7 s at 128. Peak client memory stayed between 3.5 and 3.8 GiB on every route. The client never ran more than 32 numbered compilers.
+
+**Where the 0.7 s goes.** The [observers](../designs/sustained-compilation.md#observer-evidence) measured a round trip of about 235 ms to these workers. A job needs three: one to learn which inputs are missing, one for the answer and one for the output. That accounts for the gap. It is an inference from the protocol, since no span measures a round trip.
+
+### Attempts kept apart
+
+- **One worker, two pilots.** Workers supplied 4 and 1 of 1,024 programs. The first overlapped with a check of all workers, so its times are disturbed.
+- **Four workers, one pilot.** Workers supplied 18 of 1,024 programs, and the client won 34 of 52 races.
+- **A stopped block with one worker.** Its workers-off route finished. Its default route was stopped and left no timing.
+
+## The simulation
+
+It ran before the live builds and drives the real scheduler without compilers or a network. It cannot show a speedup.
 
 | Explanation | Verdict from the simulation |
 | --- | --- |
@@ -26,9 +69,7 @@ The [protocol](https://github.com/ywy50/gust/blob/9bc3163/docs/designs/schedulin
 | **Worker limits.** Streams or compile slots are full. | **Contradicted at the default budget.** Workers left 34% to 78% of their compile slots idle. |
 | **Slow workers.** | **Open.** Worker speed is an input here. A slower worker loses more races. |
 
-Two effects combine. The budget leaves at most four or five jobs for workers. Then any client slot that frees up, even for an instant, starts a copy of one of them.
-
-## Results
+### Simulated builds
 
 2,048 independent jobs, 32 client slots, four workers with four compile slots each. *Worker time* is how long a worker needs for a job that takes the client one second. Times are simulated.
 
@@ -48,7 +89,7 @@ Two effects combine. The budget leaves at most four or five jobs for workers. Th
 
 **The client never ran more than 32 compilers**, its slot limit, in any of the 180 simulated builds. The [complete table](worker-share/simulated.csv) covers 1, 4, 16 and 64 workers and lists races, idle slots and work compiled twice.
 
-### What the earlier live builds already showed
+## What the earlier live builds already showed
 
 This is a retrospective reading of the [one-second samples](cache-discovery/observed-8-baseline.jsonl) from the [8,192-program builds](json-66.md).
 
@@ -62,18 +103,30 @@ The client was rarely full, so few jobs ever overflowed. Workers spent 208 CPU s
 
 ## Setup
 
-The [test](../../internal/fleet/share_test.go) calls the same placement code as a real build, on Go's simulated clock. Compile times are seeded and uneven: half a second plus an exponential part averaging half a second. Copying varies by 10% around its setting. Each worker has eight open streams and four compile slots, the default for four CPUs. Streams are open from the start, which favors workers.
+**Live.** A Ryzen 9 7950X client with 32 logical CPUs and four identical virtual machines with four CPUs and 16 GB each, reached directly without a gateway. Zig 0.17.1, `-Doptimize=small`, Gust `bc12897`. Every build had a new seed, a new checkout, an empty client store and no open worker sessions. Workers kept their stores. The [manifest](worker-share/manifest.json) lists every route and seed, and the [runner](../../scripts/projectcheck/share_test.go) saves timings before it checks outputs. [Every build](worker-share/live-builds.jsonl) · [Every job](worker-share/live-jobs.csv.gz)
+
+**Simulated.** The [test](../../internal/fleet/share_test.go) calls the same placement code as a real build, on Go's simulated clock. Compile times are seeded and uneven: half a second plus an exponential part averaging half a second. Copying varies by 10% around its setting. Each worker has eight open streams and four compile slots, the default for four CPUs. Streams are open from the start, which favors workers.
 
 Zig's feeder follows the 0.17.1 sources. [`-j` sets a limit on concurrent steps](https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/compiler/Maker.zig), and [at that limit the next step runs on the thread that hands out work](https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/std/Io/Threaded.zig).
 
 ## Limits
 
+- Three live blocks show direction and spread, not a typical speedup. Other programs used the client, and its load before a build ranged from 0.9 to 73, partly left over from the previous build.
+- These workers are about 235 ms away. The [8,192-program builds](json-66.md) used workers behind a gateway on a nearby host, so the exact numbers may not carry over.
 - The simulation sends 17% to 22% of jobs to workers at 36 jobs. The live builds sent 2.4%. It leaves out the time Zig spends between compilations, the result directory and the one-second wait for a cold gateway. All of them lower the number of jobs that overflow.
 - Client compile times do not grow when the client is busy. Real ones do.
 - The protocol asked for identical repeated runs. 19 of 180 conditions differed slightly, 18 of them with 64 workers, because simultaneous events can take turns in either order.
 - One workload shape and one set of seeds.
 
 ## Reproduce
+
+For the live builds, follow [the protocol's commands](../designs/scheduling-experiments.md#run-the-live-stages). Recount the published jobs:
+
+```sh
+scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -run '^TestShareEvidence$'
+```
+
+Repeat the simulation:
 
 ```sh
 scripts/headless.sh go test ./internal/fleet -count=1 -v -run '^TestSimulatedShare$' -args -share-csv="$PWD/.scratch/simulated.csv"

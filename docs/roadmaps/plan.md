@@ -40,7 +40,7 @@ Five reviewers checked the roadmap against the merged code. The [verification re
 | Work | Branch | Done when |
 | --- | --- | --- |
 | [Zig builds with very long commands](#native-incremental-builds) | `feat/zig-long-commands` | A program with 400 modules is a `hit` on its second clean build on Zig 0.16.0 and 0.17.1 |
-| Share of work sent to workers, a diagnostic for [allocation under load](../designs/large-fleets.md#allocation-under-load) | `feat/worker-share` | Offline evidence shows whether the default job budget limits how much work reaches workers. Timings on the four live workers stay open until a host with Sortie access runs them |
+| Share of work sent to workers, a diagnostic for [allocation under load](../designs/large-fleets.md#allocation-under-load) | `feat/worker-share` | **The default job budget is the main limit.** Four live workers supplied about 2% of a build at the default and 28% to 35% with 128 jobs ([report](../reports/worker-share.md)). Done when builds on up to 22 workers show which default fits every size, and that default ships in its own PR |
 | [Trace every skipped Zig build](#native-incremental-builds), then [cache and workers in Zig watch mode](#native-incremental-builds) | `feat/zig-watch` | Every skipped Zig compile step has a `pass` event, and the [watch checks](../designs/incremental-builds.md#checks) pass |
 
 **Project guides and follow-up features.** This batch has three reviewers checking the guides and seven implementers covering Zig embeds, portable Zig C includes, CMake assembly, native link memory, Rust's bundled LLD, worker ranges and safe uninstall. One additional agent measures build, push and CI cost. Verify each change, merge it when ready and remove the corresponding worktrees. The extra agent allocation ends with this batch.
@@ -176,7 +176,7 @@ The [independent check of all four stores](../reports/worker-copy-check.md) foun
 
 [Trial 8](../reports/json-66.md) measured 8,192 parsers with 66 fields each. Mean CPU cost rose 93.23%. Workers contributed 77 and 70 programs. Neither version reached 25% or sustained simultaneous CPU use. Test the effect of [the 36-job budget](../reports/json-66.md#why-8192-programs-did-not-mean-8192-simultaneous-jobs) separately from total project size.
 
-The [worker share diagnostic](../reports/worker-share.md) separates the job budget, Zig's job order, client races, transfers and worker speed. The simulation is done. **Remaining:** the [registered live blocks](../designs/scheduling-experiments.md#stage-2-live) on four directly reached workers.
+The [worker share diagnostic](../reports/worker-share.md) separates the job budget, Zig's job order, client races, transfers and worker speed. The simulation and [three live blocks on four workers](../reports/worker-share.md#four-live-workers) are done. **Remaining:** [1 to 22 workers](../designs/scheduling-experiments.md#stage-3-more-workers) and a default budget that fits all of them.
 
 [Trial 7](../reports/large-programs.md#similar-total-compiler-work) used 38 and 43 results from workers on 309 programs parsing 258 JSON fields each. Total plain Zig CPU cost was within 1% of 8,192 two-field parsers. Only 3 and 1 seconds passed all five CPU checks.
 
