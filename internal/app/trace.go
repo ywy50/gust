@@ -42,6 +42,7 @@ type event struct {
 	Remote              int64  `json:"remote,omitempty"`
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
+	Jobs                uint64 `json:"zig_jobs,omitempty"`
 	*ZigSpans
 	*RemoteMetrics
 	*fleet.DiscoveryStats
@@ -83,6 +84,7 @@ func (b *build) report(e event) {
 	if e.Event == "summary" && b.pool != nil {
 		e.WorkersRequested = new(b.pool.WorkersRequested())
 		e.DiscoveryStats = b.pool.DiscoveryStats()
+		e.Jobs = b.jobs
 	}
 	if b.opts.json {
 		data, err := json.Marshal(e)

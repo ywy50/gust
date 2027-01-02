@@ -39,9 +39,9 @@ test('the examples show what their names promise',()=>{
   assert.equal(by('big','remote','client'),0);
   const slow=replay(builds.slow,'auto');
   assert.ok(slow.bars.some(x=>x.kind==='copy'&&slow.finished[x.file].who==='client'),'your computer must overtake the slow worker');
-  // Every rule appears in the first example.
-  const rules=new Set(replay(builds.big,'auto').events.flatMap(e=>e.log.map(l=>l.rule)));
-  for(const rule of ['client','worker','second']) assert.ok(rules.has(rule),rule);
+  const rules=name=>new Set(replay(builds[name],'auto').events.flatMap(e=>e.log.map(l=>l.rule)));
+  for(const rule of ['client','worker','second']) assert.ok(rules('slow').has(rule),rule);
+  assert.ok(!rules('big').has('second'),'workers on time must not be repeated');
 });
 
 test('each choice redraws the whole build and plays it on the example clock',()=>{

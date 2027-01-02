@@ -203,6 +203,7 @@ type build struct {
 	sources                        zig.Sources
 	hits, local, remote, fallbacks atomic.Int64
 	began                          time.Time
+	jobs, moreJobs                 uint64 // automatic Zig job limits without and with a graph of few programs
 }
 
 func getenv(key, def string) string {
@@ -522,7 +523,11 @@ func (b *build) start(exe string, args []string) (int, error) {
 		if zig.Incremental(args[1:]) {
 			config.Workers = nil // Every step passes, so extra jobs would only crowd the client.
 		}
-		args = zigBuildArgs(args, config, runtime.GOMAXPROCS(0))
+		cpus := runtime.GOMAXPROCS(0)
+		if len(config.Workers) > 0 && watchesExit && !zig.LimitsJobs(args[1:]) {
+			b.jobs, b.moreJobs = max(uint64(cpus), config.BuildCapacity(math.MaxUint32)), config.ZigJobs(math.MaxUint32)
+		}
+		args = zigBuildArgs(args, config, cpus)
 		shim, err = shimPath(b.store.Dir)
 		if err != nil {
 			return 0, err

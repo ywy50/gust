@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -546,4 +547,72 @@ func TestRouteSettings(t *testing.T) {
 	if _, err := Load("", ""); err == nil {
 		t.Error("accepted an unknown route")
 	}
+}
+
+func TestZigJobs(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		workers        []string
+		local, slots   int
+		limit, expects uint64
+	}{
+		{"one worker", fleetOf(1), 32, 0, math.MaxUint32, 128},
+		{"22 workers", fleetOf(22), 32, 0, math.MaxUint32, 128},
+		{"a range above the listing limit", []string{"[gust-1..gust-300]"}, 32, 0, math.MaxUint32, 128},
+		{"a small client keeps one job per worker", fleetOf(22), 4, 0, math.MaxUint32, 26},
+		{"explicit worker slots", fleetOf(2), 4, 3, math.MaxUint32, 10},
+		{"no workers", nil, 32, 0, math.MaxUint32, 32},
+		{"the build tool's own limit", fleetOf(1), 32, 0, 100, 100},
+	} {
+		c := Config{Workers: tt.workers, LocalJobs: tt.local, WorkerSlots: tt.slots}
+		if got := c.ZigJobs(tt.limit); got != tt.expects {
+			t.Errorf("%s: %d jobs, want %d", tt.name, got, tt.expects)
+		}
+	}
+}
+
+// Once a build knows its workers, an idle client waits for twice their usual
+// time. A worker on time keeps its job, and a stuck one cannot hold it.
+func TestIdleClientWaitsForOverdueWorker(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPool(t.Context(), Config{Workers: fleetOf(1), LocalJobs: 1}, nil, worker.Hello{})
+		p.stopDials = true
+		h := p.host()
+		h.slots = []*slot{{host: h, conn: &transport{cancel: func() {}, conn: &worker.Conn{}}}}
+		p.file(h)
+		run := func(remote time.Duration) (Done, time.Duration) {
+			if _, err := p.take(nil); !errors.Is(err, ErrLocal) {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			time.AfterFunc(time.Millisecond, p.local.release)
+			done, err := p.do(nil, func(*worker.Conn) (worker.Outcome, error) {
+				time.Sleep(remote)
+				return worker.Outcome{}, nil
+			}, func(ctx context.Context) (store.Result, error) {
+				select {
+				case <-time.After(3 * time.Second):
+				case <-ctx.Done():
+				}
+				return store.Result{}, ctx.Err()
+			}, func(string, error) { t.Error("unexpected retry") })
+			if err != nil {
+				t.Fatal(err)
+			}
+			return done, time.Since(start)
+		}
+		if done, _ := run(time.Second); !done.Raced || done.Worker == "" {
+			t.Fatalf("the first job must be repeated at once: %+v", done)
+		}
+		if done, _ := run(1900 * time.Millisecond); done.Raced || done.Worker == "" {
+			t.Fatalf("a worker on time was repeated: %+v", done)
+		}
+		usual := p.usual
+		done, took := run(10 * time.Minute)
+		if done.Overtook == "" || done.RaceAfter != 2*usual || took != 2*usual+3*time.Second {
+			t.Fatalf("a stuck worker held the job for %v, usual %v: %+v", took, usual, done)
+		}
+		<-done.Lost
+		p.background.Wait()
+	})
 }

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -133,11 +134,49 @@ func (b *build) handle(c net.Conn) {
 			b.fallback(err, args...)
 		}
 		reply = nil
+		defer b.holdSlot(c, args)()
 	}
 	_ = c.SetDeadline(time.Now().Add(30 * time.Second))
 	if err := shim.Reply(c, reply); err != nil {
 		b.fallback(fmt.Errorf("shim did not deliver reply: %w", err), args...)
 	}
+}
+
+// holdSlot waits until the client has room for a compiler that Zig runs
+// itself. The shim becomes that compiler once it has its reply, so the slot
+// stays taken until the process behind c ends. The returned function starts
+// that wait and must follow the reply.
+func (b *build) holdSlot(c net.Conn, args []string) func() {
+	// An incremental compiler can outlive this build and would keep its slot.
+	if b.pool == nil || slices.Contains(args, "-fincremental") {
+		return func() {}
+	}
+	release, err := b.pool.LocalSlot(b.ctx)
+	if err != nil {
+		return func() {}
+	}
+	wait := peerExit(b.ctx, c)
+	return func() {
+		b.handlers.Go(func() {
+			defer release()
+			wait()
+		})
+	}
+}
+
+// widen gives Zig more jobs, so that workers have enough to do. Zig's limit
+// also covers tests and other programs it starts itself. It stays as it is
+// unless the build has too few of them to use the added jobs.
+func (b *build) widen(cmd *exec.Cmd) {
+	if b.moreJobs <= b.jobs {
+		return
+	}
+	programs, err := b.tool.Programs(b.ctx, cmd, os.Stderr)
+	if err != nil || uint64(programs) > b.jobs {
+		return
+	}
+	b.jobs = b.moreJobs
+	zig.WithJobs(cmd, "-j"+strconv.FormatUint(b.jobs, 10))
 }
 
 func (b *build) runGraph(cmd *exec.Cmd) (int, error) {
@@ -163,6 +202,7 @@ func (b *build) runGraph(cmd *exec.Cmd) (int, error) {
 		}
 	}()
 	cmd.Env = append(os.Environ(), socketEnv+"="+addr, realEnv+"="+b.tool.Exe)
+	b.widen(cmd)
 	code := run(cmd)
 	ln.Close()
 	<-done

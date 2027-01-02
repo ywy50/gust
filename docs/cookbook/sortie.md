@@ -57,7 +57,7 @@ gust --trace zig build
 gust --trace zig build test
 ```
 
-Local CPUs run first; workers receive overflow, and an idle client overtakes stalled remote actions. Force remote placement with `GUST_ROUTE=remote` or tune local concurrency with `GUST_LOCAL_JOBS` ([routing measurements](../reports/routing.md)). Cargo follows the same rule—[pass `-j` above local CPUs](traditional.md#cargo-and-rustc).
+Local CPUs run first; workers receive overflow, and an idle client repeats a job whose worker takes twice as long as usual. Zig may start [four jobs per client slot](../designs/job-budget.md#job-limit) so that workers have enough to do. A build with many tests or code generators [keeps the lower limit](../designs/job-budget.md#tests-and-other-programs-of-the-project), so they never run more at once. Force remote placement with `GUST_ROUTE=remote` or tune local concurrency with `GUST_LOCAL_JOBS` ([routing measurements](../reports/routing.md)). Cargo follows the same rule—[pass `-j` above local CPUs](traditional.md#cargo-and-rustc).
 
 ```sh
 GUST_ROUTE=remote gust --trace zig build

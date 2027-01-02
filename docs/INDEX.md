@@ -121,6 +121,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | [One connection for any number of machines](designs/large-fleets.md) | In progress |
 | [Build on anything that can run a command](designs/providers.md) | In progress |
 | [Run several jobs per worker](designs/worker-slots.md) | Implemented |
+| [How many jobs Zig may start](designs/job-budget.md) | In progress |
 | [Compile where it finishes first](designs/scheduling.md) | Implemented |
 | [Sustained compilation](designs/sustained-compilation.md) | In progress |
 | [How to compare scheduling policies](designs/scheduling-experiments.md) | Planned |

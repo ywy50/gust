@@ -1056,7 +1056,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <ol class="rules">
     <li id="scheduling-rule-client"><b>Your computer goes first.</b> If it has a free place, it takes the next file.</li>
     <li id="scheduling-rule-worker"><b>Workers take what is left.</b> If your computer is full, the next file goes to whoever is free first.</li>
-    <li id="scheduling-rule-second"><b>No place stays empty.</b> If your computer has a free place and nothing new to start, it also tries the file a worker has had longest. The first result counts.</li>
+    <li id="scheduling-rule-second"><b>No worker holds up the build.</b> If a worker takes twice as long as usual and your computer has a free place, it tries that file too. The first result counts.</li>
    </ol>
    </div>
    <p class="note">Only files that nobody has finished before get here. <a href="?tab=routing">See how Gust finds a finished copy</a>. Lengths are made up and do not show real speed.</p>
@@ -1065,9 +1065,10 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-limit">
   <summary>Why does Zig not ask for all files at once?</summary>
   <div class="inside">
-   <p>Zig asks for as many files as there are places: four on your computer in this example, plus one per worker. When a file is finished, it asks for the next one. Until then, a file counts as not asked for.</p>
+   <p>With workers, Gust lets Zig ask for four files per place on your computer, so 16 in this example. Files beyond the free places wait in Gust, and the next free place takes one. When a file is finished, Zig asks for the next one. Until then, a file counts as not asked for. Your own <code>-j</code> replaces this limit.</p>
+   <p>Zig also starts your tests and code generators within its limit. If your build has many of them, Gust keeps the lower limit of one extra file per worker. Your tests then never run more at once because you enrolled a worker.</p>
    <p>Real builds are less even. When every place is taken, Zig 0.17.1 compiles the next file on the same thread that asks for files. It asks for nothing new until that file is finished. <a href="https://github.com/ywy50/gust/blob/main/docs/reports/worker-share.md">See what that does to a large build</a>.</p>
-   <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
+   <p>That is why a longer line helps. It keeps every place busy while Zig is not asking.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
    <p>In Rust builds without <code>--release</code>, your computer keeps any of your crates that it has compiled before, even with <b>Workers first</b>. Crates it has not compiled yet can go to a worker.</p>
    <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
@@ -1076,8 +1077,8 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
  <details id="scheduling-copies">
   <summary>Why compile the same file twice?</summary>
   <div class="inside">
-   <p>Gust cannot know whether a worker is about to finish or has become slow. A free place would otherwise do nothing, so your computer tries the file too. The first result counts. If the worker wins, your computer stops its attempt. If your computer wins, the worker finishes its attempt and Gust ignores it.</p>
-   <p>This keeps a slow worker from holding up the build. It also means that workers sometimes work for nothing. <code>gust --trace=json zig build</code> reports each such attempt as <code>overtaken</code>. <a href="?tab=sustained">See how often that happened in real builds</a>.</p>
+   <p>A worker can become slow or stop answering. Gust keeps track of how long workers usually need for a file in this build. After twice that time, a free place on your computer tries the file too. Until a worker has returned its first file, Gust does not know the usual time and tries right away. The first result counts. If the worker wins, your computer stops its attempt. If your computer wins, the worker finishes its attempt and Gust ignores it.</p>
+   <p>This keeps a slow worker from holding up the build. Choose <b>One worker is slow</b> to see it. Sometimes a worker then works for nothing. <code>gust --trace=json zig build</code> reports each such attempt as <code>overtaken</code>. <a href="?tab=sustained">See how often that happened in real builds</a>.</p>
   </div>
  </details>
  <details id="scheduling-worker">

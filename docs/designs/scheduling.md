@@ -45,7 +45,7 @@ flowchart TD
 
 1. Take a free local slot if available.
 2. Otherwise take the first free local or remote slot.
-3. When local slots go idle with no waiting work, race outstanding remote actions locally and keep the first verified reply.
+3. When local slots are idle with no waiting work, race remote actions whose worker is [overdue](job-budget.md#repeating-a-workers-job) locally and keep the first verified reply.
 4. Retry failed remote actions locally.
 
 Workers never block scheduling: they join once connected, abandoned if the build finishes first, and failed opens log `unavailable` once and skip for the build. Routing never alters action keys or validation.
@@ -100,11 +100,11 @@ Default local slots = `max(1, min(CPUs, avail_GiB))`. Empirical 32-thread benchm
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Debug build | 5.37 s | 3.38 s | 2.36 s | 1.82 s | 1.68 s |
 
-When no explicit `-j` is passed and `local_slots + workers > CPUs`, Gust passes that sum to Zig's runner (bounded by memory since tests/steps share `-j`); explicit `-j` always wins.
+With workers and no explicit `-j`, Gust passes local slots plus one job per worker to Zig's runner if that exceeds the CPU count. On Linux with Zig 0.17.1 it passes [four jobs per local slot](job-budget.md#job-limit) unless the build starts [more programs than the lower limit](job-budget.md#tests-and-other-programs-of-the-project). Explicit `-j` always wins.
 
 ### Overtaking slow workers
 
-Rule 3 eliminates tail latency from slow workers or large downloads without predictive models: idle local slots repeat in-flight remote actions (strictly lower priority than new queued actions), cancelling the loser and publishing only one result (the loser's busy session is dropped rather than returned to the keeper).
+Rule 3 limits tail latency from slow workers or large downloads: idle local slots repeat in-flight remote actions once a worker takes [twice its usual time](job-budget.md#repeating-a-workers-job) (strictly lower priority than new queued actions), cancelling the loser and publishing only one result (the loser's busy session is dropped rather than returned to the keeper).
 
 ### Show one build on GitHub Pages
 
