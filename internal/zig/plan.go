@@ -294,6 +294,9 @@ func (shared *Sources) plan(t Tool, id, dir string, args []string, listen bool, 
 			// A bare switch resets a previously selected filename.
 			p.Output = ""
 			continue
+		case "-fincremental":
+			// The compiler keeps state that no other build can use.
+			return p, errors.New("incremental compilation stays with Zig")
 		}
 		switch {
 		case strings.HasPrefix(arg, "-M"):
