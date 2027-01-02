@@ -122,6 +122,9 @@ func (a Action) Validate(id string) error {
 func (a Action) checkConfig() error {
 	have := make(map[string]bool, len(a.Files))
 	for _, f := range a.Files {
+		if f.Exec {
+			return ErrLocal
+		}
 		have[f.Path] = true
 	}
 	for line := range strings.SplitSeq(a.Imports, "\n") {
