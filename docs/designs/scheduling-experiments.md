@@ -131,18 +131,27 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 
 ### Stage 3, more workers
 
-**Deviation 2027-01-03, before any stage 3 build.** This stage first declared 64 workers as its largest size. The provider account reached its limit for running VMs, which leaves 22 identical workers. The top step is now 22 workers and optional. The prediction compares 16 with 22 workers instead of 16 with 64. Larger fleets appear only in the simulation.
+**Deviations 2027-01-03, before any stage 3 build.** This stage first declared 64 workers. The provider account reached its limit for running VMs, which leaves 22 identical workers. It then started with one worker. The owner wants the whole fleet used, so the largest size now runs first and one worker last. [Stage 2](../reports/worker-share.md) is complete, and its rates size the builds below. None of the blocks declared earlier for this stage ran.
 
-**Question.** Where does adding workers stop helping this build, and what limits it there? Each worker has four CPUs, so 22 workers offer 88 CPUs next to the client's 32.
+**Question.** Which default job budget is right from 1 to 22 workers without tuning, and what limits the build there? Each worker has four CPUs, so 22 workers offer 88 CPUs next to the client's 32.
 
-- **Factor.** 1, 4, 16 and 22 workers of the same kind, as far as they verify. Each smaller set is part of every larger one, and the four workers are those of stage 2. A size without enough verified workers is skipped and reported as missing.
-- **Routes at each size.** Workers off, the default budget, 32 plus 8 jobs per worker, and twice that. The budgets are 33, 40 and 80 jobs at one worker, 36, 64 and 128 at four, 48, 160 and 320 at 16, and 54, 208 and 416 at 22. A timed plain Zig reference with the same seed follows each build.
-- **Fixed.** The same 1,024 programs, optimization, compiler, client slots and checks as stage 2.
-- **Order.** Repetition 1 visits the sizes from 1 to 22 with the routes in the order above. Repetition 2 reverses both. Each size is one block under one exclusive hold.
-- **Prediction.** With the default budget the worker share stays below 25% up to 16 workers. With eight jobs per worker the share grows up to 16 workers, and elapsed time improves by less than 10% from 16 to 22 workers because one client has to plan, send and restore every job.
-- **Evidence against it.** The default budget reaches 25% at 16 workers or fewer, or elapsed time still improves by 10% or more from 16 to 22 workers.
-- **What limits it.** Compare the worker compile slots left idle, time waiting for a slot, planning, sending and restoring spans, client CPU time beyond the workers-off build, peak client memory and processes, and bytes sent. Name a limit only if its measure grows where the gain stops.
-- **Observers.** Five-machine CPU sampling runs with up to four workers. Larger fleets use the compile spans that workers report.
+- **Sizes and order.** 22, 16, 4, then 1 worker. Each smaller set is part of every larger one, and the four workers are those of stage 2.
+- **Budgets.** Four rules, each starting from the 32 client slots. *Default* adds one job per worker. *CPUs* adds the workers' CPUs. *Slots* adds the jobs a worker may hold by default, twice its CPUs. *Double* is twice the *slots* budget. Each size also runs with workers off.
+
+| Workers | Programs | Default | CPUs | Slots | Double |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 | 4,096 | 54 | 120 | 208 | 416 |
+| 16 | 4,096 | 48 | 96 | 160 | 320 |
+| 4 | 1,024 | 36 | 48 | 64 | 128 |
+| 1 | 1,024 | 33 | 36 | 40 | 80 |
+
+- **Demand.** In stage 2 a worker compiled a program in about 1.15 s and the client in about 1.45 s. 22 workers can therefore finish about 77 programs per second and the client 22. At 99 per second, 1,024 programs last about 10 s and 4,096 at least 41 s. Compare budgets within one size only, because the program count differs between sizes.
+- **Order within a size.** Repetition 1 runs workers off, then the budgets from small to large. Repetition 2 reverses that. Each route and its plain Zig reference take one exclusive hold of the client.
+- **Prediction.** With 22 workers, *CPUs* takes at least 25% less time than the default, and *double* takes at least 10% less than *CPUs*, because Zig hands out work in waves and needs a longer queue than there are free slots.
+- **Evidence against it.** A smaller gain in either comparison, or a slower build with the larger budget.
+- **Choice.** Take the smallest rule whose elapsed time is within 10% of the fastest at every size, if the client never runs more compilers than its 32 slots. If no rule qualifies, report that and do not change the default.
+- **What limits it.** For each build report the ready queue, client CPU time outside compilers, peak client memory and processes, bytes sent, connection setup, and the share of worker compile slots in use. Name a limit only if its measure grows where the gain stops.
+- **Observers.** With more than four workers only the client is sampled. Worker use comes from the compile spans that workers report.
 
 Two repetitions show direction and spread only. Report every build.
 
@@ -159,10 +168,10 @@ CGO_ENABLED=0 go build -trimpath -o .scratch/share/cpusample ./scripts/projectch
 Run the pilot:
 
 ```sh
-GUST_HEADLESS_MEMORY=10G GUST_HEADLESS_TASKS=6000 scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -timeout 14m -run '^TestWorkerShare$' -args -share-live -share-block=0 -share-dir="$PWD/.scratch/share" -live-programs=1024 -live-fields=64
+GUST_HEADLESS_MEMORY=10G GUST_HEADLESS_TASKS=6000 scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -timeout 14m -run '^TestWorkerShare$' -args -share-live -share-block=0 -share-dir="$PWD/.scratch/share" -live-fields=64
 ```
 
-Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 11 to 14 and 21 to 24 for stage 3. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
+Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 41 to 44 and 51 to 54 for stage 3. Add `-share-position=0` to run only the first route of a block, and so on, which keeps each hold of the client short. The program count comes from the manifest. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
 
 ### Decision
 

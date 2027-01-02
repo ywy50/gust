@@ -215,8 +215,8 @@ func TestShareEvidence(t *testing.T) {
 	}
 	seen := 0
 	for _, b := range builds {
-		routes, workers := sharePlan(b.Block)
-		if !slices.Contains(shareBlocks, b.Block) || b.Workers != workers || len(b.LoadBefore) != workers+1 {
+		routes, workers, size := sharePlan(b.Block)
+		if !slices.Contains(shareBlocks, b.Block) || b.Workers != workers || b.Programs != size || len(b.LoadBefore) != workers+1 {
 			t.Errorf("block %d %s: unexpected plan", b.Block, b.Route)
 			continue
 		}
