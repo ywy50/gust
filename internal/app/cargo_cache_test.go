@@ -19,11 +19,11 @@ func TestRustScanAndCompileLimits(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	b := rustBuild{Context: ctx, localSlots: fleet.NewLocalSlots(1), scanSlots: make(chan struct{}, 2)}
-	if !b.acquire(b.scanSlots) {
+	if !b.acquire() {
 		t.Fatal("initial scan did not start")
 	}
 	_, err := b.localSlots.Run(ctx, func(context.Context) (store.Result, error) {
-		if !b.acquire(b.scanSlots) {
+		if !b.acquire() {
 			t.Fatal("a local compilation consumed a scan slot")
 		}
 		if len(b.scanSlots) != 2 {
@@ -35,7 +35,7 @@ func TestRustScanAndCompileLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if b.acquire(b.scanSlots) {
+	if b.acquire() {
 		t.Fatal("cancelled scan entered a full queue")
 	}
 }

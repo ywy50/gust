@@ -144,7 +144,7 @@ func runCargo(ctx context.Context, opts options, args []string) int {
 			if err != nil {
 				return
 			}
-			handlers.Go(func() { b.handle(c) })
+			handlers.Go(func() { handleCompiler(b.Context, c, b.compile) })
 		}
 	}()
 	code := native()
@@ -191,13 +191,9 @@ func locateCargoWorkspace(ctx context.Context, args []string) string {
 	return filepath.Dir(manifest)
 }
 
-func (b *rustBuild) handle(conn net.Conn) {
-	handleCompiler(b.Context, conn, b.compile)
-}
-
-func (b *rustBuild) acquire(slots chan struct{}) bool {
+func (b *rustBuild) acquire() bool {
 	select {
-	case slots <- struct{}{}:
+	case b.scanSlots <- struct{}{}:
 		return true
 	case <-b.Done():
 		return false
@@ -293,7 +289,7 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		return local(err)
 	}
 	waitStart := time.Now()
-	if !b.acquire(b.scanSlots) {
+	if !b.acquire() {
 		return nil
 	}
 	scanStart := time.Now()

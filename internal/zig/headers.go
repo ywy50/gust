@@ -113,7 +113,7 @@ func (o *observer) pastedCondition() bool {
 // Cleaning a parent traversal can discard a missing directory or follow
 // a symlink differently from the compiler.
 func parentTraversal(path string) bool {
-	return strings.Contains(path, "..") && slices.Contains(strings.Split(path, "/"), "..")
+	return slices.Contains(strings.Split(path, "/"), "..")
 }
 
 func headerName(name string) bool {
