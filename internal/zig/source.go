@@ -283,7 +283,7 @@ func (a Action) VerifySources(dir string) error {
 			return fmt.Errorf("input changed during compilation: %q", f.Path)
 		}
 		fresh, err := store.Describe(full, f.Path)
-		if err != nil || fresh.Hash != f.Hash || fresh.Size != f.Size {
+		if err != nil || fresh != f {
 			return fmt.Errorf("input changed during compilation: %q", f.Path)
 		}
 	}

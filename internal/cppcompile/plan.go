@@ -668,7 +668,7 @@ func (pl *Planner) Plan(ctx context.Context, t *Tool, dir string, args, env []st
 			}
 			if !f.settled {
 				now, err := store.Describe(path, f.file.Path)
-				if err != nil || now.Hash != f.file.Hash {
+				if err != nil || now != f.file {
 					return errors.New("compiler input changed while processing the job")
 				}
 			}

@@ -117,11 +117,17 @@ type Plan struct {
 }
 
 func read(path string) ([]byte, error) {
+	data, _, err := readInput(path)
+	return data, err
+}
+
+func readInput(path string) ([]byte, bool, error) {
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > maxFile {
-		return nil, errUnsupported
+		return nil, false, errUnsupported
 	}
-	return os.ReadFile(path)
+	data, err := os.ReadFile(path)
+	return data, st.Mode()&0111 != 0, err
 }
 
 func file(name string, data []byte) store.File {
@@ -132,11 +138,12 @@ func (p *Plan) add(path, name string) ([]byte, error) {
 	if !filepath.IsAbs(path) || !safe(path) {
 		return nil, errUnsupported
 	}
-	data, err := read(path)
+	data, exec, err := readInput(path)
 	if err != nil {
 		return nil, err
 	}
 	f := file(strings.TrimPrefix(path, "/"), data)
+	f.Exec = exec
 	p.original = append(p.original, f)
 	p.Upload = append(p.Upload, f)
 	f.Path = name
@@ -225,6 +232,7 @@ func (p *Plan) backend(s *store.Store, args []string, expectedSSA string) error 
 		return err
 	}
 	f := file("input.ssa", normalized)
+	f.Exec = p.Files[0].Exec
 	if err := s.Put(f, bytes.NewReader(normalized)); err != nil {
 		return err
 	}
@@ -267,8 +275,10 @@ func Prepare(s *store.Store, id, stage string, args, env []string, expectedSSA s
 
 func (p *Plan) Verify() error {
 	for _, f := range p.original {
-		data, err := read("/" + f.Path)
-		if err != nil || file(f.Path, data) != f {
+		data, exec, err := readInput("/" + f.Path)
+		got := file(f.Path, data)
+		got.Exec = exec
+		if err != nil || got != f {
 			return errors.New("Hare input changed")
 		}
 	}
