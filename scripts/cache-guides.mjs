@@ -1,4 +1,4 @@
-// Turn docs/guides into the "Your language" tab when the site is built. The
+// Turn docs/guides into the "How to use Gust" tab when the site is built. The
 // Markdown files stay the only source. Unknown syntax fails the build.
 import {readFileSync} from 'node:fs';
 import {posix} from 'node:path';
@@ -142,7 +142,7 @@ export function languageTab(read=path=>readFileSync(path,'utf8')){
   const all=guides(read);
   const index=blocks(read(root+'README.md'));
   const from=index.findIndex(b=>b.kind==='heading'&&b.text==='Set up the examples');
-  return '<fieldset id="language" class="options languages"><legend>What is your project written in?</legend>'+all.map(({name,title,command},i)=>
+  return '<fieldset id="language" class="options languages"><legend>Which programming language is your project written in?</legend>'+all.map(({name,title,command},i)=>
     '<label><input type="radio" name="language" id="language-'+name+'" value="'+name+'"'+(i?'':' checked')+'><b>'+escape(title)+'</b><span><code>'+escape(command).split(' ').map(word=>'<i>'+word+'</i>').join(' ')+'</code></span></label>').join('')+'</fieldset>\n'+
     all.map(({name,html},i)=>'<article id="guide-in-'+name+'" class="guide"'+(i?' hidden':'')+'>\n'+html+'\n</article>').join('\n')+
     '\n<section>\n<h2>For every language</h2>\n'+sections(index.slice(from),'guide')+'\n</section>';
