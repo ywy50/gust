@@ -513,8 +513,10 @@ func TestToolchainPin(t *testing.T) {
 		}
 		return string(data)
 	}
+	workflow := read(".github/workflows/release.yml")
+	setups := strings.Count(workflow, "uses: actions/setup-go@")
 	if !strings.Contains(read("go.mod"), "\ngo "+strings.TrimPrefix(toolchain, "go")+"\n") ||
-		strings.Count(read(".github/workflows/release.yml"), "go-version-file: go.mod") != 3 {
+		setups == 0 || strings.Count(workflow, "go-version-file: go.mod") != setups {
 		t.Fatal("source, release and CI Go pins must agree")
 	}
 }
