@@ -60,7 +60,7 @@ From 30 KiB of arguments, Zig's build system writes them to `args/SHA-256` in th
 
 ### Zig 0.18
 
-Read on master, unreleased.
+**Not released as of 2027-01-02.** The latest release is [0.17.1](https://ziglang.org/download/), and 0.18 has no release date. These changes are in Zig's development code and can still change.
 
 | Change | Effect on Gust |
 | --- | --- |
