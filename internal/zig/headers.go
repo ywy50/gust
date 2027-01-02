@@ -3,6 +3,7 @@ package zig
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -65,17 +66,19 @@ func configHeader(root *os.Root, digest string, budget int64, known map[string]i
 
 type headerUse struct{ macro, dir string }
 
-// Keep quoted values inert until an include actually names the macro.
-// Combining definitions across branches and translation units is safe only
-// when they all expand to the same single string.
+// Keep values inert until an include actually names the macro. A name can
+// have several definitions across branches and translation units. Each one
+// that is a header or another name stays a candidate for every use. An
+// empty entry marks a definition that needs a real preprocessor.
 func (o *observer) define(name, body string) {
 	value := ""
-	if len(body) > 2 && body[0] == '"' && body[len(body)-1] == '"' {
-		if s := body[1 : len(body)-1]; headerName(s) && !strings.Contains(s, "\"") {
-			value = s
-		}
+	if last := len(body) - 1; last > 1 && headerName(body[1:last]) && !strings.ContainsAny(body[1:last], "\"<>") &&
+		(body[0] == '"' && body[last] == '"' || body[0] == '<' && body[last] == '>' && !strings.ContainsAny(body, " \t")) {
+		value = body
+	} else if word, rest := identifier([]byte(body)); len(word) > 0 && len(rest) == 0 {
+		value = body
 	}
-	if value == "" && body != "" {
+	if body != "" && (value == "" || value[0] != '"') {
 		if o.replacements == nil {
 			o.replacements = make(map[string][]string)
 		}
@@ -83,10 +86,54 @@ func (o *observer) define(name, body string) {
 	}
 	o.definitions++
 	o.macroBytes += len(name) + len(body)
-	if previous, ok := o.macros[name]; ok && previous != value {
-		value = ""
+	if !slices.Contains(o.macros[name], value) {
+		o.macros[name] = append(o.macros[name], value)
 	}
-	o.macros[name] = value
+}
+
+// Clang defines these for some targets without an underscore. Any of them
+// inside an angle-bracket name would expand before the lookup.
+var predefined = map[string]bool{"linux": true, "unix": true, "i386": true, "arm": true, "mips": true, "m68k": true, "sparc": true, "sun": true,
+	"hexagon": true, "PPC": true, "PPC64": true, "WIN32": true, "WIN64": true, "WINNT": true, "MSDOS": true}
+
+// expand adds every header that an include of this macro could name.
+func (o *observer) expand(use headerUse, seen map[string]bool) error {
+	if seen[use.macro] {
+		return nil
+	}
+	seen[use.macro] = true
+	values, defined := o.macros[use.macro]
+	if !defined && strings.HasPrefix(use.macro, "__") {
+		return fmt.Errorf("unresolved include macro %s", use.macro)
+	}
+	// The compiler read all definitions and succeeded. Without one, the
+	// directive is in a branch that it skipped.
+	for _, value := range values {
+		if value == "" {
+			return fmt.Errorf("computed include macro %s", use.macro)
+		}
+		name := value[1 : max(len(value), 2)-1]
+		switch value[0] {
+		case '"':
+			o.name(name, use.dir)
+		case '<':
+			for word := range strings.FieldsFuncSeq(name, notWord) {
+				if _, ok := o.macros[word]; ok || predefined[word] || strings.HasPrefix(word, "__") {
+					return fmt.Errorf("computed include macro %s", use.macro)
+				}
+			}
+			o.name(name, use.dir)
+		default:
+			if err := o.expand(headerUse{value, use.dir}, seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func notWord(c rune) bool {
+	return !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9')
 }
 
 // Pasting can synthesize __has_include without ever spelling it. Follow
@@ -100,9 +147,7 @@ func (o *observer) pastedCondition() bool {
 		if strings.Contains(body, "##") || strings.Contains(body, "%:%:") {
 			return true
 		}
-		for name := range strings.FieldsFuncSeq(body, func(c rune) bool {
-			return !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9')
-		}) {
+		for name := range strings.FieldsFuncSeq(body, notWord) {
 			queue = append(queue, o.replacements[name]...)
 			delete(o.replacements, name)
 		}
