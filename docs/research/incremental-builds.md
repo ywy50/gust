@@ -1,0 +1,115 @@
+---
+kind: research
+topic: native incremental builds and how a cache can work with them
+audience: contributors
+date: 2027-01-02
+---
+
+# Which languages rebuild only what changed, and what can Gust add?
+
+Read 2027-01-02 in the linked sources. **Tested** = run locally on Linux x86-64 with Zig 0.17.1 or rustc 1.100.1. **Reported** = one person's account. The [design](../designs/incremental-builds.md) uses these findings.
+
+## Zig keeps and expands incremental builds
+
+Zig is not removing incremental compilation or `--watch`.
+
+| Question | Answer |
+| --- | --- |
+| How do I turn it on today? | `zig build -fincremental --watch` ([0.17.0 notes](https://ziglang.org/download/0.17.0/release-notes.html#Incremental-Compilation)) |
+| Will it work without `--watch`? | Planned, with no date. The same notes list "adding support for using incremental compilation without `--watch`". No branch or pull request found |
+| Will it become the default? | "This is intended to be the default mode for Debug once it is stable enough" ([Andrew Kelley, 2025-12-30](https://codeberg.org/ziglang/zig/issues/30184#issuecomment-9390989)). No date |
+| Where does it work? | x86-64 Linux and WebAssembly. Zig's LLVM and C backends accept it but rerun their last stages in full. Windows, macOS and AArch64 are listed as unavailable ([build documentation](https://ziglang.org/documentation/master/build.html#Incremental-Compilation)) |
+
+### Where the state lives
+
+- **In the running compiler.** Zig writes a `.zcs` state file but no revision from 0.16.0 to current master reads it ([0.17.1 source](https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L3587)). "Deserialization is not implemented yet" ([tracking issue](https://github.com/ziglang/zig/issues/6538#issuecomment-2285542731)).
+- **`-fincremental` without `--watch` reuses nothing from the previous build.** It recompiles even when no file changed and gives up Zig's ordinary cache hit (**tested**, [also reported](https://codeberg.org/ziglang/zig/issues/37584)).
+- **The `--watch` requirement comes from the build system.** It keeps a compiler only with `-fincremental` and either `--watch` or the web interface ([0.17.1 source](https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/compiler/Maker/Step/Compile.zig#L48)). The compiler accepts repeated updates directly over `--listen=-` (**tested**).
+- **`--watch` without `-fincremental` starts a new compiler for every rebuild** and uses the ordinary cache. So do `--webui`, `--fuzz` and the build server.
+- After the first build, watch mode reruns only changed steps and their dependants (0.17.1 `lib/compiler/Maker.zig`).
+
+### Limits that matter to a cache
+
+| Limit | Evidence |
+| --- | --- |
+| Edited C sources are ignored without an error | [Issue 32081](https://codeberg.org/ziglang/zig/issues/32081), **tested** |
+| On tmpfs, the installed program can stay old | [Issue 35365](https://codeberg.org/ziglang/zig/issues/35365), **tested**. The same project rebuilt correctly on Btrfs |
+| A generated module whose path changes stays old | [Issue 35797](https://codeberg.org/ziglang/zig/issues/35797) |
+| A kept compiler can block another Zig process | [Issue 30127](https://codeberg.org/ziglang/zig/issues/30127) |
+| Output differs from an ordinary build and depends on the edit history | **Tested**. `-fincremental` also selects another linker |
+| The reported digest names the options, not the contents | [Cache modes](https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L1356) |
+
+Ordinary multithreaded debug builds also differed between clean runs (**tested**, [issue 37696](https://codeberg.org/ziglang/zig/issues/37696)). Compare behavior for debug builds and bytes for release builds.
+
+### A tool that already keeps the compiler running
+
+[rules_zig](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/worker/README.md) keeps a Zig 0.17 compiler between Bazel requests. This gives incremental rebuilds without `--watch`. It starts a new compiler when arguments or the set of input paths change, replaces changed inputs atomically, copies outputs away because Zig modifies its own in place, and [excludes them from the remote cache](https://github.com/hermeticbuild/rules_zig/blob/b239ccb119272a7f0aaff9e4e14bdd7abed30095/zig/private/common/zig_build.bzl#L311).
+
+No tool was found that distributes Zig compilations to other machines. ccache and sccache do not mention Zig.
+
+### Long compiler commands
+
+From 30 KiB of arguments, Zig's build system writes them to `args/SHA-256` in the local cache and passes `@path` instead (0.17.1 `lib/compiler/Maker/Step/Compile.zig`). `--listen=-` is then no longer the last argument, so [Gust's shim](../../internal/shim/shim.zig) hands the call to Zig without contacting the coordinator.
+
+**Tested** with Gust built from `main` at `20ae308`. Each project was built twice after deleting `.zig-cache` and `zig-out`.
+
+| Modules in one program | First build | Second build |
+| --- | --- | --- |
+| 10 | One `local` event | One `hit` event |
+| 400 | No event for the program | No event for the program, compiled again |
+
+### Zig 0.18
+
+Read on master, unreleased.
+
+| Change | Effect on Gust |
+| --- | --- |
+| `zig translate-c`, its build step and `zig rc` [were removed](https://codeberg.org/ziglang/zig/pulls/37912). An official package replaces translation | The 0.17.1 translation cache does not apply |
+| The compiler's `config` message [changed](https://codeberg.org/ziglang/zig/commit/27896a5e96ba73c15af2684643852ce1ccf9c3b9) | Update the reply format |
+| The new ELF linker is [planned as the replacement](https://codeberg.org/ziglang/zig/issues/36560) for the old one | Recheck accepted flags and output parity |
+| [Package instances](https://codeberg.org/ziglang/zig/pulls/37435) can repeat a package with other options | Check module names and paths in the key |
+| Language syntax changes and LLVM 23 | Recheck the source scanner, the shim and toolchain fingerprints |
+
+Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/issues/16270), and [`zig gc`](https://codeberg.org/ziglang/zig/issues/30193) may delete results Gust has restored.
+
+## Rust
+
+- **Mechanism.** rustc reuses results inside one crate. Cargo turns this on for `dev` and `test` builds of workspace members and path dependencies ([profiles](https://doc.rust-lang.org/nightly/cargo/reference/profiles.html)). It is off for release builds and, since Cargo 1.99, when `CI` is set ([change](https://github.com/rust-lang/cargo/pull/17220)).
+- **State.** A directory on disk, valid only for the same compiler build and source path ([file format](https://github.com/rust-lang/rust/blob/master/compiler/rustc_incremental/src/persist/file_format.rs)).
+- **Removing `-C incremental` changes the program.** Gust [does this](../../internal/rustcompile/action.go) for crates sent to workers. A compiler wrapper emulated it on a two-crate workspace with clean target directories (**tested**, no live worker):
+
+| How the library crate was compiled | Executable equals plain Cargo |
+| --- | --- |
+| Plain Cargo, repeated | Yes |
+| `-C incremental` removed | **No** |
+| `-C incremental` pointing at a new empty directory | Yes |
+| `CARGO_INCREMENTAL=0` for the workspace | No |
+
+- **State can move.** State from a clean build, copied to the same source path, was loaded by the next compile (**tested**). At another path rustc ignores it safely. Two large crates needed 3.6–4.7 GB ([reported](https://github.com/bazelbuild/rules_rust/pull/3925#issuecomment-6234660293)).
+- **sccache 0.20** can [leave workspace crates incremental](https://github.com/mozilla/sccache/blob/main/docs/Rust.md) and cache the rest with `SCCACHE_ALLOW_INCREMENTAL=1`. Gust still sets `CARGO_INCREMENTAL=0` with sccache.
+- **Caching a crate without its state slows the next edit.** With sccache's `cache` mode, a second checkout fell from 2,327 to 778 CPU seconds, and the first rebuild after an edit rose from about 95 to 390 ([measurements](https://github.com/mozilla/sccache/pull/3020)).
+- **Upcoming.** Nightly Cargo can [share output files between workspaces](https://github.com/rust-lang/goals/issues/626), so replace files and never write through them.
+
+## Other languages
+
+| Language | Smallest unit rebuilt | On by default | What a cache outside the tool can add |
+| --- | --- | --- | --- |
+| C and C++ | Source file, through Make, Ninja or MSBuild | Yes | Objects. Precompiled headers and [GCC module files](https://gcc.gnu.org/onlinedocs/gcc/C_002b_002b-Compiled-Module-Interface.html) stay on the client |
+| Go | Package, in `GOCACHE` | Yes | Only what Go's cache misses |
+| Swift | [File within a module](https://github.com/swiftlang/swift/blob/main/docs/DependencyAnalysis.md) | Not in whole-module builds | Nothing in front of the driver. SwiftPM has [its own opt-in cache](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0547-swiftpm-compilation-caching.md) |
+| Java with Gradle | Class | Yes | Nothing. Gradle's cache [restores the incremental state too](https://docs.gradle.org/current/userguide/java_plugin.html#sec:incremental_compile) |
+| Kotlin with Gradle | [File](https://kotlinlang.org/docs/gradle-compilation-and-caches.html) | Yes | Nothing. It works with Gradle's cache |
+| Scala with sbt | [File, by changed names](https://www.scala-sbt.org/1.x/docs/Understanding-Recompilation.html) | Yes | Nothing |
+| Java with Maven | [Module](https://maven.apache.org/plugins/maven-compiler-plugin/compile-mojo.html) | Yes | Nothing |
+| C# and .NET | [Project](https://learn.microsoft.com/en-us/visualstudio/msbuild/incremental-builds) | Yes | Native GCC calls only |
+| C3 | None found | Not applicable | Whole outputs |
+| Hare | [Module](https://man.archlinux.org/man/hare-cache.1.en) | Yes | Only what Hare's cache misses |
+
+With no enrolled workers, `gust make` recompiled only a touched file, and a second `gust go build` compiled no package (**tested**).
+
+## Not verified
+
+- Whether a real dev build distributed by Gust differs from plain Cargo, and whether crates that depend on a distributed crate rebuild unnecessarily.
+- Memory used by kept Zig compilers on large projects.
+- Kotlin's first compile after a cache restore, its Maven default, F# and MSVC module files.
+- The author's [article on Zig's incremental compilation](https://mlugg.co.uk/posts/incremental-compilation-internals/) refused automated access and is not quoted.

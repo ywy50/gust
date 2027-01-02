@@ -73,7 +73,7 @@ Sizes 8, 64, 256 comparing cold plain, warm plain, warm Gust, and worker Gust on
 
 ## Out of scope
 
-Incremental compilation, `--watch`, build web UI.
+Incremental compilation, `--watch` and the build web UI. Their [own design](incremental-builds.md) lists the checks.
 
 ## Open questions
 
