@@ -80,7 +80,7 @@ func TestCacheOnlyZigRejectsUpload(t *testing.T) {
 		var wire bytes.Buffer
 		c := NewConn(bytes.NewReader(packet(t, reply)), &wire)
 		out, err := c.FetchZig(testStore(t), p.Key(), p.Action)
-		if err == nil || errors.Is(err, ErrNoResult) || out.Sent != 0 || !bytes.Equal(wire.Bytes(), packet(t, struct{ Key string }{p.Key()})) {
+		if err == nil || errors.Is(err, ErrNoResult) || out.Sent != 0 || !bytes.Equal(wire.Bytes(), append(packet(t, struct{ Key string }{p.Key()}), packet(t, extras{})...)) {
 			t.Fatalf("unexpected response or leaked input: %+v %v", out, err)
 		}
 	}

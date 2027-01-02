@@ -99,14 +99,16 @@ Chat apps show a title, description and [picture](../assets/preview.png) for a s
 scripts/headless.sh google-chrome-stable --headless=new --hide-scrollbars --window-size=1200,630 --screenshot="$PWD/docs/assets/preview.png" "file://$PWD/docs/assets/preview.svg"
 ```
 
-**How to use Gust** is built from the [project guides](../guides/README.md) at every publication. Edit the Markdown, never the HTML. To add a language, write its [guide](../templates/guide.md), list it in the guide table and name its first command in [cache-guides.mjs](../../scripts/cache-guides.mjs). The build stops on Markdown it cannot show. The [tests](../../scripts/cache-languages.test.mjs) check every link and compare the text with the source.
+**How to use Gust** is built from the [project guides](../guides/README.md) at every publication. Edit the Markdown, never the HTML. To add a language, write its [guide](../templates/guide.md), list it in the guide table and name its first command in [cache-guides.mjs](../../scripts/cache-guides.mjs). The build stops on Markdown it cannot show. The [tests](../../scripts/cache-languages.test.mjs) compare the text with the source. They also check that every link on every tab, and every anchor in this repository it names, exists.
 
 **Roadmap** is built from `VERSION`, the [milestones table](../roadmaps/plan.md#milestones) and the check marks in the plan. Write the release name and scope for somebody who has never seen Gust. A release moves to **Changelog** once `VERSION` reaches it. **Target projects** is built from [target-projects.md](../roadmaps/target-projects.md). A project counts as started once that page lists partial evidence for it. **Changelog** is built from [CHANGELOG.md](../../CHANGELOG.md). The build stops if a milestone names a task the plan does not have, if the newest changelog entry and `VERSION` differ or if one of these files has something the page cannot show.
 
 | When changing | Check these views |
 | --- | --- |
 | Zig example, build graph, shim, compiler inputs or outputs | How Gust works |
+| What leaves the machine, or where plain Zig differs between builds | How Gust works |
 | Result lookup, worker stores, gateway, fallback or trace | Caching |
+| Which Rust crates use the cache or workers | Caching |
 | Placement, local and worker slots, queueing or overtaking | Scheduling |
 | Worker results, cache storage, worker wire protocol or toolchain check | How Gust works and Caching |
 | Worker compile slots | Caching and Scheduling |

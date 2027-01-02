@@ -106,6 +106,11 @@ test('each situation is one visible choice that updates the command, picture and
   assert.doesNotMatch(view,/<details[^>]+ open/);
   const values=group=>[...view.matchAll(new RegExp('name="routing-'+group+'" id="[^"]+" value="(\\w+)"','g'))].map(m=>m[1]);
   assert.deepEqual(values('situation'),Object.keys(routing.situations));
+  // Text that tells readers what to choose uses the names of the choices.
+  const names=[...view.matchAll(/value="\w+"(?: checked)?><b>([^<]+)<\/b>/g)].map(m=>m[1]);
+  const named=[...view.matchAll(/(?:Try|with|choose) <b>([^<]+)<\/b>/g)].map(m=>m[1]);
+  assert.ok(named.length>=3);
+  for(const name of named) assert.ok(names.includes(name),name);
   for(const key of Object.keys(routing.ordinary)) assert.deepEqual(values(key).sort(),choices[key].slice().sort());
   // The other two spellings behave like this setting, so they are named in the text.
   assert.deepEqual(values('mode'),['auto','remote','local']);

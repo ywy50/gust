@@ -50,11 +50,11 @@ func TestHareProtocol(t *testing.T) {
 		}
 	}
 	h := Hello{Protocol: Protocol, Compiler: "hare", Version: harecompile.Version, ToolID: tool.Key()}
-	request := packet(t, tool.Bundle)
+	setup := packet(t, tool.Bundle)
 	action := harecompile.Action{Stage: "qbe", ToolID: h.ToolID, Files: []store.File{artifact("input.ssa", "ssa")}}
-	for i, tail := range [][]byte{nil, nil, {0}, packet(t, action)} {
+	for i, tail := range [][]byte{nil, nil, {0}, request(t, action, extras{}, nil)} {
 		stream := interruptedHareStream(i)
-		if err := NewConn(bytes.NewReader(append(request, tail...)), &stream).serveHare(t.Context(), server, h); err == nil {
+		if err := NewConn(bytes.NewReader(append(setup, tail...)), &stream).serveHare(t.Context(), server, h); err == nil {
 			t.Fatalf("accepted interrupted stream %d", i)
 		}
 	}
@@ -66,8 +66,10 @@ func TestHareProtocol(t *testing.T) {
 	if err := c.PrepareNative(server, h.ToolID, tool.Bundle, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.send(harecompile.Action{}); err != nil {
-		t.Fatal(err)
+	for _, message := range []any{harecompile.Action{}, extras{}} {
+		if err := c.send(message); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var response answer
 	if err := c.recv(&response); err != nil || response.Error == "" {
