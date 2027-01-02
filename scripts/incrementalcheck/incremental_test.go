@@ -70,6 +70,7 @@ type result struct {
 	code          int
 	files         map[string][]byte
 	behavior      string
+	log           string
 }
 
 func TestIncremental(t *testing.T) {
@@ -167,7 +168,7 @@ func (c check) compare(t *testing.T, plain, got [4]result, placement [4]string) 
 			}
 		}
 		if !slices.Equal(events, have.events) {
-			t.Errorf("%s: trace %v, want %v", step, have.events, events)
+			t.Errorf("%s: trace %v, want %v\n%s", step, have.events, events, have.log)
 		}
 	}
 }
@@ -247,7 +248,7 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 			must(os.WriteFile(source, original, 0600))
 		}
 		out, code := invoke(c.build, route != "plain")
-		r := result{code: code, files: map[string][]byte{}}
+		r := result{code: code, log: out, files: map[string][]byte{}}
 		var log strings.Builder
 		for line := range strings.Lines(out) {
 			var e event
@@ -283,9 +284,6 @@ func (c check) builds(t *testing.T, bin, route string) (results [4]result) {
 			r.behavior += printed
 		}
 		t.Logf("%-6s %-9s compiled=%v trace=%v exit=%d", route, step, r.units, r.events, r.code)
-		if os.Getenv("INCREMENTAL_LOG") != "" {
-			t.Log(out)
-		}
 		results[i] = r
 	}
 	return results
