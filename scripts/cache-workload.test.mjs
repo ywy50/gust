@@ -1,11 +1,33 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {loadProfiles,sourceProfiles} from './cache-report.mjs';
 
 const read=name=>readFileSync('docs/reports/cache-discovery/'+name+'.jsonl','utf8');
 const workloads=read('workloads'),sizes=read('source-sizes');
 const profiles=sourceProfiles(workloads,sizes);
+
+test('each project describes the computation before presenting the source inventory',()=>{
+  const context={fmt:n=>n.toLocaleString('en-US'),table:(_caption,_keys,rows)=>rows};
+  runInNewContext(readFileSync('scripts/cache-parsers.js','utf8'),context);
+  const labels=new Set();
+  for(const p of profiles){
+    const title=context.parserTitle(p),task=context.parserTask(p);
+    assert.match(title,/programs · [\d,]+ lines each/);
+    assert.match(task,/parses .+JSON record/);
+    assert.match(task,new RegExp((p.extra+2)+' fields'));
+    assert.match(task,p.optimization==='fast'?/faster execution/:/smaller binaries/);
+    assert.equal(task.includes('weighted sum'),p.extra>0);
+    const rows=context.parserSources(p);
+    assert.equal(rows[0][2],context.fmt(p.source.LinesPerFile));
+    assert.equal(rows[1][2],context.fmt(p.size*p.source.LinesPerFile));
+    assert.equal(rows[2][3],context.fmt(p.source.SourceBytes));
+    labels.add(title+' '+context.recordSize(p));
+  }
+  assert.equal(labels.size,profiles.length);
+  assert.match(context.parserTask(profiles[5]),/4 JSON records.+258 fields.+256 measurements/);
+});
 
 test('the source tables match the generator counts for both seeds',()=>{
   const rows=readFileSync('docs/reports/zig-workloads.md','utf8').split('\n')
