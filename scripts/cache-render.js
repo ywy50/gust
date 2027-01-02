@@ -125,8 +125,8 @@ function studyCosts(){
       'Of the '+fmt(b.worker+b.remote)+' results that workers returned, '+percent(b.worker/(b.worker+b.remote))+' were reused. That sounds high because it ignores the '+fmt(b.local)+' jobs the client compiled. Across all '+fmt(b.eligible)+' jobs, reuse from workers rose from '+fmt(a.worker)+' to '+fmt(b.worker)+'.','?route=natural#explore','Main test, build 3')+
     item(slower('natural')+' of 100 builds got slower',
       'The median build time fell by '+percent(1-b.median('WallUS')/a.median('WallUS'))+'. The slow end got slightly worse: the 95th percentile went from '+fmt(a.p95('WallUS')/1e6)+' to '+seconds(b.p95('WallUS'))+'. CPU use was only measured on the client.','?route=natural#explore','Main test, build 3')+
-    item('The small project used a worker in '+fmt(small[1].contacts)+' of 100 builds',
-      'Both versions compiled all '+fmt(small[1].local)+' jobs on the client. The new version still exchanged '+fmt(small[1].total('directory_sent_bytes')+small[1].total('directory_received_bytes'))+' bytes through the gateway to look for results. Reserving a worker does not mean it compiled anything.','?route=fleet#explore','Small project, build 3')+
+    item('The eight-program project used a worker in '+fmt(small[1].contacts)+' of 100 builds',
+      'Both versions compiled all '+fmt(small[1].local)+' jobs on the client. The new version still exchanged '+fmt(small[1].total('directory_sent_bytes')+small[1].total('directory_received_bytes'))+' bytes through the gateway to look for results. Reserving a worker does not mean it compiled anything.','?route=fleet#explore','Eight programs, build 3')+
     item('With workers forced, the new version was '+percent(y.median('WallUS')/x.median('WallUS')-1)+' slower',
       'Reuse from workers rose from '+fmt(x.worker)+' to '+fmt(y.worker)+' jobs, but '+slower('remote')+' of 100 pairs took longer. Forcing also changes which results the workers keep.','?route=remote#explore','Workers forced, build 3')+
     item('With simulated workers, traffic grew '+fmt(traffic(control[1])/traffic(control[0]))+'×',
