@@ -9,7 +9,7 @@ status: in progress
 
 ## Goal
 
-After an edit, a worker that still runs the compiler of a program redoes only the changed code and returns the new program. The [incremental build design](incremental-builds.md) requires this for every route that uses workers. This page covers `GUST_ROUTE=remote` with `GUST_ZIG_KEEP=on`.
+After an edit, a worker that still runs the compiler of a program redoes only the changed code and returns the new program. The [parent design](incremental-builds.md) requires this for every route that uses workers. This page covers `GUST_ROUTE=remote` with `GUST_ZIG_KEEP=on`.
 
 ## Current behavior
 
@@ -154,6 +154,18 @@ The [tests](../../internal/app/keep_remote_test.go) cover all of these. The live
 ```sh
 GUST_TEST_ZIG=zig GUST_TEST_STATE_CONFIG=/path/to/workers.json scripts/headless.sh go test -count=1 -v -run WorkerStateLive ./internal/app
 ```
+
+### Live result
+
+On 2027-01-03, the live test at revision `5899ee7` passed all 21 steps on two enrolled workers with Zig 0.17.1. It covers placement, reuse and behavior, not speed.
+
+| Event | Count | Bytes the compiler read | Bytes received for a 13–14 MB program |
+| --- | --- | --- | --- |
+| `updated` | 20 | 8 to 1,032 | 3,505 to 61,570 |
+| `started` | 10 | 46,230,260 to 46,309,924 | 1,542,666 to 1,678,398 |
+| `compile errors` | 6 | Not reported | Not reported |
+
+The program and its tests compiled on different machines. Every edit returned to the machine that had the compiler. At most 644 bytes went to a worker for one step. A first run stopped at step 20, because the test wrongly expected a changed build option to stay on the same worker. That step needs a new compiler, which can start on any of them.
 
 ## Measurement
 
