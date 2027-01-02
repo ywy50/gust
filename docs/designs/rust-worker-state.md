@@ -135,6 +135,8 @@ A `remote` event for such a crate says whether the worker used earlier state, ho
 | [Who gets a state](../../internal/rustcompile/state_test.go) | Another client, project, target, feature set, option, dependency or compiler never does. Two jobs at once, a restarted worker, damaged records and every limit lead to a full compile or a deletion |
 | Nothing is stored | The same edited source compiles again after a clean, for this client and for another one |
 
+**On four enrolled Sortie workers** (2027-01-03), a first build and one edit matched plain Cargo. Each of the three recompiled crates went back to the worker that had compiled it and reused its state. `gust workers clear` then deleted it. This shows placement and reuse, not speed.
+
 Only errors that need type checking reach a worker. The dependency scan on the client already stops at a missing name.
 
 ## Measurement
