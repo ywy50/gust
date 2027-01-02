@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -26,6 +28,7 @@ var shareDir = flag.String("share-dir", "", "existing private directory for the 
 var shareGust = flag.String("share-gust", "../../bin/gust", "Gust binary to measure")
 var shareBlock = flag.Int("share-block", 0, "block number, or 0 for the pilot")
 var sharePosition = flag.Int("share-position", -1, "run only this route of the block, counted from 0")
+var shareQueue = flag.String("share-queue", "", "command that waits for this machine and runs its arguments, with --exclusive for a timed build")
 var shareLive = flag.Bool("share-live", false, "use the four enrolled workers, otherwise same-host stand-ins")
 
 // The order of block 1. Blocks 2 and 3 start one route further along each.
@@ -74,6 +77,8 @@ type shareBuild struct {
 	Gust     string
 	Verified bool
 	Exit     int
+	// Other work could run at the same time, so this build has no usable times.
+	Shared bool `json:",omitempty"`
 	// One load average per machine, client first.
 	LoadBefore, LoadAfter                       []string
 	WallUS, CPUUS, PeakKiB, InBlocks, OutBlocks int64
@@ -246,6 +251,62 @@ func TestShareManifest(t *testing.T) {
 	}
 }
 
+// waitTurn holds a place in the machine's queue until release is called. The
+// queue command runs a child that does nothing but wait for that.
+func waitTurn(ctx context.Context, queue string, exclusive bool) (release func() error, err error) {
+	if queue == "" {
+		return func() error { return nil }, nil
+	}
+	args := []string{"sh", "-c", "echo ready; read -r _ || :"}
+	if exclusive {
+		args = slices.Insert(args, 0, "--exclusive")
+	}
+	cmd := exec.CommandContext(ctx, queue, args...)
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	if line, err := bufio.NewReader(out).ReadString('\n'); line != "ready\n" {
+		return nil, errors.Join(fmt.Errorf("the queue ended early: %q", line), err, in.Close(), cmd.Wait())
+	}
+	return func() error { return errors.Join(in.Close(), cmd.Wait()) }, nil
+}
+
+func TestWaitTurn(t *testing.T) {
+	dir := t.TempDir()
+	queue, log := filepath.Join(dir, "queue"), filepath.Join(dir, "log")
+	script := fmt.Sprintf("#!/bin/sh\necho \"in $1\" >>%[1]s\n[ \"$1\" = --exclusive ] && shift\n\"$@\"\necho out >>%[1]s\n", log)
+	if err := os.WriteFile(queue, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, exclusive := range []bool{true, false} {
+		release, err := waitTurn(t.Context(), queue, exclusive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held, _ := os.ReadFile(log)
+		if strings.HasSuffix(string(held), "out\n") {
+			t.Fatal("left the queue before release")
+		}
+		if err := release(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := os.ReadFile(log); string(got) != "in --exclusive\nout\nin sh\nout\n" {
+		t.Fatalf("%q", got)
+	}
+	if _, err := waitTurn(t.Context(), "false", true); err == nil {
+		t.Fatal("accepted a queue that never let the build in")
+	}
+}
+
 // withoutUnavailable counts workers that Gust continued without. The strict
 // trace parser accepts none, but a fleet run has to record them.
 func withoutUnavailable(raw []byte) ([]byte, int) {
@@ -399,27 +460,32 @@ func TestWorkerShare(t *testing.T) {
 		return f
 	}
 	journal, jobs := json.NewEncoder(open("builds.jsonl")), csv.NewWriter(open("jobs.csv"))
-	var watch observers
-	if *shareLive {
-		seen := cfg
-		if workers > 4 {
-			seen.Workers = nil // Sample the client only.
-		}
-		watch.open(t, root, seen, size)
+	seen := cfg
+	if workers > 4 {
+		seen.Workers = nil // Sample the client only.
+	}
+	turn := func(exclusive bool) func() {
+		release, err := waitTurn(t.Context(), *shareQueue, exclusive)
+		must(err)
+		return func() { must(release()) }
 	}
 	slots := cfg.Slots()
 
+	// Only a timed build runs alone. Its reference and the checks of the
+	// outputs share the machine with other work.
 	build := func(route string, seed uint64) map[string][32]byte {
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
-		defer cancel()
+		timed := route != "reference"
 		checkout, err := os.MkdirTemp(dir, route+"-")
 		must(err)
 		defer os.RemoveAll(checkout)
 		s := suite{options: options{size: size, seed: seed, zig: zig, gust: gust}, root: dir, dir: filepath.Join(checkout, "project"),
 			env: append(slices.Clone(env), "GUST_CACHE_DIR="+filepath.Join(checkout, "store"))}
-		_, err = generate(ctx, s.dir, zig, s.env, s.size, seed)
+		_, err = generate(t.Context(), s.dir, zig, s.env, s.size, seed)
 		must(err)
 		must(writeTypedPrograms(s.dir, s.size, seed, *liveFields))
+		release := turn(timed)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+		defer cancel()
 		args := []string{"build", "-Doptimize=small"}
 		if n, ok := strings.CutPrefix(route, "j"); ok {
 			args = append(args, "-j"+n)
@@ -433,15 +499,19 @@ func TestWorkerShare(t *testing.T) {
 			cmd = s.command(ctx, gust, append([]string{"--trace=json", "zig"}, args...)...)
 		}
 		b := shareBuild{Block: *shareBlock, Route: route, Live: *shareLive, Workers: workers, Programs: s.size, Fields: *liveFields + 2, Seed: seed, Gust: strings.TrimSpace(string(version))}
+		b.Shared = !timed && *shareQueue != ""
 		b.LoadBefore, err = machineLoads(ctx, cfg, *shareLive)
 		must(err)
 		var raw []byte
 		var elapsed time.Duration
 		peaks := watchClient(ctx)
-		if *shareLive {
+		if *shareLive && timed {
+			var watch observers
+			watch.open(t, root, seen, size)
 			var r instrumented
 			raw, elapsed, err = watch.run(t, cmd, open("samples.jsonl"), &r)
 			b.Windows = r.Windows
+			watch.close()
 		} else {
 			start := time.Now()
 			raw, err = cmd.CombinedOutput()
@@ -459,10 +529,17 @@ func TestWorkerShare(t *testing.T) {
 		}
 		b.LoadAfter, err = machineLoads(ctx, cfg, *shareLive)
 		must(err)
-		files, err := s.outputs(ctx, phase{name: route})
-		must(err)
-		if route != "plain" && route != "reference" {
+		if timed {
 			disconnect()
+			release()
+			release = turn(false)
+		}
+		checking, stop := context.WithTimeout(t.Context(), 10*time.Minute)
+		defer stop()
+		files, err := s.outputs(checking, phase{name: route})
+		must(err)
+		release()
+		if route != "plain" && route != "reference" {
 			must(os.WriteFile(filepath.Join(root, fmt.Sprintf("trace-%d-%s.log", *shareBlock, route)), raw, 0o600))
 			trace, lost := withoutUnavailable(raw)
 			tr, err := zigcheck.Parse(trace)

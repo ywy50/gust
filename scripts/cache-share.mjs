@@ -55,5 +55,5 @@ export const every=builds=>box('Every build',grid(
   'Load is the average number of busy processes on the client before and after the build. Elapsed time and CPU are in seconds.',
   ['Block','Workers','Jobs at once','From workers','Elapsed','Client CPU','Load','Checked'],
   builds.map(b=>['<span>'+b.Block+(apart[b.Block]?' · '+apart[b.Block]:'')+'</span>',size(b),b.Route==='reference'?'Plain Zig, same code as the row above':route(b),
-    b.Results&&b.jobs?sum(b.Results)+' of '+number(b.Programs):'none',number(b.WallUS/1e6,1),number(b.CPUUS/1e6),b.LoadBefore[0]+' to '+(b.LoadAfter?.[0]??'unknown'),
+    b.Results&&b.jobs?sum(b.Results)+' of '+number(b.Programs):'none',b.Shared?'not timed':number(b.WallUS/1e6,1),b.Shared?'not timed':number(b.CPUUS/1e6),b.LoadBefore[0]+' to '+(b.LoadAfter?.[0]??'unknown'),
     b.Verified?'Same files as plain Zig':'No, incomplete'])));

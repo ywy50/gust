@@ -228,6 +228,14 @@ func (m *observers) open(t *testing.T, root string, c fleet.Config, size int) {
 	t.Logf("%d observers verified, round trip including 100 ms sample = %d us", len(*m), r.EndUS)
 }
 
+// close stops the observers before the end of the test.
+func (m *observers) close() {
+	for i := range *m {
+		(*m)[i].close()
+		(*m)[i].in = nil
+	}
+}
+
 func (m *observers) sample(start time.Time, ms int) (interval, error) {
 	r := interval{StartUS: time.Since(start).Microseconds(), Machines: make([]reading, len(*m))}
 	var wg sync.WaitGroup
