@@ -75,7 +75,7 @@ type Foreign struct {
 	LibDir       []string
 	defines      []string // command-line macros can supply quoted header names
 	projectCache string   // the build runner still generates inputs here on isolated misses
-	linkCache    string   // shared consumers can embed Zig's cache directory
+	linkCache    string   // shared consumers and static libraries can embed Zig's cache directory
 	links        bool     // the result comes from a linker
 	native       bool
 	whole        bool // the key covers the C and C++ parts of the Zig library
@@ -247,6 +247,9 @@ func (p *Plan) finishForeign(t Tool, shared *Sources) error {
 	f.Dir = p.Dir
 	f.projectCache = p.Cache
 	f.links = p.Args[0] == "build-exe" || p.Args[0] == "test" || p.Args[0] == "build-lib" && slices.Contains(p.Args, "-dynamic")
+	if p.Args[0] == "build-lib" && !f.links {
+		f.linkCache = p.Cache // part of the object names in a static library
+	}
 	var err error
 	// Zig compiles its bundled libc/libcxx/sanitizers from unreported sources.
 	f.whole = !f.native || slices.ContainsFunc(f.Libs, func(name string) bool { return name != "c" && bundled[name] }) ||
@@ -289,8 +292,8 @@ func (p Plan) Key() string {
 		Host, Dir string
 		LinkCache string `json:",omitzero"`
 	}{p.Action, p.Foreign.Host, p.Foreign.Dir, p.Foreign.linkCache})
-	// v4 notes knew one definition per include macro.
-	return store.Sum(append([]byte("gust-zig-foreign-v5\x00"), data...))
+	// v5 notes knew one definition per include macro.
+	return store.Sum(append([]byte("gust-zig-foreign-v6\x00"), data...))
 }
 
 // Local reports whether the action has to run on this machine.
