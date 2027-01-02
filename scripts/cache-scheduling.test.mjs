@@ -93,3 +93,7 @@ test('each choice redraws the whole build and plays it on the example clock',()=
   still.choose('scheduling-build','slow');
   assert.equal(still.timers.size,0);
 });
+
+test('the page names the trace field for C code that only the client can compile',()=>{
+  assert.match(view,/C code that needs the headers of your computer[\s\S]+<code>client_only<\/code>/);
+});
