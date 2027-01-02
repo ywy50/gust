@@ -267,6 +267,14 @@ The [test](../../scripts/rustcheck/lto_test.go) compares archive, metadata, depe
 
 After an edit, your build tool compiles only the files or packages that need it. With `gust` it must compile exactly the same ones. This check proves it per language. It runs on every pull request. It does not test [incremental compilation](../contracts/languages.md#what-an-edit-recompiles), where a compiler redoes only part of a file or package.
 
+Download the pinned Gradle, Maven, sbt, C3, Hare and Swift once. They go into `.scratch/rebuild-tools`, about 6 GB with their dependencies, and nothing is installed on the system. You need GCC, G++, Make, Ninja, CMake, Go, a JDK, the .NET SDK and Bubblewrap yourself.
+
+```sh
+make rebuildtools
+```
+
+Run every language.
+
 ```sh
 make rebuildcheck
 ```
@@ -275,9 +283,9 @@ Each language has a small project with several source files. The [check](../../s
 
 After each step it compares three things with the plain tool:
 
-- **Compiled files or packages**, taken from the build tool's own messages. With a worker, Gust's trace must also name each of them as `remote`, or as `hit` after the edit is undone.
+- **What was compiled**, taken from the build tool's own messages. Kotlin and Scala do not print it, so the check looks at which class files were written again. Where Gust caches or distributes the compile, its trace must name each unit with the expected `local`, `remote` or `hit`. Where Gust leaves the build to the tool, the trace must say so once.
 - **Exit code.**
-- **Outputs and what the program prints.** Outputs are compared byte for byte.
+- **Outputs and what the program prints.** Outputs are compared byte for byte. Hare is compared by what the program prints only, because Hare puts file modification times into its output names.
 
 A missing tool gives a `SKIP` line with `NOT VERIFIED` and the tool's name. To fail instead, as the hosted build does, run this.
 
@@ -287,7 +295,7 @@ make rebuildcheck REBUILD_REQUIRE=all
 
 ### What is verified
 
-All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine.
+All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine. The hosted Ubuntu 24.04 build passed the same checks with GNU Make 4.3 and CMake 3.31.6.
 
 | Language and tool | Version | Recompiled after one edit | Without workers | With a worker |
 | --- | --- | --- | --- | --- |
@@ -298,9 +306,23 @@ All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on th
 | C++ with Ninja | Ninja 1.13.2 | The edited source file | Verified | Verified |
 | C++ with CMake | CMake 4.5.2 | The edited source file | Verified | Verified |
 | Go | Go 1.27.5 | The edited package and the two that depend on it | Verified | Verified |
-| Swift, Java, Kotlin, Scala, C#, C3, Hare | None yet | Unknown | Not verified | Not verified |
+| Swift with SwiftPM | Swift 6.4.4 | The edited source file | Verified | Gust does not send Swift to workers |
+| Java with Gradle | Gradle 9.9.4, OpenJDK 27.0.1.1 | The edited class and the one that uses it | Verified | Gust does not send Java to workers |
+| Java with Maven | Maven 3.9.16, OpenJDK 27.0.1.1 | The edited module and the one that depends on it | Verified | Gust does not send Java to workers |
+| Kotlin with Gradle | Kotlin 2.5.0, Gradle 9.9.4 | The edited file and the one that uses it | Verified | Gust does not send Kotlin to workers |
+| Scala with sbt | Scala 2.13.18, sbt 1.13.2 | The edited file and the one that uses it | Verified | Gust does not send Scala to workers |
+| C# with dotnet | .NET SDK 11.0.100 | The edited project and the two that depend on it | Verified | Gust does not send C# to workers |
+| C3 program with `c3c build` | C3 0.8.7 | The whole program | Verified | Gust does not send whole C3 programs to workers |
+| C3 object with `c3c compile-only` | C3 0.8.7 | The whole object | Verified | Verified |
+| Hare | Hare 0.26.3 | The edited module and the one that uses it | Verified | Verified |
 
-With plain Go and with `gust go`, undoing the edit compiles nothing, because Go's own cache still has the earlier packages.
+Three results differ from "one edit, one compile", with and without `gust`:
+
+- **Go:** undoing the edit compiles nothing, because Go's own cache still has the earlier packages.
+- **C3:** `c3c` has no selective rebuild and compiles everything on every call. With `gust`, an unchanged build and an undone edit are a `hit`. Gust does this only when `c3c` [is a regular file and prints no warning](../roadmaps/plan.md#c3-programs-and-objects).
+- **Hare:** undoing the edit compiles the edited module again, because its file is newer. With `gust` that compile is a `hit`. Hare also recompiles the main module when its directory changes, so the check writes the program to another directory.
+
+On Arch Linux, Swift also needs `libncurses.so.6`. Link the system's `libncursesw.so.6` under that name into the downloaded toolchain's `usr/lib/swift/linux` directory.
 
 Rust and Zig are not part of this check. Zig has [its own tests](#generated-zig-projects). Rust has the [Cargo workspace check](#cargo-workspace).
 

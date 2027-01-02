@@ -103,7 +103,7 @@ This step keeps incremental compilation working on the client and makes workers 
 
 Add one automated check per supported language that compares Gust with the plain tool. It counts compiled files, packages or crates. It does not test incremental compilation.
 
-**In progress.** [`make rebuildcheck`](../cookbook/verification.md#selective-rebuilds-in-every-language) runs the checks and lists which languages are verified. Rust and Zig have their own tests.
+**Implemented.** [`make rebuildcheck`](../cookbook/verification.md#selective-rebuilds-in-every-language) runs the checks. [The results](../cookbook/verification.md#what-is-verified) list the tested versions. Rust and Zig have their own tests.
 
 | Language | After an unchanged second build | After one edit |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 
 4. Get ready for Zig 0.18, which is not released yet.
 5. Fast Zig edits without watch mode.
 6. Rust incremental compilation. Done except for returning the worker's state.
-7. Selective rebuilds in every language.
+7. Selective rebuilds in every language. Done.
 8. Incremental compilation on workers. First Rust with `remote`, then Zig with `remote`, then the scheduler's choice in `auto` and the cache-only route.
 
 ## Checks

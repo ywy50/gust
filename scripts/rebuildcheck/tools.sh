@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Put pinned build tools into DIRECTORY/bin without touching the system.
+# Put pinned build tools into DIRECTORY/bin, and c3c into DIRECTORY/c3/c3, without touching the system.
 # Downloads stay in DIRECTORY, so a second call only verifies what is there.
 set -euo pipefail
 
@@ -46,8 +46,7 @@ for tool; do
             ln -sf "$dir/sbt/sbt/bin/sbt" "$dir/bin/sbt" ;;
         c3)
             unpack c3 97b06a58b980da272911ced271660174b61a712644fdf725f83e5d1d74c22a5b \
-                https://github.com/c3lang/c3c/releases/download/v0.8.7/c3-linux.tar.gz
-            ln -sf "$dir/c3/c3/c3c" "$dir/bin/c3c" ;;
+                https://github.com/c3lang/c3c/releases/download/v0.8.7/c3-linux.tar.gz ;;
         hare)
             archive=https://archive.archlinux.org/packages
             unpack hare e2d5266d7188ceb9a0c30cda97e3b3bf92b7e7b2ac2ba1f417a43207ad34430c \
