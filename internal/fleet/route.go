@@ -56,6 +56,20 @@ func (c Config) BuildCapacity(limit uint64) uint64 {
 	return local + workers*perWorker
 }
 
+// zigJobsPerSlot is how many jobs Zig may start for each client slot. Zig hands
+// out work in waves, so workers need more jobs waiting than there are slots.
+const zigJobsPerSlot = 4
+
+// ZigJobs is the automatic job limit of a Zig build with workers. Jobs beyond
+// the client's slots wait in the pool.
+func (c Config) ZigJobs(limit uint64) uint64 {
+	jobs := c.BuildCapacity(limit)
+	if c.WorkerSlots == 0 && jobs > uint64(c.Slots()) {
+		jobs = max(jobs, min(limit, zigJobsPerSlot*uint64(c.Slots())))
+	}
+	return jobs
+}
+
 // freeMemory returns -1 where the kernel does not report it.
 func freeMemory() int64 {
 	f, err := os.Open("/proc/meminfo")
@@ -217,8 +231,8 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 	})
 	var idle chan struct{}
 	var late <-chan time.Time
-	if p.auto && p.patience > 0 {
-		late = time.After(p.patience)
+	if wait := p.overdue(); p.auto && wait > 0 {
+		late = time.After(wait)
 	} else if p.auto {
 		idle = p.local.request(true)
 	}
@@ -278,6 +292,40 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 			lost <- Attempt{r.Done, time.Since(assigned), r.err}
 		})
 		return l.Done, l.err
+	}
+}
+
+// overdue is how long a worker may hold an action before an idle client slot
+// repeats it. Zero repeats it at once, until this build knows its workers.
+func (p *Pool) overdue() time.Duration {
+	if p.patience > 0 {
+		return p.patience
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.overrun * p.usual
+}
+
+// heldFor keeps a moving average of how long workers hold an action. Call it
+// before the worker takes its next one.
+func (p *Pool) heldFor(d time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.usual == 0 {
+		p.usual = d
+	}
+	p.usual += (d - p.usual) / 8
+}
+
+// LocalSlot waits for a client compiler slot. The caller releases it once.
+func (p *Pool) LocalSlot(ctx context.Context) (release func(), err error) {
+	ready := p.local.request(false)
+	select {
+	case <-ready:
+		return p.local.release, nil
+	case <-ctx.Done():
+		p.local.withdraw(ready)
+		return nil, ctx.Err()
 	}
 }
 

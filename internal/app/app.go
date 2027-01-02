@@ -448,7 +448,10 @@ func zigBuildArgs(args []string, config fleet.Config, cpus int) []string {
 	if workers == 0 || config.Route == "local" || zig.LimitsJobs(args[1:]) {
 		return args
 	}
-	jobs := config.BuildCapacity(math.MaxUint32) // Zig parses -j as u32.
+	jobs := config.ZigJobs(math.MaxUint32) // Zig parses -j as u32.
+	if !watchesExit {
+		jobs = config.BuildCapacity(math.MaxUint32)
+	}
 	if jobs <= uint64(cpus) {
 		return args
 	}

@@ -2,6 +2,14 @@
 
 package app
 
-import "syscall"
+import (
+	"context"
+	"net"
+	"syscall"
+)
+
+const watchesExit = false
 
 func dieWithParent() *syscall.SysProcAttr { return nil }
+
+func peerExit(context.Context, net.Conn) func() { return func() {} }

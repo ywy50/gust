@@ -58,6 +58,7 @@ type Pool struct {
 	auto       bool
 	local      *limit
 	patience   time.Duration                          // how long a worker may hold a job the client cannot race
+	overrun    time.Duration                          // how many times the usual duration makes a worker overdue
 	prepare    func(*worker.Conn, []store.File) error // makes a background stream ready for its first job
 	spare      context.Context
 	cancel     context.CancelFunc
@@ -78,9 +79,10 @@ type Pool struct {
 	active            int
 	last              *slot
 
-	stopDials      bool // a shared prerequisite failed during automatic dispatch
-	gatewayQueue   int  // initial automatic Zig queue that can wait for the client
-	gatewayTimer   bool // one deadline for the entire build
+	usual          time.Duration // moving average of how long workers hold an action
+	stopDials      bool          // a shared prerequisite failed during automatic dispatch
+	gatewayQueue   int           // initial automatic Zig queue that can wait for the client
+	gatewayTimer   bool          // one deadline for the entire build
 	gatewayReady   chan struct{}
 	gatewayPending int
 }
@@ -142,7 +144,7 @@ func newPool(ctx context.Context, c Config, s *store.Store, hello worker.Hello) 
 		binary:      sync.OnceValues(loadBinary),
 		Unavailable: func(string, error) {},
 		auto:        cmp.Or(c.Route, defaultRoute) == "auto",
-		local:       &limit{free: c.Slots()}, spare: spare, cancel: cancel,
+		local:       &limit{free: c.Slots()}, spare: spare, cancel: cancel, overrun: 2,
 	}
 	p.interval, _ = c.interval() // Invalid enrollment fails validation before opening.
 	p.validate = sync.OnceValue(func() error {
@@ -320,6 +322,7 @@ func (p *Pool) runRemote(ctx context.Context, s *slot, inputs []store.File, subm
 }
 
 func (p *Pool) submit(ctx context.Context, s *slot, inputs []store.File, submit func(*worker.Conn) (worker.Outcome, error)) (worker.Outcome, error) {
+	start := time.Now()
 	var zero worker.Outcome
 	var failed error
 	var verified, outputs []store.File
@@ -369,6 +372,7 @@ func (p *Pool) submit(ctx context.Context, s *slot, inputs []store.File, submit 
 		verified = inputs
 	}
 	outputs = out.Result.Files
+	p.heldFor(time.Since(start))
 	return out, nil
 }
 

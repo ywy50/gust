@@ -1,6 +1,6 @@
 // Replay one build through the placement rules in internal/fleet/route.go and
 // schedule.go. TestPagesScheduling runs the same builds through the real pool.
-// Times are example units. Each worker has one place, as with GUST_WORKER_SLOTS=1.
+// Times are example units. Each worker has one place in this example.
 const places=4;
 const builds={
   big:{files:16,workers:[{connects:1.03,pace:1.3},{connects:1.61,pace:1.3}]},
@@ -15,12 +15,13 @@ const name=w=>'ABCD'[w];
 
 function replay({files,workers},mode){
   const remote=mode==='remote', useWorkers=mode!=='local';
-  const atOnce=places+(useWorkers?workers.length:0);
+  // Zig may start four files per place once workers are enrolled.
+  const atOnce=useWorkers?Math.max(places+workers.length,4*places):places;
   const bars=[], events=[], agenda=[];
   const lanes=Array(places).fill(null), busy=workers.map(()=>null), online=workers.map(()=>false);
   // local: first attempts, then second attempts. queue: files any worker may take.
-  let local=[], second=[], queue=[], next=1, done=0, now=0, log;
-  const finished=new Map(), holder=new Map();
+  let local=[], second=[], queue=[], next=1, done=0, now=0, usual=0, log;
+  const finished=new Map(), holder=new Map(), overdue=new Set();
   const at=(time,run)=>agenda.push({time,run});
   const note=(rule,text)=>log.push({rule,text});
   const without=(list,file)=>list.filter(f=>f!==file);
@@ -34,7 +35,7 @@ function replay({files,workers},mode){
     const b=bar(file,lane,copy?'copy':'client',now+length(file));
     lanes[lane]=b;
     queue=without(queue,file);
-    if(copy) note('second','Your computer has a free place, and '+(next<=files?'Zig has not asked for the next file yet':'no new file is left')+'. It also tries file '+file+', in case it is faster than worker '+holder.get(file)+'.');
+    if(copy) note('second','Your computer has a free place and nothing new to start. Worker '+holder.get(file)+' '+(overdue.has(file)?'takes unusually long for':'has')+' file '+file+', so your computer tries it too.');
     else note('client','Your computer takes file '+file+'.');
     at(b.end,()=>{
       if(b.stopped) return;
@@ -53,12 +54,21 @@ function replay({files,workers},mode){
     holder.set(file,name(w));
     local=without(local,file);
     note('worker','Worker '+holder.get(file)+' takes file '+file+'.');
-    if(!remote){
+    // A second attempt starts at once until a worker has returned a file. Later
+    // it waits until this worker takes twice the usual time.
+    const again=late=>{
+      if(finished.has(file)) return;
+      if(late) overdue.add(file);
       const lane=lanes.indexOf(null);
       if(lane>=0) startLocal(file,lane,true);
       else second.push(file);
+    };
+    if(!remote){
+      if(usual) at(now+2*usual,()=>again(true));
+      else again(false);
     }
     at(b.end,()=>{
+      usual=usual?usual+(b.end-b.start-usual)/8:b.end-b.start;
       busy[w]=null;
       if(finished.has(file)){
         note('worker','Worker '+holder.get(file)+' is free again. Its copy of file '+file+' is no longer needed.');

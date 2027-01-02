@@ -25,7 +25,7 @@ Serve 4, 100,000, or 1,000,000,000 workers with identical commands and no fleet-
 
 ### Allocation under load
 
-The [first allocation test](../reports/routing.md#automatic-allocation-with-a-full-client) found that the pool could use all one million ready streams, while the initial Zig build budget for one large range allowed one overflow job. Scaling requires exposing more independent work without starting a local process per enrolled worker.
+The [first allocation test](../reports/routing.md#automatic-allocation-with-a-full-client) found that the pool could use all one million ready streams, while the initial Zig build budget for one large range allowed one overflow job. Scaling requires exposing more independent work without starting a local process per enrolled worker. The [job limit](job-budget.md#job-limit) now gives workers at least three times the client's slots, also with a range. One client therefore still cannot keep a fleet of thousands busy.
 
 When local slots are full and independent work is ready, which workers receive it? With enough ready jobs, use all healthy eligible workers. With fewer, use only those needed. Keep enrollment, reachability, assignment, actual compiler execution and accepted results separate.
 

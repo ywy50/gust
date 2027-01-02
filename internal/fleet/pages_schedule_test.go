@@ -77,11 +77,11 @@ func TestPagesScheduling(t *testing.T) {
 		}
 		t.Run(b.Mode+"/"+b.Name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				config := Config{Route: b.Mode, LocalJobs: b.Places, WorkerSlots: 1}
+				config := Config{Route: b.Mode, LocalJobs: b.Places}
 				for i := range b.Workers {
 					config.Workers = append(config.Workers, "gust-"+strings.ToLower("ABCD"[i:i+1]))
 				}
-				if got := config.BuildCapacity(math.MaxUint32); b.Mode != "local" && got != uint64(b.AtOnce) {
+				if got := config.ZigJobs(math.MaxUint32); b.Mode != "local" && got != uint64(b.AtOnce) {
 					t.Fatalf("Zig asks for %d files at once, the page shows %d", got, b.AtOnce)
 				}
 				p := newPool(t.Context(), config, nil, worker.Hello{})

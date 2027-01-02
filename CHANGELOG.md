@@ -9,6 +9,9 @@
 
 ### Changed
 
+- On Linux, `gust zig build` with workers lets Zig start [four jobs per client slot](docs/designs/job-budget.md#job-limit), so that workers have enough to do. It used to be one extra job per worker. Your own `-j` still decides. Tests share this limit, so pass a lower `-j` if they need one.
+- The client repeats a Zig job only when its worker takes [twice as long as usual](docs/designs/job-budget.md#repeating-a-workers-job). It used to repeat nearly every job that a worker had.
+- Compiler calls that Gust hands back to Zig now wait for a client slot on Linux, so `GUST_LOCAL_JOBS` also covers them.
 - Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
 - Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
 
