@@ -8,9 +8,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"gust/internal/store"
 	"gust/internal/zig"
 )
+
+// settle waits until Gust trusts the times of files that were just written.
+func settle() { time.Sleep(store.Settled + 100*time.Millisecond) }
 
 func TestNearestRank(t *testing.T) {
 	values := []int64{3_000_000, 4_000_000, 2_000_000, 1_000_000}
@@ -31,6 +36,7 @@ func TestRejectDifferentWalk(t *testing.T) {
 	if err := os.WriteFile(tool.Exe, []byte("compiler"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	settle()
 	id, err := tool.Fingerprint(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +88,7 @@ func TestParity(t *testing.T) {
 	tool := zig.Tool{Exe: filepath.Join(dir, "compiler"), Lib: filepath.Join(dir, "lib")}
 	check := func() string {
 		t.Helper()
+		settle()
 		id, err := measure(t.Context(), tool, t.TempDir(), []variant{{Name: "Zig", bin: probe}}, 1, 1)
 		if err != nil {
 			t.Fatal(err)
