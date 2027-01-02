@@ -12,7 +12,7 @@ Opt-in SSH transport backing local `distcc` with [enrolled Sortie sessions](sort
 
 Use trusted projects and workers only (`distcc` sends preprocessed source, embedded data, paths, and flags; worker objects are executable code). Requires `distcc` locally and compatible `distccd` plus matching compiler/target/toolchain on workers (absolute compiler paths must match or be mapped on the server). Uses `distcc`'s own compiler selection and fallback (Zig fingerprinting applies only to native Zig workers).
 
-Check enrolled `gust-*` sessions, then enable for one build (leave `DISTCC_HOSTS` and `DISTCC_SSH` unset):
+Check your enrolled Sortie sessions, then enable for one build (leave `DISTCC_HOSTS` and `DISTCC_SSH` unset):
 
 ```sh
 gust workers list

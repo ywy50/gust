@@ -60,7 +60,7 @@ exit 18`)
 	t.Setenv("DISTCC_HOSTS", "configured")
 	try(14, options{}, args...)
 	t.Setenv("DISTCC_HOSTS", "")
-	t.Setenv("GUST_WORKERS", "invalid")
+	t.Setenv("GUST_WORKERS", "-invalid")
 	try(2, options{}, args...)
 	try(17, options{local: true}, args...)
 	for _, action := range []string{"--version", "ls", "watch", "login", "prune"} {
