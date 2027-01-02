@@ -8,6 +8,10 @@ date: 2026-12-31
 
 # 0003 · Keep Sortie sessions open between builds
 
+## Context
+
+Opening a verified worker session takes multiple seconds. The next build pays that cost again unless the session stays open.
+
 ## Decision
 
 Keep verified worker sessions open for 10 idle minutes via a private local helper that passes descriptors to the next build, avoiding multi-second session-open latency.

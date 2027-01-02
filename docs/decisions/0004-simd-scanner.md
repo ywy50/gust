@@ -29,3 +29,7 @@ The original byte-at-a-time Zig source scanner ran ~21× slower than hashing on 
 ## Safety
 
 The original scanner stays in tests as reference; the optimized scanner must match outputs and errors across boundary positions, 50,000 generated inputs, fuzzing, and the entire Zig stdlib.
+
+## Revisit when
+
+Revisit ARM64 scanning when Go's portable `simd` package supports match-index extraction.
