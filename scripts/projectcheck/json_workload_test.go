@@ -23,11 +23,18 @@ func writeTypedPrograms(root string, size int, seed uint64, fields int) error {
 }
 
 func writeRecords(root string, size int, seed uint64, fields, records int) error {
+	return renderRecords(size, seed, fields, records, func(name, body string) error {
+		return write(root, name, body)
+	})
+}
+
+// Use the same bytes for the build and for the published source counts.
+func renderRecords(size int, seed uint64, fields, records int, emit func(string, string) error) error {
 	if fields < 0 || records < 1 || records > 1 && fields == 0 {
 		return fmt.Errorf("invalid JSON field count")
 	}
 	if records > 1 {
-		return writeRecordGroups(root, size, seed, fields, records)
+		return writeRecordGroups(size, seed, fields, records, emit)
 	}
 	var types, checks strings.Builder
 	if fields > 0 {
@@ -64,14 +71,14 @@ pub fn main() u8 {
     const data = std.json.parseFromSlice(Request, arena.allocator(), %q, .{}) catch return 255;
     defer data.deinit();
 %s    return %s`, types.String(), 8192+fields*64, input, validation, strings.Replace(body, expr, "(data.value.seed +% data.value.part)", 1))
-		if err := write(root, fmt.Sprintf("part%d.zig", i), source); err != nil {
+		if err := emit(fmt.Sprintf("part%d.zig", i), source); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeRecordGroups(root string, size int, seed uint64, fields, records int) error {
+func writeRecordGroups(size int, seed uint64, fields, records int, emit func(string, string) error) error {
 	for i := range size {
 		_, body, found := strings.Cut(part(i, seed, false), "pub fn main() u8 { return ")
 		if !found {
@@ -107,7 +114,7 @@ func writeRecordGroups(root string, size int, seed uint64, fields, records int) 
 			}
 		}
 		source.WriteString("}\n")
-		if err := write(root, fmt.Sprintf("part%d.zig", i), source.String()); err != nil {
+		if err := emit(fmt.Sprintf("part%d.zig", i), source.String()); err != nil {
 			return err
 		}
 	}

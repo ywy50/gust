@@ -138,6 +138,8 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 #### Sustained compilation
 
+[Source sizes](../reports/zig-workloads.md) describe the generated JSON parsers in each build. The [generator check](../../scripts/projectcheck/inventory_test.go) measures both inputs again. Use the separate [scheduling experiment plan](../designs/scheduling-experiments.md) for policy comparisons. The pilot observations cannot establish an optimal policy.
+
 [Guides and Experiments](../cookbook/documentation.md#keep-github-pages-current) have distinct headings and a responsive divider. The [navigation check](../../scripts/cache-freshness.test.mjs) verifies that each page appears once, guides come first and each link targets its own tab.
 
 [Pages maintenance](../cookbook/documentation.md#keep-github-pages-current) now checks [affected views](../../scripts/cache-freshness.mjs) and compares the routing example with [real scheduler decisions](../../internal/fleet/pages_test.go) on every PR and publication. Keep historical results tied to their revisions.

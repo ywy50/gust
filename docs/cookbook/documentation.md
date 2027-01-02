@@ -81,6 +81,8 @@ Expect two numbered SVGs per theme. Check that each has a title and description.
 
 ## Keep GitHub Pages current
 
+Explain the workload before its figures. State what one program does and which operation the clock measures. Define every unit where it first appears. Distinguish the number of independent jobs, source bytes and lines per file, the total measured source and the measured CPU cost. Give the compiler's optimization goal separately. Avoid size classes such as “large” or “extra large” without a published numerical definition. Keep headings and labels meaningful even when readers open a direct link.
+
 Put each tab in one labelled group. **Guides** comes first and explains current behavior, starting with the build overview and then cache and scheduling decisions. **Experiments** contains the results, individual studies and their limitations. Separate the groups with a vertical rule on wide screens and a horizontal rule when stacked. Preserve reading order for the keyboard and screen readers. Keep existing report links working.
 
 Update the explanation in the PR that changes the behavior. Put the answer at the top, let readers change the example and put the edge cases below it. A new flag needs a visible choice when it changes the illustrated decision. Name flags that do the same thing in the text. Show how the command, path, output and trace change together.

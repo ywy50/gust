@@ -49,7 +49,7 @@ The tests that prove it works, including the ways it could fail.
 
 ## Measurement
 
-What to compare, on which workload, and what counts as success.
+Before measuring, state the hypothesis and a competing explanation. Specify what changes and what stays fixed. Describe the actual task in plain words, its inputs, units and scale. Name the baseline revision, workload generator, seeds, cache states, repetitions, run order and uncertainty analysis. Describe how to verify the intended path and outputs, what would contradict the hypothesis, how to handle failures and what remains inconclusive. Commit this protocol before the first run. Date and explain amendments before collecting further data.
 
 ## Out of scope
 

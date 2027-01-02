@@ -201,12 +201,34 @@ export function loadProfiles(text){
     const profile=JSON.parse(line);
     const {trial,size,extra,optimization,records=1}=profile;
     const keys=['trial','size','extra','optimization'];
+    if(trial>8||Object.hasOwn(profile,'plan')){
+      const fields=['hypothesis','alternative','change','controls','metric','prediction','contrary','analysis'];
+      const plan=profile.plan;
+      if(!exactKeys(plan,fields)||fields.some(k=>typeof plan[k]!=='string'||!plan[k].trim())||
+        plan.prediction.trim()===plan.contrary.trim()) throw Error('Invalid experiment plan for trial '+trial);
+      keys.push('plan');
+    }
     if(Object.hasOwn(profile,'records'))keys.push('records');
     if(!exactKeys(profile,keys)||!count(records)||!records||(records>1&&!extra)||
         trial!==index+1||!count(size)||!size||!count(extra)||!['small','fast'].includes(optimization))
       throw Error('Invalid live workload '+(index+1));
-    return {...profile,records,workload:'json'+(extra?'-'+extra:'')+(optimization==='fast'?'-fast':'')+(records===1?'':'-x'+records),
+    return {trial,size,extra,optimization,records,workload:'json'+(extra?'-'+extra:'')+(optimization==='fast'?'-fast':'')+(records===1?'':'-x'+records),
       order:trial%2===1?arms:[...arms].reverse()};
+  });
+}
+
+export function sourceProfiles(workloads,text){
+  const profiles=loadProfiles(workloads);
+  const rows=text.trim().split('\n').map(line=>JSON.parse(line));
+  if(rows.length!==profiles.length) throw Error('Missing source inventory');
+  const keys='Trial Programs Records Fields MinBytes MaxBytes LinesPerFile ProgramBytes SourceFiles SourceBytes SourceLines'.split(' ');
+  return profiles.map((p,i)=>{
+    const s=rows[i];
+    if(!exactKeys(s,keys)||keys.some(k=>!count(s[k])||!s[k])||s.Trial!==p.trial||s.Programs!==p.size||
+      s.Records!==p.records||s.Fields!==p.extra+2||s.ProgramBytes<s.MinBytes*p.size||s.ProgramBytes>s.MaxBytes*p.size||
+      s.SourceFiles<p.size||s.SourceBytes<s.ProgramBytes||s.SourceLines<s.LinesPerFile*p.size)
+      throw Error('Invalid source inventory for trial '+p.trial);
+    return {...p,source:s};
   });
 }
 
@@ -398,7 +420,7 @@ export function build() {
   const pilot=root+'/sustained.jsonl';
   data.sustained=sustainedScreen(read(pilot));
   const pending=new Set(readdirSync(root).filter(p=>/^(observed|replay)-.*\.jsonl$/.test(p)));
-  data.loads=loadProfiles(read(root+'/workloads.jsonl')).map(profile=>{
+  data.loads=sourceProfiles(read(root+'/workloads.jsonl'),read(root+'/source-sizes.jsonl')).map(profile=>{
     const {trial,size,workload,order}=profile;
     const runs=[];
     for(const side of order){
