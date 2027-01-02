@@ -177,7 +177,7 @@ func TestNativeJVM(t *testing.T) {
 					cmd := exec.CommandContext(ctx, exe, args...)
 					cmd.Dir, cmd.WaitDelay = dir, 5*time.Second
 					cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "USER=builder", "LANG=C.UTF-8",
-						"GRADLE_USER_HOME=" + home + "/gradle", "FIXTURE_CACHE=" + remote, "GUST_WORKERS=invalid",
+						"GRADLE_USER_HOME=" + home + "/gradle", "FIXTURE_CACHE=" + remote, "GUST_WORKERS=-invalid",
 						"COURSIER_REPOSITORIES=https://repo.maven.apache.org/maven2/",
 						"JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2 -Djava.awt.headless=true -Duser.name=builder -Duser.home=" + home,
 						"SBT_OPTS=-Dsbt.task.cpus=2 -Dsbt.log.noformat=true -Dsbt.override.build.repos=true -Dsbt.repository.config=" + home + "/repositories"}

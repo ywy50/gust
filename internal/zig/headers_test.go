@@ -13,11 +13,11 @@ import (
 	"gust/internal/store"
 )
 
-func TestGeneratedConfigHeader(t *testing.T) {
+func TestGeneratedHeaders(t *testing.T) {
 	dir := scratch(t)
 	include := "project-cache/o/" + strings.Repeat("a", 32)
-	path := filepath.Join(dir, include, "config.h")
-	put(t, dir, "a.c", "#include <config.h>\nint answer = VALUE;\n")
+	path := filepath.Join(dir, include, "lib/config.h")
+	put(t, dir, "a.c", "#include <lib/config.h>\nint answer = VALUE;\n")
 	p, err := foreignPlan(t, dir, "build-obj", "--cache-dir", "project-cache", "-I"+include, "a.c")
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,8 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	if _, found := p.Before(s)[path]; found {
 		t.Fatal("observed a nonexistent cache directory")
 	}
-	put(t, dir, include+"/config.h", "#define VALUE 1\n")
+	put(t, dir, include+"/lib/config.h", "#define VALUE 1\n")
+	put(t, dir, include+"/other.h", "#define OTHER 1\n")
 	known := p.Before(s)
 	report := Report{Inputs: []string{"\x01a.c", "\x01" + path}}
 	observe := func() ([]Fact, error) {
@@ -49,7 +50,11 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	if _, hit := p.Recall(s); !hit {
 		t.Fatal("missed unchanged config")
 	}
-	put(t, dir, include+"/config.h", "#define VALUE 2\n")
+	put(t, dir, include+"/other.h", "#define OTHER 2\n")
+	if _, hit := p.Recall(s); !hit {
+		t.Fatal("an unused header of the same directory caused a miss")
+	}
+	put(t, dir, include+"/lib/config.h", "#define VALUE 2\n")
 	if _, err := observe(); err == nil {
 		t.Fatal("accepted a concurrent edit")
 	}
@@ -58,36 +63,42 @@ func TestGeneratedConfigHeader(t *testing.T) {
 	}
 }
 
-func TestAmbiguousConfigDirectories(t *testing.T) {
+func TestUntrustedGeneratedHeaders(t *testing.T) {
 	cache := scratch(t)
 	generated := filepath.Join(cache, "o", strings.Repeat("b", 32))
 	f := Foreign{projectCache: cache, Search: []string{cache, generated}}
 	reject := func() {
 		t.Helper()
 		known := map[string]inputState{}
-		f.configHeaders(known)
+		f.generatedHeaders(known)
 		if len(known) != 0 {
 			t.Fatal("unexpected input", known)
 		}
 	}
 	reject()
-	put(t, generated, "config.h", "data")
-	put(t, generated, "extra.h", "extra")
-	reject()
-	if err := os.Remove(filepath.Join(generated, "extra.h")); err != nil {
+	put(t, cache, "config.h", "no digest")
+	put(t, cache, "o/short/config.h", "no digest")
+	f.Search = append(f.Search, filepath.Join(cache, "o/short"))
+	put(t, generated, "real/config.h", "data")
+	if err := os.Symlink("real/config.h", filepath.Join(generated, "linked.h")); err != nil {
 		t.Fatal(err)
+	}
+	known := map[string]inputState{}
+	f.generatedHeaders(known)
+	if _, ok := known[filepath.Join(generated, "real/config.h")]; !ok || len(known) != 1 {
+		t.Fatal("expected the regular file alone", known)
 	}
 	alias := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(cache, alias); err != nil {
 		t.Fatal(err)
 	}
 	link := Foreign{projectCache: alias, Search: []string{strings.Replace(generated, cache, alias, 1)}}
-	known := map[string]inputState{}
-	link.configHeaders(known)
+	known = map[string]inputState{}
+	link.generatedHeaders(known)
 	if len(known) != 0 {
 		t.Fatal("followed a symlinked generated path")
 	}
-	if err := os.Chmod(filepath.Join(generated, "config.h"), 0); err != nil {
+	if err := os.Chmod(filepath.Join(generated, "real/config.h"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if os.Geteuid() != 0 {
@@ -109,6 +120,9 @@ func TestForeignNotesKeyMigration(t *testing.T) {
 	}
 	if old := store.Sum(append([]byte("gust-zig-foreign-v3\x00"), payload...)); p.Key() == old {
 		t.Fatal("old notes could miss changes in header identity")
+	}
+	if old := store.Sum(append([]byte("gust-zig-foreign-v4\x00"), payload...)); p.Key() == old {
+		t.Fatal("old results can name a private cache")
 	}
 	p.Foreign = nil
 	if p.Key() != p.Action.Key() {

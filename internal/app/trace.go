@@ -59,6 +59,8 @@ type ZigSpans struct {
 	CPU     int64 `json:"client_cpu_ms"`
 }
 
+// RemoteMetrics is exported because encoding/json cannot fill an embedded
+// pointer to an unexported type.
 type RemoteMetrics struct {
 	ToolSetup    int64 `json:"tool_setup_ms"`
 	ToolSent     int64 `json:"tool_sent_bytes"`
@@ -70,6 +72,9 @@ type RemoteMetrics struct {
 	Compile      int64 `json:"compile_ms"`
 	Stage        int64 `json:"stage_ms"`
 	Connect      int64 `json:"connect_ms"`
+	// Uncompressed bytes sent unasked that the other side already had.
+	SpareSent     int64 `json:"spare_sent_bytes"`
+	SpareReceived int64 `json:"spare_received_bytes"`
 }
 
 func (b *build) report(e event) {
@@ -90,9 +95,6 @@ func (b *build) report(e event) {
 		return
 	}
 	d := time.Duration(e.Duration) * time.Millisecond
-	if e.IncrementalDisabled && b.opts.trace {
-		fmt.Fprintf(os.Stderr, "gust: rustc      %s   remote incremental disabled\n", e.Name)
-	}
 	switch e.Event {
 	case "summary":
 		workers := ""

@@ -34,7 +34,7 @@ Link the language page directly from your project's build instructions. Each gui
 
 ## Set up the examples
 
-These guides follow the source tree. Gust 0.10.1 predates the Go, C3, Hare, Clang worker and Fil-C features. To use the matching executable without replacing your installed version, start in a [Gust checkout](https://github.com/ywy50/gust) with Go 1.27.5, Git and Make. Zig 0.17.1 enables the native shim. The Go fallback works without Zig for the other languages.
+These guides follow the source tree, which can be ahead of the newest release. The Go, C3, Hare, Clang worker and Fil-C features need Gust 0.10.2 or later. To use the matching executable without replacing your installed version, start in a [Gust checkout](https://github.com/ywy50/gust) with Go 1.27.5, Git and Make. Zig 0.17.1 enables the native shim. The Go fallback works without Zig for the other languages.
 
 ```sh
 make build &&
@@ -42,7 +42,7 @@ export PATH="$PWD/bin:$PATH" &&
 gust version
 ```
 
-Workers receive source inputs and return executable code. Choose two **trusted** Linux x86-64 machines. For [Sortie](../cookbook/sortie.md), replace the names below with your allocated sessions. Setting workers replaces the saved list, so include every worker you want to keep. Skip this step if the correct workers are already enrolled. [SSH and container setup](../cookbook/providers.md) uses a different provider.
+Workers receive source inputs and return executable code. Choose two **trusted** Linux x86-64 machines. For [Sortie](../cookbook/sortie.md), replace the names below with your allocated sessions. Any valid [session name](../contracts/configuration.md#worker-names) works. Setting workers replaces the saved list, so include every worker you want to keep. Skip this step if the correct workers are already enrolled. [SSH and container setup](../cookbook/providers.md) uses a different provider.
 
 ```sh
 gust workers set gust-1 gust-2 &&
@@ -57,6 +57,6 @@ Read [what happens on a repeat Zig build](zig.md#will-the-next-build-go-back-to-
 
 1. Compare with a clean build using the original toolchain, target, flags and tests. Keep the build usable without Gust.
 2. Check the [trace](../contracts/cli.md) for completed `remote` events with **different workers** and `cached=false`. This proves which machines compiled which parts. The events alone do not establish that their work overlapped in time. A reservation may end in a local retry. Cache hits can leave all workers idle.
-3. Change one component and check which outputs rebuild. Measure both clean and incremental builds before keeping a new split. For small jobs, setup and transfers can cost more than local compilation.
+3. Change one component and check which outputs rebuild. Measure both a clean build and a rebuild after one edit before keeping a new split. Skipping unchanged files is a **selective rebuild** and works with workers. Redoing only the changed code inside a file is **incremental compilation** and [depends on the language](../contracts/languages.md#what-an-edit-recompiles). For small jobs, setup and transfers can cost more than local compilation.
 
 For supported platforms, local-only compilers and builds delegated to other tools, see the [language support table](../contracts/languages.md). For connection failures, see [worker troubleshooting](../cookbook/troubleshooting.md).

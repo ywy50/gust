@@ -276,14 +276,15 @@ cp -R "$repo"/examples/rust/{Cargo.toml,Cargo.lock,src} "$stage/rust example/"
     for run in first second; do
         cargo clean --offline --quiet
         export RECORD="$stage/rust-$run.record"
-        runlog "cargo-$run.log" "$gust" cargo build -vv --locked --offline
-        verify '(RUSTC_WRAPPER=sccache|sccache via Zig shim) CARGO_INCREMENTAL=0' "cargo-$run.log"
+        # A development build would leave the workspace's crates out of sccache 0.20.
+        runlog "cargo-$run.log" "$gust" cargo build -vv --release --locked --offline
+        verify '(RUSTC_WRAPPER=sccache|sccache via Zig shim) (CARGO_INCREMENTAL=0|SCCACHE_ALLOW_INCREMENTAL=1)' "cargo-$run.log"
         if ((require_shim)); then
-            verify 'gust: +cargo +sccache via Zig shim CARGO_INCREMENTAL=0' "cargo-$run.log"
+            verify 'gust: +cargo +sccache via Zig shim (CARGO_INCREMENTAL=0|SCCACHE_ALLOW_INCREMENTAL=1)' "cargo-$run.log"
             verify 'Running .*gust-rustc.* --crate-name gust_compass ' "cargo-$run.log"
         fi
         for direction in north east south west; do
-            actual=$("./target/debug/$direction")
+            actual=$("./target/release/$direction")
             if [[ $actual != "$direction" ]]; then
                 printf 'expected %s from the %s Cargo build, got %s\n' "$direction" "$run" "$actual" >&2
                 exit 1

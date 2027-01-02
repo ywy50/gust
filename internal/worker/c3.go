@@ -49,7 +49,7 @@ func (c *Conn) serveC3(ctx context.Context, s *store.Store, h Hello) error {
 		return err
 	}
 	var a c3compile.Action
-	if err := c.recv(&a); err != nil {
+	if err := c.receiveAction(&a); err != nil {
 		return err
 	}
 	p, err := a.Validate()

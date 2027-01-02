@@ -237,7 +237,7 @@ test('offline report runs on all phases and routes without an external script',a
   assert.ok(html.indexOf('id="answer"')<html.indexOf('<h2>What changed in Gust'),'the answer comes first');
   assert.doesNotMatch(html.replace(/<main id="languages-view"[\s\S]*?<\/main>/,''),/fresh[- ]client/i);
   let name,download;
-  const document={getElementById:id=>elements[id],querySelectorAll:q=>({'[data-case]':scenarios})[q],
+  const document={getElementById:id=>elements[id],querySelectorAll:q=>({'[data-case]':scenarios})[q]??[],
     createElement:()=>({click(){name=this.download}})};
   const url={createObjectURL(blob){download=blob;return 'blob:study'},revokeObjectURL(){}};
   const execute=(search,hash='')=>runInNewContext(html.split('<script>')[1].split('</script>')[0],

@@ -11,7 +11,7 @@ func TestDistccSessions(t *testing.T) {
 	if list, err := cfg.DistccHosts(); err != nil || list != "@gust-west/1 @gust-east/1" {
 		t.Fatalf("hosts %q: %v", list, err)
 	}
-	for _, workers := range [][]string{nil, {"other"}, {"gust-west", "gust-west"}, {"gust-name/2"}} {
+	for _, workers := range [][]string{nil, {"-other"}, {"gust-west", "gust-west"}, {"gust-name/2"}} {
 		if _, err := (Config{Workers: workers}).DistccHosts(); err == nil {
 			t.Fatalf("accepted %q", workers)
 		}
