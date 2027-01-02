@@ -56,7 +56,7 @@ scripts/headless.sh env GUST_TEST_ZIG=zig16 go test ./internal/app -run '^TestZi
 | --- | --- |
 | `TestZigWatch` | The same edits in plain Zig and Gust, on the user cache directory's filesystem and on tmpfs: edit, undo, edited object file, compile error, fix and changed `build.zig`. Both install the expected program each time. Gust reports the expected event for every step |
 | `TestZigWatchEditDuringCompile` | A source edited while its compiler is suspended. The result is discarded and never returns for either version of the source |
-| `TestZigWatchStopsDuringCompile` | Ctrl+C during one compile by Gust and one by Zig, then a termination signal to Gust alone during its own compile. Exit code 130, no surviving process or temporary directory |
+| `TestZigWatchStopsDuringCompile` | Ctrl+C during one compile by Gust and one by Zig, then a termination signal to Gust alone during its own compile (Zig 0.17). Exit code 130, no surviving process or temporary directory |
 | `TestZigWatchLosesWorker` | A simulated worker killed between two edits. The client compiles, the session continues and an undone edit is a `hit` |
 | `TestZigWatchNoticesAnotherLibrary` | An edited Zig standard library. Zig compiles until the edit is undone. Then the program is a `hit` |
 | `TestZigWatchCSources` | Edited C sources and headers |

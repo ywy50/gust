@@ -279,6 +279,11 @@ func (w *watching) interrupt() {
 func (w *watching) stop(target int, signal syscall.Signal) {
 	w.t.Helper()
 	children := descendants(w.cmd.Process.Pid)
+	w.t.Cleanup(func() {
+		for _, pid := range children { // only survivors, which already failed the test
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	})
 	if err := syscall.Kill(target, signal); err != nil {
 		w.t.Fatal(err)
 	}
@@ -392,6 +397,9 @@ func TestZigWatchStopsDuringCompile(t *testing.T) {
 		t.Run(fmt.Sprintf("group=%t", group), func(t *testing.T) {
 			t.Parallel()
 			p := newZigProject(t, scratchOn(t, false), slowProject)
+			if !group && strings.HasPrefix(p.version, "0.16.") {
+				t.Skip("Zig 0.16 leaves its build runner behind when only the zig process gets a signal")
+			}
 			p.write("passed.zig", "pub fn main() void {}\n")
 			if group { // Zig compiles it. Like plain Zig, that compiler only ends with its group.
 				if err := errors.Join(os.Remove(filepath.Join(p.root, "project/passed.zig")), os.Symlink("served.zig", filepath.Join(p.root, "project/passed.zig"))); err != nil {

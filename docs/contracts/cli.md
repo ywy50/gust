@@ -162,7 +162,7 @@ Cache entries may retain debug paths/data and have no automatic size cap; use [`
 - **Edit during a compile:** Gust discards the result and Zig compiles the current sources. The step is a `pass` with `input changed during compilation`.
 - **Changed Zig or library:** every step is a `pass` with `Zig or its library changed since this build started`. Undo the change or restart the build to use the cache again.
 - **Lost worker:** a `retry`, then a `local` compile. Gust can keep avoiding that worker until you restart the build.
-- **Ctrl+C:** every compiler and connection ends, with exit code 130. A signal sent to Gust alone can leave a compiler that Zig started running until it finishes, as with plain Zig.
+- **Ctrl+C:** every compiler and connection ends, with exit code 130. A signal sent to Gust alone ends less, as with plain Zig. A compiler that Zig started can run until it finishes, and the Zig 0.16 build runner keeps watching.
 - **Changed `build.zig`:** Zig 0.17 reruns it. Zig 0.16 ignores the edit, with or without Gust.
 - **`--fuzz`:** the ordinary test program is cached. Zig alone compiles the second one with fuzzing instructions, as a `pass` with `unsupported argument "-ffuzz"`.
 - **`--listen=-`:** the protocol for editors, in Zig 0.17 only. Gust leaves standard input and output to Zig. Traces go to stderr.
