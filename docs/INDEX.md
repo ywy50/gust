@@ -113,7 +113,7 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | Design | Status |
 | --- | --- |
 | [Compile Zig on Gust workers](designs/zig-workers.md) | In progress |
-| [Keep each language's incremental builds](designs/incremental-builds.md) | Planned |
+| [Keep each language's incremental builds](designs/incremental-builds.md) | In progress |
 | [Find an existing worker result](designs/result-index.md) | Implemented |
 | [Cache Zig programs that use C](designs/zig-c-code.md) | In progress |
 | [One connection for any number of machines](designs/large-fleets.md) | In progress |

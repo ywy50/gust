@@ -2,7 +2,7 @@
 kind: design
 topic: native incremental builds together with caching and workers
 audience: contributors
-status: planned
+status: in progress
 ---
 
 # Keep each language's incremental builds and add Gust around them
@@ -18,7 +18,8 @@ The [research](../research/incremental-builds.md) records the sources and local 
 | Build | Today |
 | --- | --- |
 | `gust zig build` with a compiler command of 30 KiB or more | Uncached, with no trace event |
-| `gust zig build` with `--watch`, `--webui`, `--fuzz`, `--listen` or `-fincremental` | Passed to Zig as a whole, with no trace event |
+| `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` | Passed to Zig as a whole, with [one `pass` event](../contracts/cli.md#zig-builds-without-the-cache) |
+| `gust zig build -fincremental`, or a step that sets `incremental = true` in `build.zig` | Zig compiles the step, with one `pass` event per step |
 | `gust cargo build`, crate sent to a worker | `-C incremental` is removed. This changes the output. Only `CARGO_INCREMENTAL=1` keeps the crate on the client, other explicit Cargo settings do not |
 | `gust cargo build` with sccache installed | `CARGO_INCREMENTAL=0` unless the user configured incremental builds. Text traces show it, JSON traces do not |
 | `gust make`, `gust go build` | The tool's own incremental build works |
@@ -39,7 +40,9 @@ The shim forwards `COMMAND @FILE` to the coordinator. The coordinator expands it
 
 ### 2. Trace every skipped Zig build
 
-Report one `pass` event with a reason when Gust hands over a whole Zig command. Report one per compile step for `-fincremental`, including a step that sets it in `build.zig`.
+**Implemented.** Report one `pass` event with a reason when Gust hands over a whole Zig command. Report one per compile step for `-fincremental`, including a step that sets it in `build.zig`. For this, `-fincremental` without a long-running mode goes through the shim, which starts Zig's own compiler with the original arguments. Commands that compile nothing in the project, such as `--help` and `--fetch`, have no event.
+
+A [test](../../internal/app/zig_pass_test.go) compares the events with the compiler commands that Zig prints with `--verbose`.
 
 ### 3. Zig watch builds
 
