@@ -258,6 +258,8 @@ func TestWindowsOutputs(t *testing.T) {
 
 // TestOutputNames compares renamed outputs with ordinary Zig, because some
 // formats contain their own filename. It never executes a foreign binary.
+// Archives are left out. They do not contain the name, and Zig 0.17.1 writes a
+// random directory into ELF ones.
 func TestOutputNames(t *testing.T) {
 	compiler := os.Getenv("GUST_TEST_ZIG")
 	if compiler == "" {
@@ -275,56 +277,87 @@ func TestOutputNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kinds := []struct {
-		args, names []string
+	for _, tc := range []struct {
+		target, kind string
+		names        []string
 	}{
-		{[]string{"build-exe"}, []string{"demo", "new", "new.bin"}},
-		{[]string{"build-lib", "-dynamic"}, []string{"libdemo.so", "libnew.so", "libnew.dylib", "odd"}},
-		{[]string{"build-lib"}, []string{"libnew.a"}},
-		{[]string{"build-obj"}, []string{"new.o"}},
+		{"x86_64-linux-musl", "build-exe", []string{"demo", "new", "new.bin"}},
+		{"x86_64-linux-musl", "build-lib -dynamic", []string{"libdemo.so", "libnew.so", "odd"}},
+		{"x86_64-linux-musl", "build-obj", []string{"new.o"}},
+		{"x86_64-macos", "build-exe", []string{"demo", "new", "new.bin"}},
+		{"aarch64-macos", "build-exe", []string{"demo", "new", "new.bin"}},
+		{"aarch64-macos", "build-obj", []string{"new.o"}},
+		{"x86_64-windows-gnu", "build-exe", []string{"demo.exe", "new.exe"}},
+		{"x86_64-windows-gnu", "build-lib -dynamic", []string{"demo.dll", "new.dll"}},
+	} {
+		for _, name := range tc.names {
+			t.Run(tc.target+" "+tc.kind+" "+name, func(t *testing.T) {
+				t.Parallel()
+				args := append(strings.Fields(tc.kind), "demo.zig", "-OReleaseSmall", "-fstrip", "-target", tc.target, "-mcpu", "baseline", "-femit-bin=out/"+name)
+				ref, dir := scratch(t), scratch(t)
+				for _, path := range []string{ref, dir} {
+					put(t, path, "demo.zig", "pub fn main() void {}\nexport fn answer() i32 { return 42; }\n")
+					if err := os.Mkdir(filepath.Join(path, "out"), 0700); err != nil {
+						t.Fatal(err)
+					}
+				}
+				cmd := exec.CommandContext(t.Context(), tool.Exe, args...)
+				cmd.Dir = ref
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("ordinary Zig: %v\n%s", err, out)
+				}
+				p, err := PlanCompile(tool, "zig", dir, args, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r, err := p.Compile(t.Context(), tool, dir, p.Cache, s)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := p.Publish(s, r.Files); err != nil {
+					t.Fatalf("publish %+v: %v", r.Files, err)
+				}
+				want, err := os.ReadFile(filepath.Join(ref, "out", name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := os.ReadFile(filepath.Join(dir, "out", name))
+				if err != nil || !bytes.Equal(got, want) {
+					t.Fatalf("differs from ordinary Zig (%d and %d bytes): %v", len(got), len(want), err)
+				}
+			})
+		}
 	}
-	for _, target := range []string{"x86_64-linux-musl", "x86_64-macos", "aarch64-macos"} {
-		for _, kind := range kinds {
-			for _, name := range kind.names {
-				t.Run(target+" "+strings.Join(kind.args, " ")+" "+name, func(t *testing.T) {
-					t.Parallel()
-					args := append(slices.Clone(kind.args), "demo.zig", "-Osmall", "-fstrip", "-target", target, "-mcpu", "baseline", "-femit-bin=out/"+name)
-					ref, dir := scratch(t), scratch(t)
-					for _, path := range []string{ref, dir} {
-						put(t, path, "demo.zig", "pub fn main() void {}\nexport fn answer() i32 { return 42; }\n")
-						if err := os.Mkdir(filepath.Join(path, "out"), 0700); err != nil {
-							t.Fatal(err)
-						}
-					}
-					cmd := exec.CommandContext(t.Context(), tool.Exe, args...)
-					cmd.Dir = ref
-					if out, err := cmd.CombinedOutput(); err != nil {
-						t.Fatalf("ordinary Zig: %v\n%s", err, out)
-					}
-					p, err := PlanCompile(tool, "zig", dir, args, false)
-					if errors.Is(err, errOutputName) && kind.args[0] == "build-lib" && strings.Contains(target, "macos") && name != "libnew.dylib" {
-						return // Zig keeps libraries whose name Gust cannot request.
-					}
-					if err != nil {
-						t.Fatal(err)
-					}
-					r, err := p.Compile(t.Context(), tool, dir, p.Cache, s)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if _, err := p.Publish(s, r.Files); err != nil {
-						t.Fatalf("publish %+v: %v", r.Files, err)
-					}
-					want, err := os.ReadFile(filepath.Join(ref, "out", name))
-					if err != nil {
-						t.Fatal(err)
-					}
-					got, err := os.ReadFile(filepath.Join(dir, "out", name))
-					if err != nil || !bytes.Equal(got, want) {
-						t.Fatalf("differs from ordinary Zig (%d and %d bytes): %v", len(got), len(want), err)
-					}
-				})
-			}
+}
+
+// The output name is part of the key only where the file contains it.
+func TestOutputNameKeys(t *testing.T) {
+	dir := scratch(t)
+	put(t, dir, "demo.zig", "pub fn main() void {}")
+	key := func(target, output string, args ...string) (string, error) {
+		p, err := PlanCompile(Tool{}, "zig", dir, append(args, "demo.zig", "-target", target, "-femit-bin="+output), false)
+		return p.Key(), err
+	}
+	for _, tc := range []struct {
+		target        string
+		shared, apple bool
+	}{
+		{"x86_64-linux-musl", true, false},
+		{"x86_64-windows-gnu", false, false},
+		{"aarch64-macos", false, true},
+		{"aarch64-ios.17.0", false, true},
+	} {
+		one, err := key(tc.target, "one", "build-exe")
+		two, err2 := key(tc.target, "two", "build-exe")
+		moved, err3 := key(tc.target, "out/one", "build-exe")
+		if err := errors.Join(err, err2, err3); err != nil {
+			t.Fatal(err)
+		}
+		if (one == two) != tc.shared || one != moved {
+			t.Errorf("%s: key shared with another name %v, with another directory %v", tc.target, one == two, one == moved)
+		}
+		if _, err := key(tc.target, "libone.dylib", "build-lib", "-dynamic"); errors.Is(err, errOutputPath) != tc.apple {
+			t.Errorf("%s: dynamic library: %v", tc.target, err)
 		}
 	}
 }

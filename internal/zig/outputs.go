@@ -11,11 +11,11 @@ import (
 	"gust/internal/store"
 )
 
-var errOutputName = errors.New("output name becomes part of the file")
+var errOutputPath = errors.New("the output path becomes part of an Apple library")
 
-// Windows embeds PDB/DLL basenames inside binaries/import libs. Apple signatures
-// and install names contain the whole filename. Key the requested name (keeping
-// caller dir private) and preserve p.Name for import-lib naming.
+// Windows embeds PDB/DLL basenames inside binaries/import libs, and an Apple
+// signature contains the filename. Key the requested name (keeping caller dir
+// private) and preserve p.Name for import-lib naming.
 func (p *Plan) prepareOutput() error {
 	if p.Listen || p.Output == "" {
 		return nil
@@ -39,12 +39,7 @@ func (p *Plan) prepareOutput() error {
 	name := filepath.Base(p.Output)
 	switch {
 	case apple && p.Args[0] == "build-lib":
-		stem, library := strings.CutPrefix(name, "lib")
-		stem, dylib := strings.CutSuffix(stem, ".dylib")
-		if !library || !dylib {
-			return errOutputName
-		}
-		name = stem
+		return errOutputPath
 	case apple:
 	case strings.Contains(target, "-windows"):
 		name = strings.TrimSuffix(name, filepath.Ext(name))
@@ -54,7 +49,7 @@ func (p *Plan) prepareOutput() error {
 	if safePath(name) && !strings.HasPrefix(name, "-") {
 		p.Args = append(p.Args, "--name", name)
 	} else if apple {
-		return errOutputName
+		return errors.New("unsupported output name")
 	}
 	return nil
 }
