@@ -8,6 +8,7 @@
 
 ### Changed
 
+- On Linux, more Zig projects with C code are restored after a clean build, for example mbedTLS, zstd and libpng. Gust now understands [includes through a macro](docs/designs/zig-c-code.md#include-macros-with-several-or-no-definitions) that is undefined, has several definitions or uses angle brackets, `__has_include` under another name, and conditions that paste names with `##`. It watches every header such code could name. Existing Linux C and system-library cache entries rebuild once.
 - Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
 - Zig `remote` events in JSON traces now report connection, queue, staging, compile and transfer times.
 
