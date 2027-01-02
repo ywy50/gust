@@ -260,6 +260,10 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"#define ALIAS __has_include\n#define CAT(a) ALI##a\n#if CAT(AS)(\"file.h\")",
 		"#define CAT(a) __has_##a\n#if CAT(include)(\"file.h\")",
 		"#define CAT(a) a##_include\n#if CAT(__has)(\"file.h\")",
+		"#define CAT(a,b) a##_##b\n#if CAT(_,has_include)(\"file.h\")",
+		"#define CAT(a) a##e\n#if CAT(__has_includ)(\"file.h\")",
+		"#define CAT(a) _##a\n#if CAT(_has_include)(\"file.h\")",
+		"#define CAT(a) + _##a\n#if CAT(_has_include)(\"file.h\")",
 		"#define CAT(a,b) x##a##b\n#if CAT(y __has_,include)(\"file.h\")",
 		"#define ONE(a) TW##a\n#define TWO(a,b) a##b\n#if ONE(O)(__has_,include)(\"file.h\")",
 		"#define CALL(op) op\n#if CALL(__has_include)(\"maybe.h\")",
@@ -329,8 +333,8 @@ func TestRenamedHeaderProbes(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Foreign.Search = nil
-	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1)\n#endif\n"+
-		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n")
+	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1) && LONG(2)\n#endif\n"+
+		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n#define LONG(x) x##L\n#define ALLOW(a,b) a##b\n")
 	put(t, dir, "sub/b.h", "#ifdef __has_include\n#define HAS __has_include\n#define WRAP(x) __has_include(x)\n#else\n#define HAS(x) 0\n#define WRAP(x) 0\n#endif\n#if HAS(\"three.h\")\n#endif\n")
 	facts, err := observed(t, p, "", "a.c", "sub/b.h")
 	if err != nil {

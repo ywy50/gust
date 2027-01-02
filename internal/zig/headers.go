@@ -206,19 +206,17 @@ func (o *observer) pastedCondition() bool {
 	for len(queue) > 0 {
 		body := queue[0]
 		queue = queue[1:]
-		for _, part := range pastes(body) {
-			for _, probe := range []string{"__has_include_next", "__has_embed"} {
-				if strings.Contains(probe, part) {
-					return true
-				}
+		for _, token := range pastes(body) {
+			if token.could("__has_include") || token.could("__has_include_next") || token.could("__has_embed") {
+				return true
 			}
 			for name := range o.probes {
-				if strings.Contains(name, part) {
+				if token.could(name) {
 					return true
 				}
 			}
 			for name := range o.replacements {
-				if strings.Contains(name, part) {
+				if token.could(name) {
 					follow(name)
 				}
 			}
@@ -230,9 +228,18 @@ func (o *observer) pastedCondition() bool {
 	return false
 }
 
-// pastes returns a fixed part of every token that ## creates in a macro
-// body. It is empty if both sides come from arguments.
-func pastes(body string) []string {
+// pasted is what a macro body fixes about one token that ## creates.
+// Arguments fill the rest, so a token from two arguments can be anything.
+type pasted struct {
+	part       string
+	start, end bool // whether the token starts or ends with this part
+}
+
+func (t pasted) could(name string) bool {
+	return strings.Contains(name, t.part) && (!t.start || strings.HasPrefix(name, t.part)) && (!t.end || strings.HasSuffix(name, t.part))
+}
+
+func pastes(body string) []pasted {
 	body = strings.ReplaceAll(body, "%:%:", "##")
 	params, text := "", body
 	if strings.HasPrefix(body, "(") {
@@ -242,24 +249,24 @@ func pastes(body string) []string {
 		return token == "" || strings.HasPrefix(token, "__VA_") ||
 			slices.Contains(slices.Collect(strings.FieldsFuncSeq(params, notWord)), token)
 	}
-	var parts []string
+	var tokens []pasted
 	pieces := strings.Split(text, "##")
 	for i := range len(pieces) - 1 {
-		left, right := strings.TrimSpace(pieces[i]), strings.TrimSpace(pieces[i+1])
-		left = left[strings.LastIndexFunc(left, notWord)+1:]
-		if end := strings.IndexFunc(right, notWord); end >= 0 {
-			right = right[:end]
+		before, after := strings.TrimSpace(pieces[i]), strings.TrimSpace(pieces[i+1])
+		left, right := before[strings.LastIndexFunc(before, notWord)+1:], after
+		if end := strings.IndexFunc(after, notWord); end >= 0 {
+			right = after[:end]
 		}
 		switch {
 		case !variable(left):
-			parts = append(parts, left)
+			tokens = append(tokens, pasted{left, i == 0 || left != before, false})
 		case !variable(right):
-			parts = append(parts, right)
+			tokens = append(tokens, pasted{right, false, i+2 == len(pieces) || right != after})
 		default:
-			parts = append(parts, "")
+			tokens = append(tokens, pasted{})
 		}
 	}
-	return parts
+	return tokens
 }
 
 // Cleaning a parent traversal can discard a missing directory or follow
