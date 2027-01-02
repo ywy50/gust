@@ -92,7 +92,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | Event | Meaning |
 | --- | --- |
 | `hit` | Restored from client cache |
-| `local` | Compiled on client |
+| `local` | Compiled on client. `finished before NAME` in `reason` means that a worker had the same job and was [overtaken](../designs/scheduling.md#overtaking-slow-workers) |
 | `remote` | Completed by `worker` (`cached: true` = worker cache hit) |
 | `retry` | Worker failed; retrying locally |
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |

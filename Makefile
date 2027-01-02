@@ -103,7 +103,7 @@ projectcheck: build
 .PHONY: rustcheck
 RUSTCHECK_FLAGS ?=
 rustcheck: build
-	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargo(Workspace|Incremental|Folders)$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
+	scripts/headless.sh $(GO) test ./scripts/rustcheck -count=1 -v -timeout=15m -run '^TestCargo(Workspace|Incremental|Folders|Repeat)$$' -args -rust-gust="$(CURDIR)/bin/gust" $(RUSTCHECK_FLAGS)
 
 .PHONY: zigsurvey zigsurvey-public-coverage
 ZIGSURVEY_FLAGS ?= --project examples/zig -- -Doptimize=small

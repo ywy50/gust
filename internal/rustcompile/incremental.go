@@ -92,3 +92,19 @@ func usableState(path, version string) bool {
 	}
 	return string(text) == version
 }
+
+// RemoveTemporary deletes what a stopped rustc left beside its outputs. Cargo
+// can keep the files of many crates in one directory, so only names that
+// belong to this crate alone are safe there.
+func (p Invocation) RemoveTemporary() {
+	patterns := []string{p.Name + p.suffix + ".*.rcgu.o"}
+	if filepath.Base(p.OutDir) == "out" { // this crate's own directory
+		patterns = append(patterns, "rmeta??????")
+	}
+	for _, pattern := range patterns {
+		paths, _ := filepath.Glob(filepath.Join(p.OutDir, pattern))
+		for _, path := range paths {
+			_ = os.RemoveAll(path)
+		}
+	}
+}

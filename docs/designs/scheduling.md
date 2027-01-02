@@ -106,6 +106,32 @@ When no explicit `-j` is passed and `local_slots + workers > CPUs`, Gust passes 
 
 Rule 3 eliminates tail latency from slow workers or large downloads without predictive models: idle local slots repeat in-flight remote actions (strictly lower priority than new queued actions), cancelling the loser and publishing only one result (the loser's busy session is dropped rather than returned to the keeper).
 
+#### C, C++, Rust, Go and Hare
+
+**The first finished result counts here too.** These compilers run in place of the command that the build tool started. Up to 0.10.4 Gust could not stop such a process. Once a worker had held a job for a minute, an idle client compiled it again and ignored the worker, even if the worker finished first.
+
+The repeat still starts after one minute. It then runs as a **race**:
+
+1. The process that the build tool started keeps waiting. It runs the compiler as a child in a process group of its own and holds back its messages.
+2. **If the worker finishes first,** Gust stops the whole group and waits until no process is left. Only then does it install the worker's files. They replace anything the stopped compiler had begun, each with a rename.
+3. **If the client finishes first,** its messages are printed once, its exit code is passed on and the worker's result is ignored. The worker is released as in Zig builds.
+
+| Event | Result |
+| --- | --- |
+| The repeat reports a compile error | It counts, as in a build without Gust |
+| A signal ends the repeat, for example because memory ran out | Gust waits for the worker. If that fails too, the signal is passed on |
+| The worker fails during the repeat | The repeat counts |
+| Ctrl+C, or the build tool ends the waiting process | It stops the group, then ends with the same signal |
+| The compiler writes its messages straight to a terminal, as in `gust make` | No race. Held back messages would lose their colors. The repeat counts, as before |
+
+**No private output folder.** Both results have the same paths, and only one side writes at a time. Changing the paths would mean rewriting arguments, dependency files and messages for each compiler.
+
+**What a stopped rustc leaves.** Like an interrupted Cargo build, it can leave temporary objects and a folder named `rmeta…` beside its outputs. Gust deletes the objects of that crate. It deletes the folder only where Cargo gives each crate its own output folder, because other compilers could own it otherwise. Unfinished incremental state is ignored by rustc.
+
+**The one minute stays fixed.** A race can no longer make a build slower than waiting for the worker, apart from the processor time it takes. Estimating it from earlier compile times would add state for little gain.
+
+Zig has raced since 0.6.0 in private folders, without a delay. C3 uses workers only when asked to, so nothing is repeated. Swift compiles on the client.
+
 ### Show one build on GitHub Pages
 
 Use the [calculator](../research/zig-and-scheduling.md#one-calculator-build) as an illustration. Show the complete graph at rest and let readers play, pause, step or reset it. Keep both independent objects visible as they return to the client for verification and linking. Show the program's output as a separate run. Make the controls keyboard accessible and skip movement with reduced motion.

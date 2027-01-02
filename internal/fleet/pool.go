@@ -57,7 +57,7 @@ type Pool struct {
 	binary     func() (binary, error)
 	auto       bool
 	local      *limit
-	patience   time.Duration                          // how long a worker may hold a job the client cannot race
+	patience   time.Duration                          // how long a worker may hold a job before the client repeats it
 	prepare    func(*worker.Conn, []store.File) error // makes a background stream ready for its first job
 	spare      context.Context
 	cancel     context.CancelFunc

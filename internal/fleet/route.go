@@ -137,11 +137,13 @@ func (l *limit) withdraw(ready chan struct{}) {
 	l.release()
 }
 
-// Done describes a finished action (empty Worker = local; Overtook = overtaken worker).
+// Done describes a finished action (empty Worker = local; Overtook = overtaken
+// worker; Repeated = the client raced a worker, whoever won).
 type Done struct {
 	worker.Outcome
 	Worker, Overtook string
 	Discovered       bool
+	Repeated         bool
 }
 
 // Do schedules an action locally or remotely, racing idle local slots against
@@ -152,8 +154,8 @@ func (p *Pool) Do(plan zig.Plan, local func(context.Context) (store.Result, erro
 	}, local, retry)
 }
 
-// DoRust schedules a Rust action; because local Cargo writes outputs in place
-// (preventing racing), idle clients overtake only after a worker hold delay.
+// DoRust schedules a Rust action. An idle client repeats it only after a worker
+// has held it for a while.
 func (p *Pool) DoRust(action rustcompile.Action, local func(context.Context) (store.Result, error), retry func(worker string, err error)) (Done, error) {
 	return p.do(action.Files, func(c *worker.Conn) (worker.Outcome, error) {
 		return c.SubmitRust(p.s, action)
@@ -227,14 +229,11 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 			waiting = false
 		}
 	}
-	if p.patience > 0 {
-		done, err := p.compile(p.ctx, local)
-		done.Overtook = w.host.name
-		return done, err
-	}
-
 	ctx, cancel := context.WithCancel(p.ctx)
 	defer cancel()
+	if p.patience > 0 {
+		ctx = Race(ctx, w.host.name)
+	}
 	here := make(chan reply, 1)
 	go func() {
 		d, err := p.compile(ctx, local)
@@ -245,18 +244,61 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		if r.err == nil {
 			cancel()
 			<-here // Its compiler must not write beside the restored output.
+			r.Repeated = true
 			return r.Done, nil
 		}
 		if p.ctx.Err() == nil {
 			retry(r.Worker, r.err)
 		}
 		l := <-here
+		if errors.Is(l.err, ErrNoRace) {
+			return p.Local(local)
+		}
+		l.Repeated = true
 		return l.Done, l.err
 	case l := <-here:
+		if errors.Is(l.err, ErrNoRace) {
+			return p.local.run(context.WithValue(p.ctx, overtaken{}, w.host.name), local)
+		}
+		l.Repeated = true
+		if l.err != nil && p.patience > 0 && p.ctx.Err() == nil {
+			// A compile error is a result. This compiler did not get to one.
+			r := <-remote
+			if r.err == nil {
+				r.Repeated = true
+				return r.Done, nil
+			}
+			retry(r.Worker, r.err)
+			return l.Done, l.err
+		}
 		l.Overtook = w.host.name
 		return l.Done, l.err
 	}
 }
+
+type (
+	racing    struct{}
+	overtaken struct{}
+)
+
+// Overtaken names the worker whose result a local compile replaces, or "".
+func Overtaken(ctx context.Context) string {
+	name, _ := ctx.Value(overtaken{}).(string)
+	return name
+}
+
+// Race marks a local compile whose job a worker still holds.
+func Race(ctx context.Context, worker string) context.Context {
+	return context.WithValue(context.WithValue(ctx, overtaken{}, worker), racing{}, true)
+}
+
+// Racing reports whether a worker still holds the job of this local compile.
+// Ending the context must then end the compiler, and its messages must wait.
+func Racing(ctx context.Context) bool { return ctx.Value(racing{}) != nil }
+
+// ErrNoRace is returned at once by a local compile that cannot race. It then
+// runs normally, and its result counts.
+var ErrNoRace = errors.New("this compiler cannot race a worker")
 
 // Local waits for a local slot and compiles there.
 func (p *Pool) Local(local func(context.Context) (store.Result, error)) (Done, error) {

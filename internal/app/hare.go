@@ -217,7 +217,9 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 	}
 	reason := "client selected"
 	done, err := b.pool.DoHare(b.tools, p, func(ctx context.Context) (store.Result, error) {
-		report("local", reason)
+		if reason, now := localReason(ctx, reason); now {
+			report("local", reason)
+		}
 		reply, err := record(ctx)
 		if err == nil && reply != nil && len(reply.Stdout)+len(reply.Stderr) == 0 {
 			r, err := p.Record(b.cache)
@@ -231,6 +233,9 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 		}
 		return store.Result{}, err
 	}, func(host string, err error) { reason = fmt.Sprintf("worker %s: %v", host, err) })
+	if done.Worker == "" && done.Repeated {
+		report("local", repeatReason(done, reason))
+	}
 	if done.Worker == "" {
 		return nil
 	}

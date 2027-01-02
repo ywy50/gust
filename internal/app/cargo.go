@@ -372,7 +372,9 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	reason := rustLocalReason(b.cfg)
 	var recorded *compilerReply
 	done, err := tools.pool.DoRust(a, func(ctx context.Context) (store.Result, error) {
-		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
+		if reason, now := localReason(ctx, reason); now {
+			b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: reason, Scan: scan, ScanWait: scanWait, Probe: probe})
+		}
 		// Only a compilation that starts without state gives the action's output.
 		if state || !a.Local() {
 			return executeLocal(ctx)
@@ -390,6 +392,9 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 		}
 		reason = fmt.Sprintf("worker %s: %v", host, err)
 	})
+	if done.Worker == "" && done.Repeated {
+		b.report(event{Event: "local", Name: p.Name, Package: pkg, Reason: repeatReason(done, reason), Scan: scan, ScanWait: scanWait, Probe: probe})
+	}
 	if done.Worker == "" {
 		if err == nil && recorded != nil {
 			b.remember(a, tools.tool, rustcompile.Reply{Stdout: recorded.Stdout, Stderr: recorded.Stderr})
@@ -398,6 +403,9 @@ func (b *rustBuild) compile(req rustRequest, executeLocal func(context.Context) 
 	}
 	if err != nil {
 		return local(err)
+	}
+	if done.Repeated {
+		p.RemoveTemporary()
 	}
 	out, host := done.Outcome, done.Worker
 	reply, err := restore(out.Result)

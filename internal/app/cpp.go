@@ -393,7 +393,9 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 	}
 	var recorded *compilerReply
 	done, err := t.pool.DoCPP(t.Bundle, p, a, func(ctx context.Context) (store.Result, error) {
-		report(event{Event: "local", Reason: reason})
+		if reason, now := localReason(ctx, reason); now {
+			report(event{Event: "local", Reason: reason})
+		}
 		var err error
 		recorded, err = run(ctx)
 		return store.Result{}, err
@@ -407,6 +409,9 @@ func (b *cppBuild) produce(t *cppTool, p cppcompile.Invocation, a cppcompile.Act
 			reason = fmt.Sprintf("worker %s: %v", host, err)
 		}
 	})
+	if done.Worker == "" && done.Repeated {
+		report(event{Event: "local", Reason: repeatReason(done, reason)})
+	}
 	if done.Worker == "" {
 		if err == nil && recorded != nil {
 			if err := b.remember(p, key, unchanged, *recorded); err != nil {

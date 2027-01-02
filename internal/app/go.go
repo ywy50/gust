@@ -164,8 +164,10 @@ func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.
 	e := event{Command: "go " + tool}
 	reason := "local Go tool"
 	local := func(ctx context.Context) (store.Result, error) {
-		e.Event, e.Reason = "local", reason
-		b.client.report(e)
+		if reason, now := localReason(ctx, reason); now {
+			e.Event, e.Reason = "local", reason
+			b.client.report(e)
+		}
 		return execute(ctx)
 	}
 	fallback := func(err error) *compilerReply {
@@ -193,6 +195,10 @@ func (b *goBuild) compile(req rustRequest, execute func(context.Context) (store.
 	e.Name, e.Package = p.Action.Trim, p.Action.Package
 	reason = "Go action scheduled locally"
 	done, err := b.pool.DoGo(tools, p, local, func(worker string, err error) { reason = fmt.Sprintf("worker %s: %v", worker, err) })
+	if done.Worker == "" && done.Repeated {
+		e.Event, e.Reason = "local", repeatReason(done, reason)
+		b.client.report(e)
+	}
 	if err != nil || done.Worker == "" {
 		return nil
 	}
