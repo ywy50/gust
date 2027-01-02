@@ -193,8 +193,10 @@ func (t Tool) fingerprint(cache string, all bool) (string, *compilerPrefix, erro
 	}
 	fmt.Fprintf(h, "%s\x00%s\x00%s\x00", version, t.Exe, t.Lib)
 	var line []byte
+	start, settled := time.Now(), true
 	snapshot.visit(func(name string, info fs.FileInfo) error {
 		st := store.StampOf(info)
+		settled = settled && st.SettledAt(start)
 		line = append(line[:0], name...)
 		line = strconv.AppendInt(append(line, 0), st.Size, 10)
 		line = strconv.AppendUint(append(line, '/'), uint64(st.Mode), 10)
@@ -207,9 +209,9 @@ func (t Tool) fingerprint(cache string, all bool) (string, *compilerPrefix, erro
 	if b, err := os.ReadFile(memo); err == nil && store.ValidHash(string(b)) {
 		return string(b), nil, nil
 	}
-	id, prefix, err := t.hashSnapshot(snapshot, all, time.Now())
-	if err != nil {
-		return "", nil, err
+	id, prefix, err := t.hashSnapshot(snapshot, all, start)
+	if err != nil || !settled {
+		return id, prefix, err // The next edit could leave the same metadata.
 	}
 	return id, prefix, store.Atomic(memo, 0600, func(w io.Writer) error { _, err := io.WriteString(w, id); return err })
 }

@@ -163,7 +163,7 @@ func BuildSupported(args []string) (ok bool, reason string) {
 		switch flag, _, _ := strings.Cut(s, "="); flag {
 		case "--help", "-h", "--list-steps", "-l", "--fetch", "--print-configuration", "--print-configuration-path":
 			return false, ""
-		case "--watch", "--webui", "--fuzz", "--listen", "--time-report", "--build-runner", "--zig-lib", "--zig-lib-dir":
+		case "--time-report", "--build-runner", "--zig-lib", "--zig-lib-dir":
 			if reason == "" {
 				reason = flag + " stays with Zig"
 			}
@@ -172,7 +172,25 @@ func BuildSupported(args []string) (ok bool, reason string) {
 	if reason == "" && os.Getenv("ZIG_BUILD_RUNNER") != "" {
 		reason = "ZIG_BUILD_RUNNER stays with Zig"
 	}
+	// Zig then keeps its compilers running between rebuilds.
+	if mode := LongRunning(args); reason == "" && mode != "" && Incremental(args) {
+		reason = "-fincremental with " + mode + " stays with Zig"
+	}
 	return reason == "", reason
+}
+
+// LongRunning returns the flag that makes zig build wait for changes or
+// requests. Without -fincremental, each rebuild starts ordinary compilers.
+func LongRunning(args []string) string {
+	for _, s := range args {
+		if s == "--" {
+			break
+		}
+		if flag, _, _ := strings.Cut(s, "="); slices.Contains([]string{"--watch", "--webui", "--fuzz", "--listen"}, flag) {
+			return flag
+		}
+	}
+	return ""
 }
 
 // Incremental reports whether zig build -fincremental covers every step that

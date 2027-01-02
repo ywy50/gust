@@ -202,6 +202,7 @@ type build struct {
 	pool                           *fleet.Pool
 	sources                        zig.Sources
 	hits, local, remote, fallbacks atomic.Int64
+	live                           liveBuild
 }
 
 func getenv(key, def string) string {
@@ -539,6 +540,9 @@ func (b *build) start(exe string, args []string) (int, error) {
 		defer b.pool.Close()
 	}
 	b.sources.Cache = b.store.Dir
+	if args[0] == "build" && zig.LongRunning(args[1:]) != "" {
+		b.live.exe = exe
+	}
 	if runner != nil {
 		return b.runGraph(runner)
 	}
@@ -623,6 +627,9 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 		}
 		// Recheck inputs before staging/saving; concurrent edits fall back to plain Zig.
 		if err := p.VerifySources(b.dir); err != nil {
+			return nil, "", err
+		}
+		if err := b.recheck(); err != nil {
 			return nil, "", err
 		}
 		remote := done.Worker != ""

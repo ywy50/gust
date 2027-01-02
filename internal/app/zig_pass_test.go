@@ -20,6 +20,7 @@ type zigProject struct {
 	t                  testing.TB
 	root, zig, version string
 	env                []string
+	stdin              *os.File
 }
 
 func newZigProject(t testing.TB, root string, files map[string]string) *zigProject {
@@ -40,7 +41,7 @@ func newZigProject(t testing.TB, root string, files map[string]string) *zigProje
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &zigProject{t, root, z, strings.TrimSpace(string(version)), []string{
+	p := &zigProject{t: t, root: root, zig: z, version: strings.TrimSpace(string(version)), env: []string{
 		"HOME=" + root, "PATH=" + os.Getenv("PATH"), "ZIG_GLOBAL_CACHE_DIR=" + filepath.Join(global, "zig"),
 		"GUST_CACHE_DIR=" + filepath.Join(root, "gust"), "GUST_ZIG=" + z, "GUST_WORKERS=off", "NO_COLOR=1", "LC_ALL=C",
 	}}
@@ -65,6 +66,9 @@ func (p *zigProject) command(tool string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(p.t.Context(), tool, args...)
 	cmd.Dir = filepath.Join(p.root, "project")
 	cmd.Env = p.env
+	if p.stdin != nil {
+		cmd.Stdin = p.stdin
+	}
 	return cmd
 }
 

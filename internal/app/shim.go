@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -104,6 +106,33 @@ func shimPath(cache string) (string, error) {
 	return path, nil
 }
 
+// liveBuild belongs to a build that waits for edits. Sources, results and
+// workers are checked on every use. The toolchain is not, so look again.
+type liveBuild struct {
+	exe     string // empty for an ordinary build
+	asked   atomic.Uint64
+	mu      sync.Mutex
+	checked uint64
+	err     error
+}
+
+// recheck waits for a toolchain check that began after the call. Steps that
+// arrive during a check share the next one.
+func (b *build) recheck() error {
+	l := &b.live
+	if l.exe == "" {
+		return nil
+	}
+	ticket := l.asked.Add(1)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.checked < ticket {
+		l.checked = l.asked.Load()
+		l.err = b.sources.Recheck(b.ctx, l.exe, b.tool, b.id)
+	}
+	return l.err
+}
+
 func (b *build) handle(c net.Conn) {
 	defer c.Close()
 	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -117,8 +146,11 @@ func (b *build) handle(c net.Conn) {
 		b.fallback(errors.New("the compiler runs in another directory"), args...)
 		return
 	}
-	p, err := b.sources.Plan(b.tool, b.id, b.dir, args, true)
+	var p zig.Plan
 	var reply []byte
+	if err = b.recheck(); err == nil {
+		p, err = b.sources.Plan(b.tool, b.id, b.dir, args, true)
+	}
 	if err == nil {
 		reply, _, err = b.compile(p)
 	}

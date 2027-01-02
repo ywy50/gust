@@ -1,6 +1,8 @@
 package zig
 
 import (
+	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"sync"
@@ -16,16 +18,44 @@ type Sources struct {
 
 	// Cache is Gust's own directory. It remembers the library's fingerprint.
 	Cache string
-	full  sync.Once
-	id    string
-	idErr error
+	full  sync.Mutex
+	id    string // of the whole library, once a program needed it
 }
 
 // library identifies the whole Zig library. Only programs with C code need
 // it, because it has more than ten times as many files as the Zig part.
-func (s *Sources) library(t Tool) (string, error) {
-	s.full.Do(func() { s.id, _, s.idErr = t.fingerprint(s.Cache, true) })
-	return s.id, s.idErr
+func (s *Sources) library(t Tool) (id string, err error) {
+	s.full.Lock()
+	defer s.full.Unlock()
+	if s.id == "" {
+		s.id, _, err = t.fingerprint(s.Cache, true)
+	}
+	return s.id, err
+}
+
+var errZigChanged = errors.New("Zig or its library changed since this build started")
+
+// Recheck compares the toolchain with the one that t and id describe. Only a
+// build that waits for edits can outlive a change to it.
+func (s *Sources) Recheck(ctx context.Context, exe string, t Tool, id string) error {
+	now, nowID, _, err := Preflight(ctx, exe, s.Cache, "", nil)
+	if err != nil {
+		return err
+	}
+	now.prefix = t.prefix
+	if now != t || nowID != id {
+		return errZigChanged
+	}
+	s.full.Lock()
+	defer s.full.Unlock()
+	if s.id == "" {
+		return nil
+	}
+	all, _, err := t.fingerprint(s.Cache, true)
+	if err == nil && all != s.id {
+		err = errZigChanged
+	}
+	return err
 }
 
 type scanned struct {
