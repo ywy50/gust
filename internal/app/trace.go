@@ -42,14 +42,14 @@ type event struct {
 	Remote              int64  `json:"remote,omitempty"`
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
-	*zigSpans
-	*rustRemoteMetrics
+	*ZigSpans
+	*RemoteMetrics
 	*fleet.DiscoveryStats
 }
 
-// zigSpans places one Zig action on the build's clock. Start is the offset
+// ZigSpans places one Zig action on the build's clock. Start is the offset
 // from the start of the build. Restore ends when the output is published.
-type zigSpans struct {
+type ZigSpans struct {
 	Start   int64 `json:"start_ms"`
 	Ready   int   `json:"ready_jobs"`
 	Lookup  int64 `json:"lookup_ms"`
@@ -59,7 +59,7 @@ type zigSpans struct {
 	CPU     int64 `json:"client_cpu_ms"`
 }
 
-type rustRemoteMetrics struct {
+type RemoteMetrics struct {
 	ToolSetup    int64 `json:"tool_setup_ms"`
 	ToolSent     int64 `json:"tool_sent_bytes"`
 	ToolWireSent int64 `json:"tool_wire_sent_bytes"`
@@ -144,12 +144,12 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 	case "remote":
 		b.remote.Add(1)
 	}
-	var spans *rustRemoteMetrics
+	var spans *RemoteMetrics
 	if kind != "hit" {
 		spans = nativeMetrics(done.Outcome)
 	}
-	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Scan: p.Scan.Milliseconds(), rustRemoteMetrics: spans,
-		zigSpans: &zigSpans{Start: start.Sub(b.began).Milliseconds(), Ready: done.Ready, Lookup: done.Lookup.Milliseconds(), Restore: restore.Milliseconds(), Raced: done.Raced, After: done.RaceAfter.Milliseconds(), CPU: p.CPU.Milliseconds()},
+	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Scan: p.Scan.Milliseconds(), RemoteMetrics: spans,
+		ZigSpans: &ZigSpans{Start: start.Sub(b.began).Milliseconds(), Ready: done.Ready, Lookup: done.Lookup.Milliseconds(), Restore: restore.Milliseconds(), Raced: done.Raced, After: done.RaceAfter.Milliseconds(), CPU: p.CPU.Milliseconds()},
 		Worker:   done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
 }
 
@@ -159,7 +159,7 @@ func (b *build) overtaken(key string, p zig.Plan, a fleet.Attempt) {
 		reason += ", attempt stopped: " + a.Err.Error()
 	}
 	b.report(event{Event: "overtaken", Key: key, Command: p.Args[0], Name: p.Name, Worker: a.Worker, Cached: a.Cached, Reason: reason,
-		Duration: a.Held.Milliseconds(), rustRemoteMetrics: nativeMetrics(a.Outcome)})
+		Duration: a.Held.Milliseconds(), RemoteMetrics: nativeMetrics(a.Outcome)})
 }
 
 // Planning can stop before the build runner's --name option. Report only

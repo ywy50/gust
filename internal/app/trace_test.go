@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +91,25 @@ func TestZigSpans(t *testing.T) {
 	}
 	if !strings.Contains(hit, `"raced":false`) || strings.Contains(hit, "compile_ms") {
 		t.Errorf("a hit compiled nothing: %s", hit)
+	}
+}
+
+// Tests decode traces into event. encoding/json refuses to fill an embedded
+// pointer to an unexported type, so those types have to stay exported.
+func TestEventRoundTrip(t *testing.T) {
+	want := event{Event: "remote", Key: "k", Name: "app", Worker: "gust-1", Scan: 3, WorkersRequested: new(2),
+		ZigSpans:       &ZigSpans{Start: 5, Ready: 4, Lookup: 6, Restore: 2, Raced: true, After: 12, CPU: 11},
+		RemoteMetrics:  &RemoteMetrics{Send: 1, Receive: 7, Schedule: 8, Queue: 9, Compile: 10, Stage: 13, Connect: 14},
+		DiscoveryStats: &fleet.DiscoveryStats{ResultLookups: 15}}
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got event
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
 	}
 }

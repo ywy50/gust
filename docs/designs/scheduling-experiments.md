@@ -146,7 +146,9 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 | 1 | 1,024 | 33 | 36 | 40 | 80 |
 
 - **Demand.** In stage 2 a worker compiled a program in about 1.15 s and the client in about 1.45 s. 22 workers can therefore finish about 77 programs per second and the client 22. At 99 per second, 1,024 programs last about 10 s and 4,096 at least 41 s. Compare budgets within one size only, because the program count differs between sizes.
-- **Order within a size.** Repetition 1 runs workers off, then the budgets from small to large. Repetition 2 reverses that. Each route and its plain Zig reference take one exclusive hold of the client.
+- **Order within a size.** Repetition 1 runs workers off, then the budgets from small to large. Repetition 2 reverses that.
+- **Sharing the client.** *Deviation 2027-01-03, after two routes at 22 workers.* Several other projects need the client, and a reference build doubled each exclusive hold. Workers off and the default budget at 22 workers still ran together with their references. From the third route on, only the timed build runs alone. Its output check and its reference run next to other work, so those references have no usable times. At least 10 minutes of other work separate two timed builds. Every record keeps the client load before and after its build, and that load can be high because other work has just stopped.
+- **Scope for now.** *Same deviation.* One repetition at 22 and then 16 workers. The second repetition and the sizes 4 and 1 follow once the client is free. Until then no rule can be chosen for every size from these builds alone.
 - **Prediction.** With 22 workers, *CPUs* takes at least 25% less time than the default, and *double* takes at least 10% less than *CPUs*, because Zig hands out work in waves and needs a longer queue than there are free slots.
 - **Evidence against it.** A smaller gain in either comparison, or a slower build with the larger budget.
 - **Choice.** Take the smallest rule whose elapsed time is within 10% of the fastest at every size, if the client never runs more compilers than its 32 slots. If no rule qualifies, report that and do not change the default.
@@ -171,7 +173,7 @@ Run the pilot:
 GUST_HEADLESS_MEMORY=10G GUST_HEADLESS_TASKS=6000 scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -timeout 14m -run '^TestWorkerShare$' -args -share-live -share-block=0 -share-dir="$PWD/.scratch/share" -live-fields=64
 ```
 
-Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 41 to 44 and 51 to 54 for stage 3. Add `-share-position=0` to run only the first route of a block, and so on, which keeps each hold of the client short. The program count comes from the manifest. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
+Then run the other blocks one at a time by changing `-share-block`: 30 for the repeated pilot, 10 for the four-worker pilot, 1 to 3 for stage 2, 41 to 44 and 51 to 54 for stage 3. Add `-share-position=0` to run only the first route of a block, and so on, which keeps each hold of the client short. On a shared client, `-share-queue=COMMAND` names a program that waits for its turn and then runs its arguments. The runner passes it `--exclusive` for the timed build only. Use `-timeout 0` with it, since the wait counts towards the limit. The program count comes from the manifest. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
 
 ### Decision
 
