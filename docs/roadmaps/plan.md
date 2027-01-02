@@ -138,7 +138,7 @@ The [combined survey](../reports/zig-survey.md#combined-header-and-link-checks) 
 
 #### Sustained compilation
 
-Describe the generated JSON parsers in the results themselves. Derive the program count, records, named values, source bytes and lines from the actual generator and seeds. Compare compiler work separately and preserve the original measurements.
+[Source sizes](../reports/zig-workloads.md) describe the generated JSON parsers in each build. The [generator check](../../scripts/projectcheck/inventory_test.go) measures both inputs again. Use the separate [scheduling experiment plan](../designs/scheduling-experiments.md) for policy comparisons. The pilot observations cannot establish an optimal policy.
 
 [Guides and Experiments](../cookbook/documentation.md#keep-github-pages-current) have distinct headings and a responsive divider. The [navigation check](../../scripts/cache-freshness.test.mjs) verifies that each page appears once, guides come first and each link targets its own tab.
 
