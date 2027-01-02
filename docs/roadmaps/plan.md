@@ -35,6 +35,14 @@ Five reviewers checked the roadmap against the merged code. The [verification re
 
 ### Next steps
 
+**Parallel 0.11.0 Zig batch (2027-01-03).** Three subagents work at the same time, each in its own worktree with its own PRs. The coordinating agent reviews and merges them. The allowance ends with this batch.
+
+| Work | Branch | Done when |
+| --- | --- | --- |
+| [Zig builds with very long commands](#native-incremental-builds) | `feat/zig-long-commands` | A program with 400 modules is a `hit` on its second clean build on Zig 0.16.0 and 0.17.1 |
+| Share of work sent to workers, a diagnostic for [allocation under load](../designs/large-fleets.md#allocation-under-load) | `feat/worker-share` | Offline evidence shows whether the default job budget limits how much work reaches workers. Timings on the four live workers stay open until a host with Sortie access runs them |
+| [Trace every skipped Zig build](#native-incremental-builds), then [cache and workers in Zig watch mode](#native-incremental-builds) | `feat/zig-watch` | Every skipped Zig compile step has a `pass` event, and the [watch checks](../designs/incremental-builds.md#checks) pass |
+
 **Project guides and follow-up features.** This batch has three reviewers checking the guides and seven implementers covering Zig embeds, portable Zig C includes, CMake assembly, native link memory, Rust's bundled LLD, worker ranges and safe uninstall. One additional agent measures build, push and CI cost. Verify each change, merge it when ready and remove the corresponding worktrees. The extra agent allocation ends with this batch.
 
 **Parallel work after 0.10.1.** The owner authorized 15 subagents for this batch only, with the same four enrolled workers. Commit and push small steps, open focused PRs, review the changes against current main, resolve conflicts and merge verified work as it becomes ready. A completed task needs its tests, documentation and evidence. Keep milestone status separate from individual PR status.
