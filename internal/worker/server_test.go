@@ -190,6 +190,31 @@ func TestWorkerCacheRecovery(t *testing.T) {
 	submit(false, 0, 4)
 }
 
+// A connection can stay open for hours while somebody updates Zig.
+func TestWorkerNoticesAnotherLibrary(t *testing.T) {
+	client, server := testStore(t), testStore(t)
+	h, _ := fakeTool(t, server)
+	conn := pair(t, server, h)
+	p := plan(t)
+	p.ToolID = h.ToolID
+	library := filepath.Join(server.Dir, "tools", h.Version, "lib", "std.zig")
+	if err := os.WriteFile(library, []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Submit(client, p); !errors.Is(err, ErrAction) {
+		t.Fatalf("accepted a compile with another library: %v", err)
+	}
+	if _, saved := server.Lookup(p.Key()); saved {
+		t.Fatal("saved a result of another library")
+	}
+	if err := os.Remove(library); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := conn.Submit(client, p); err != nil || out.Cached {
+		t.Fatalf("the original library: %+v %v", out, err)
+	}
+}
+
 func TestLargeSource(t *testing.T) {
 	data := strings.Repeat("text", 1<<19)
 	raw := artifact("embed.bin", data)

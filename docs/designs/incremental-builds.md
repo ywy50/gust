@@ -54,6 +54,7 @@ A watch session can outlive a change to what Gust looks up once per build:
 | Kept for the build | After a change during the session |
 | --- | --- |
 | Zig, its library, the native target and the CPU | Each step waits for [a check](../../internal/zig/shared.go) that began after Zig asked for it. Steps that arrive during a check share the next one. Any difference sends the step to Zig. A local or worker result is checked again before Gust stores it |
+| Zig and its library on a worker | The [worker](../../internal/worker/server.go) checks them again after each compile. Any difference rejects the result, and the client compiles |
 | Fingerprint of the library | Remembered on disk only if every file is at least two seconds old. Two quick edits can leave the same file times |
 | Source hashes and imports | Reused only while size, times, inode and mode match and the file was at least two seconds old when read |
 | Zig's build runner | It keeps running, as in plain Zig. Zig 0.17 reruns an edited `build.zig`, and its compile is cached like any other |

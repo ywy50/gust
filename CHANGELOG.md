@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A worker checks its Zig and library again after each compile. Updating them while a connection stayed open could store a result under the key of the previous version.
 - Gust no longer remembers the fingerprint of a Zig library edited in the last two seconds. Another quick edit could leave the same file times and reuse a result of the previous library.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
 - Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.

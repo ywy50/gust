@@ -35,15 +35,29 @@ func (s *Sources) library(t Tool) (id string, err error) {
 
 var errZigChanged = errors.New("Zig or its library changed since this build started")
 
-// Recheck compares the toolchain with the one that t and id describe. Only a
-// build that waits for edits can outlive a change to it.
+// Recheck compares the toolchain with the one that t and id describe. A build
+// that waits for edits can outlive a change to it.
 func (s *Sources) Recheck(ctx context.Context, exe string, t Tool, id string) error {
-	now, nowID, _, err := Preflight(ctx, exe, s.Cache, "", nil)
+	path := directCompiler(exe)
+	now, err := discover(ctx, exe, path, startupKey(path), s.Cache, nil)
 	if err != nil {
 		return err
 	}
 	now.prefix = t.prefix
-	if now != t || nowID != id {
+	if now != t {
+		return errZigChanged
+	}
+	return s.SameFiles(t, id)
+}
+
+// SameFiles compares only the files of Zig. A worker calls it after a compile,
+// because its connection can outlive a change to them.
+func (s *Sources) SameFiles(t Tool, id string) error {
+	now, err := t.Fingerprint(s.Cache)
+	if err != nil {
+		return err
+	}
+	if now != id {
 		return errZigChanged
 	}
 	s.full.Lock()
