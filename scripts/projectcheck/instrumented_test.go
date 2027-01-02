@@ -42,7 +42,7 @@ type reading struct {
 }
 type interval struct {
 	StartUS, EndUS int64
-	Machines       [5]reading
+	Machines       []reading // the client, then each worker
 }
 type instrumented struct {
 	workScreen
@@ -139,8 +139,12 @@ func (m *meter) start(ctx context.Context, path string, c fleet.Config, i, size 
 		}
 		// No checkout, user configuration or environment is copied to a VM.
 		script := fmt.Sprintf("set -eu; test $(getconf CLK_TCK) = 100; test $(nproc) = 4; f=$(mktemp); trap \"rm -f -- $f\" EXIT; head -c %d > \"$f\"; chmod 700 \"$f\"; \"$f\" %d 4 %d", len(image), size, st.Size())
-		m.cmd = exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", c.Via,
-			tool+" exec "+c.Workers[i-1]+" -- '"+script+"'")
+		if c.Via == "" {
+			m.cmd = exec.CommandContext(ctx, tool, "exec", c.Workers[i-1], "--", script)
+		} else {
+			m.cmd = exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", c.Via,
+				tool+" exec "+c.Workers[i-1]+" -- '"+script+"'")
+		}
 	}
 	m.cmd.WaitDelay = 2 * time.Second
 	in, err := m.cmd.StdinPipe()
@@ -186,7 +190,7 @@ func (m *meter) read(ms int) (reading, error) {
 	return r, err
 }
 
-type observers [5]meter
+type observers []meter // the client, then each worker
 
 func (m *observers) open(t *testing.T, root string, c fleet.Config, size int) {
 	t.Helper()
@@ -194,8 +198,9 @@ func (m *observers) open(t *testing.T, root string, c fleet.Config, size int) {
 	if err != nil || strings.TrimSpace(string(hz)) != "100" {
 		t.Fatal("expected 100 clock ticks per second")
 	}
-	for i := range m {
-		slot := &m[i]
+	*m = make(observers, len(c.Workers)+1)
+	for i := range *m {
+		slot := &(*m)[i]
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(func() {
 			timer := time.AfterFunc(8*time.Second, cancel)
@@ -220,20 +225,28 @@ func (m *observers) open(t *testing.T, root string, c fleet.Config, size int) {
 			t.Fatalf("numbered compilers already active on machine %d", i)
 		}
 	}
-	t.Logf("five observers verified, round trip including 100 ms sample = %d us", r.EndUS)
+	t.Logf("%d observers verified, round trip including 100 ms sample = %d us", len(*m), r.EndUS)
+}
+
+// close stops the observers before the end of the test.
+func (m *observers) close() {
+	for i := range *m {
+		(*m)[i].close()
+		(*m)[i].in = nil
+	}
 }
 
 func (m *observers) sample(start time.Time, ms int) (interval, error) {
-	r := interval{StartUS: time.Since(start).Microseconds()}
+	r := interval{StartUS: time.Since(start).Microseconds(), Machines: make([]reading, len(*m))}
 	var wg sync.WaitGroup
-	var errs [5]error
-	for i := range m {
+	errs := make([]error, len(*m))
+	for i := range *m {
 		wg.Go(func() {
 			duration := ms
 			if i > 0 && ms == 950 {
 				duration = 650
 			}
-			r.Machines[i], errs[i] = m[i].read(duration)
+			r.Machines[i], errs[i] = (*m)[i].read(duration)
 		})
 	}
 	wg.Wait()
@@ -288,7 +301,7 @@ func (m *observers) run(t *testing.T, cmd *exec.Cmd, log *os.File, row *instrume
 		}
 		row.Windows = append(row.Windows, w)
 		if n%15 == 0 {
-			var cpu, peak [5]int
+			cpu, peak := make([]int, len(w.Machines)), make([]int, len(w.Machines))
 			for i, a := range w.Machines {
 				cpu[i], peak[i] = a.Ticks, a.Peak
 			}
@@ -312,7 +325,7 @@ func (r *instrumented) check(raw []byte, names []string) error {
 			r.Overtaken[i]++
 		}
 	}
-	var seen [5]int
+	seen := make([]int, len(r.Overtaken)+1)
 	for _, w := range r.Windows {
 		for i, a := range w.Machines {
 			seen[i] += len(a.Seen)

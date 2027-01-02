@@ -64,13 +64,23 @@ func (p *Pool) DoZig(key string, plan zig.Plan, local func(context.Context) (sto
 	if p.config.Route == "local" || p.workerCount() == 0 || plan.Local() {
 		return p.Local(local)
 	}
+	ready, start := p.backlog(), time.Now()
 	if p.auto && p.config.Via != "" && p.localBeforeGateway() {
-		return p.compile(p.ctx, local)
+		waited := time.Since(start)
+		done, err := p.compile(p.ctx, local)
+		done.Ready, done.Schedule = ready, waited
+		return done, err
 	}
-	if result := p.discover(key, plan.Action); result.Worker != "" {
-		return result, nil
+	waited, search := time.Since(start), time.Now()
+	done := p.discover(key, plan.Action)
+	lookup := time.Since(search)
+	var err error
+	if done.Worker == "" {
+		done, err = p.Do(plan, local, retry)
 	}
-	return p.Do(plan, local, retry)
+	done.Ready, done.Lookup = ready, lookup
+	done.Schedule += waited
+	return done, err
 }
 
 // RememberResult follows the client's final input check and successful

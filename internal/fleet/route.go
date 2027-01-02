@@ -142,6 +142,18 @@ type Done struct {
 	worker.Outcome
 	Worker, Overtook string
 	Discovered       bool
+	Raced            bool           // an idle client slot also compiled the worker's action
+	RaceAfter        time.Duration  // the worker's head start over that second copy
+	Lost             <-chan Attempt // receives the worker's attempt after the client finished first
+	Ready            int            // actions already waiting for a slot when this one arrived
+	Lookup           time.Duration  // directory search before scheduling
+}
+
+// Attempt is a worker's work on an action that the client finished first.
+type Attempt struct {
+	Done
+	Held time.Duration // from the worker getting the action to the end of its attempt
+	Err  error
 }
 
 // Do schedules an action locally or remotely, racing idle local slots against
@@ -175,7 +187,9 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 	w, err := p.take(inputs)
 	scheduled := time.Since(queued)
 	if errors.Is(err, ErrLocal) {
-		return p.compile(p.ctx, local)
+		done, err := p.compile(p.ctx, local)
+		done.Schedule = scheduled
+		return done, err
 	}
 	if cancelled := p.ctx.Err(); cancelled != nil {
 		if err == nil { // Only a successful take owns a worker slot.
@@ -194,6 +208,7 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		Done
 		err error
 	}
+	assigned := time.Now()
 	remote := make(chan reply, 1)
 	p.background.Go(func() {
 		done, err := p.runRemote(p.spare, w, inputs, submit)
@@ -229,10 +244,11 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 	}
 	if p.patience > 0 {
 		done, err := p.compile(p.ctx, local)
-		done.Overtook = w.host.name
+		done.Overtook, done.Raced, done.Schedule = w.host.name, true, scheduled
 		return done, err
 	}
 
+	raceAfter := time.Since(assigned)
 	ctx, cancel := context.WithCancel(p.ctx)
 	defer cancel()
 	here := make(chan reply, 1)
@@ -245,6 +261,7 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		if r.err == nil {
 			cancel()
 			<-here // Its compiler must not write beside the restored output.
+			r.Raced, r.RaceAfter = true, raceAfter
 			return r.Done, nil
 		}
 		if p.ctx.Err() == nil {
@@ -253,7 +270,13 @@ func (p *Pool) do(files []store.File, submit func(*worker.Conn) (worker.Outcome,
 		l := <-here
 		return l.Done, l.err
 	case l := <-here:
-		l.Overtook = w.host.name
+		l.Overtook, l.Raced, l.RaceAfter, l.Schedule = w.host.name, true, raceAfter, scheduled
+		lost := make(chan Attempt, 1)
+		l.Lost = lost
+		p.background.Go(func() {
+			r := <-remote
+			lost <- Attempt{r.Done, time.Since(assigned), r.err}
+		})
 		return l.Done, l.err
 	}
 }
@@ -268,8 +291,7 @@ func (l *limit) run(ctx context.Context, local func(context.Context) (store.Resu
 	select {
 	case <-ready:
 		defer l.release()
-		result, err := local(ctx)
-		return Done{Outcome: worker.Outcome{Result: result}}, err
+		return timed(ctx, local)
 	case <-ctx.Done():
 		l.withdraw(ready)
 		return Done{}, ctx.Err()
@@ -279,6 +301,18 @@ func (l *limit) run(ctx context.Context, local func(context.Context) (store.Resu
 // compile uses and then frees the local slot its caller owns.
 func (p *Pool) compile(ctx context.Context, local func(context.Context) (store.Result, error)) (Done, error) {
 	defer p.local.release()
+	return timed(ctx, local)
+}
+
+func timed(ctx context.Context, local func(context.Context) (store.Result, error)) (Done, error) {
+	start := time.Now()
 	result, err := local(ctx)
-	return Done{Outcome: worker.Outcome{Result: result}}, err
+	return Done{Outcome: worker.Outcome{Result: result, Compile: time.Since(start)}}, err
+}
+
+// backlog counts actions waiting for any compiler slot.
+func (p *Pool) backlog() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.waiting.Len() + p.gatewayPending
 }

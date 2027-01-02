@@ -183,6 +183,8 @@ Primary-source notes with dates and takeaways for Gust.
 
 - [Do fewer, heavier programs use more workers?](reports/large-programs.md) · [16 programs with 258 fields](https://ywy50.github.io/gust/?tab=sustained&trial=3) · [16 programs with four records each](https://ywy50.github.io/gust/?tab=sustained&trial=6) · [309 versus 8,192 at similar CPU cost](https://ywy50.github.io/gust/?tab=sustained&trial=7#similar-work)
 - [What Zig compiled](reports/zig-workloads.md) · [Source bytes and lines per program and project](reports/zig-workloads.md#source-size) · [What each comparison tests](reports/zig-workloads.md#what-the-comparisons-test)
+- [Why workers supplied under 1% of 8,192 programs](reports/worker-share.md) · [Simulated builds](reports/worker-share/simulated.csv) · [Protocol](designs/scheduling-experiments.md#why-workers-supply-under-1)
+
 - [8,192 Zig programs with 66-field JSON parsers](reports/json-66.md) · [Five-machine measurements](https://ywy50.github.io/gust/?tab=sustained&trial=8) · [Rebuilding the same 8,192 programs](https://ywy50.github.io/gust/?tab=rebuilds&trial=8)
 - [Rebuilding the same code](reports/large-programs.md#rebuilding-the-309-programs) · [Which worker returned each program?](https://ywy50.github.io/gust/?tab=rebuilds&trial=7) · [Reproduce the comparison](reports/worker-cache-discovery.md#rebuild-the-same-inputs)
 - [Checking the files on each worker before rebuilding](reports/worker-copy-check.md) · [Available programs reused](https://ywy50.github.io/gust/?tab=cache#availability) · [Per-program CSV and timings](https://ywy50.github.io/gust/?tab=rebuilds#verified-copies) · [Definitions and controls](designs/sustained-compilation.md#measure-copies-independently-before-a-rebuild)

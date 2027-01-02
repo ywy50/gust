@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {guides,languageTab} from './cache-guides.mjs';
 import {roadmapTab,targetsTab} from './cache-roadmap.mjs';
 import {changelogTab} from './cache-changelog.mjs';
+import {readShare,results as shareResults,costs as shareCosts,every as shareEvery} from './cache-share.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 const root = 'docs/reports/cache-discovery';
@@ -502,12 +503,16 @@ export function build() {
     return {profile,runs};
   });
   if(!data.loads[0]?.runs[0]?.result||pending.size) throw Error('Missing baseline or unknown workload');
+  const share=readShare();
   return read('docs/assets/cache-report.html')
     .replace('<!--gust-->',()=>read('docs/assets/logo-dark.svg'))
     .replace('<!--languages-->',()=>languageTab())
     .replace('<!--roadmap-->',()=>roadmapTab())
     .replace('<!--targets-->',()=>targetsTab())
     .replace('<!--changelog-->',()=>changelogTab())
+    .replace('<!--share-results-->',()=>shareResults(share))
+    .replace('<!--share-costs-->',()=>shareCosts(share))
+    .replace('<!--share-every-->',()=>shareEvery(share))
     .replace('/*study*/',()=>read('scripts/cache-study.js'))
     .replace('/*routing*/',()=>read('scripts/cache-routing.js'))
     .replace('/*render*/',()=>['render','sustained','architecture','scheduling','rebuilds','languages'].map(name=>read('scripts/cache-'+name+'.js')).join('\n'))

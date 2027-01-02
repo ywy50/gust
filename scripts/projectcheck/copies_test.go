@@ -81,7 +81,7 @@ func (p *copyProbe) inspect(trial int, seed uint64, arm string) (copySnapshot, e
 	}
 	start := time.Now()
 	for i := range r.Stores {
-		m := &p.observers[i+1]
+		m := &(*p.observers)[i+1]
 		var s strings.Builder
 		for batch := range slices.Chunk(p.queries, 128) {
 			timer := time.AfterFunc(30*time.Second, func() { _ = m.cmd.Process.Kill() })

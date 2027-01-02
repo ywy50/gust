@@ -95,6 +95,7 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `local` | Compiled on client |
 | `remote` | Completed by `worker` (`cached: true` = worker cache hit) |
 | `retry` | Worker failed; retrying locally |
+| `overtaken` | A Zig job on `worker` whose client copy finished first. The `local` event for that job has the reason `finished before` and the worker name. `duration_ms` is how long the worker held the job. A `reason` ending in `attempt stopped` means it never completed |
 | `script` | `build.zig` compiled locally (or restored if `cached: true`); excluded from totals |
 | `unavailable` | Auto route could not open `worker` (`reason` explains); build continues (`worker: "the relay"` means fallback to per-worker SSH) |
 | `pass` | Delegated to original compiler or build tool. Check `reason`, `command` for a [whole command](#zig-builds-without-the-cache) and `name` for a Zig build step. Text traces show `name` and `reason` |
@@ -103,6 +104,26 @@ For [native C and C++ links](../cookbook/traditional.md#native-links), `default`
 | `summary` | Build totals (client hits, local compiles, completed remote actions, pass-throughs) |
 
 With a Zig worker pool, `summary.workers_requested` counts distinct workers reserved, including failed or cancelled opens. Zero means the scheduler requested no worker. A positive count can include reused sessions. Use `remote` events to identify which workers supplied results.
+
+Zig `hit`, `local` and `remote` events place each job on the build's clock. Use them to see whether jobs waited for a machine or machines waited for jobs.
+
+| Zig JSON job field | Meaning |
+| --- | --- |
+| `start_ms` | When planning finished, counted from the start of the build |
+| `scan_ms` | Planning before `start_ms`, including reading source files. Omitted below 1 ms |
+| `ready_jobs` | Jobs already waiting for a compiler slot when this one arrived |
+| `lookup_ms` | Search for a finished copy in the result directory |
+| `schedule_ms` | Wait for a client or worker slot |
+| `connect_ms` | Opening the worker stream. Reported once, by its first accepted job. Automatic routing opens streams in the background, so this overlaps other work |
+| `send_ms`, `receive_ms` | Sending the job and missing inputs, receiving the output |
+| `stage_ms`, `queue_ms` | On the worker: writing inputs, then waiting for a compile slot |
+| `compile_ms` | Running the compiler, on the client for `local` and on the worker for `remote` |
+| `restore_ms` | Checking inputs, placing the output and saving the result on the client |
+| `raced` | An idle client slot also compiled this job. The event name tells who won |
+| `race_after_ms` | How long the worker had the job before the client started its copy |
+| `client_cpu_ms` | CPU time of client compilers for this job. On a `remote` event it is the cost of the losing copy |
+
+An `overtaken` event carries the key and name of the job and the transfer and worker fields of the lost attempt.
 
 For portable Zig, a `remote` event with `discovered=true` identifies a verified [directory result](../designs/result-index.md). It also has `cached=true` and zero source bytes. An ordinary submission can still hit a worker cache without discovery. An unsuccessful read cannot authorize a compile. Gust tries other copies before normal scheduling.
 
@@ -117,7 +138,7 @@ For portable Zig, a `remote` event with `discovered=true` identifies a verified 
 
 `key` identifies the action. `remote` events include `worker`, `cached`, `sent_bytes`, `received_bytes` (uncompressed), `wire_sent_bytes`, `wire_received_bytes` (actual stream bytes), and `duration_ms` (empty fields omitted).
 
-Small files [travel before the other side asks](../designs/hot-path.md#round-trips-per-job). `sent_bytes` counts only inputs the worker lacked. `spare_sent_bytes` counts inputs it already had and `spare_received_bytes` outputs the client already had, both uncompressed. The `wire_*` fields include all of them. Zig `remote` events also report where the time went, like Rust: `schedule_ms`, `connect_ms`, `send_ms`, `stage_ms`, `queue_ms`, `compile_ms` and `receive_ms`.
+Small files [travel before the other side asks](../designs/hot-path.md#round-trips-per-job). `sent_bytes` counts only inputs the worker lacked. `spare_sent_bytes` counts inputs it already had and `spare_received_bytes` outputs the client already had, both uncompressed. The `wire_*` fields include all of them.
 
 For remote GCC, Clang and Fil-C actions, `input_bytes` and `output_bytes` sum the sizes of all files in the action and result manifests, including headers already available to the worker. A header used by two actions counts once for each action. These fields exclude compiler setup and protocol messages. Clang and Clang++ worker events use `command` equal to `clang`. Fil-C events use `filc` for all four driver aliases. See [kernel wire measurements](../reports/wire.md#kernel-build) for how to count the complete streams.
 

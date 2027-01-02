@@ -4,6 +4,7 @@
 
 ### Added
 
+- `--trace=json` shows [what each Zig job waited for](docs/contracts/cli.md), from its place in the queue to restoring the output. `raced` marks jobs that the client also compiled. An `overtaken` event reports a worker job that the client finished first.
 - `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 ### Changed

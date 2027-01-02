@@ -42,8 +42,21 @@ type event struct {
 	Remote              int64  `json:"remote,omitempty"`
 	WorkersRequested    *int   `json:"workers_requested,omitempty"`
 	Pass                int64  `json:"pass,omitempty"`
+	*ZigSpans
 	*RemoteMetrics
 	*fleet.DiscoveryStats
+}
+
+// ZigSpans places one Zig action on the build's clock. Start is the offset
+// from the start of the build. Restore ends when the output is published.
+type ZigSpans struct {
+	Start   int64 `json:"start_ms"`
+	Ready   int   `json:"ready_jobs"`
+	Lookup  int64 `json:"lookup_ms"`
+	Restore int64 `json:"restore_ms"`
+	Raced   bool  `json:"raced"`
+	After   int64 `json:"race_after_ms"`
+	CPU     int64 `json:"client_cpu_ms"`
 }
 
 // RemoteMetrics is exported because encoding/json cannot fill an embedded
@@ -93,6 +106,8 @@ func (b *build) report(e event) {
 		fmt.Fprintf(os.Stderr, "gust: remote    %.12s   %s %s   %s   cached=%t   sent=%d   received=%d   wire=%d/%d   %s\n", e.Key, e.Command, e.Name, e.Worker, e.Cached, e.Sent, e.Received, e.WireSent, e.WireReceived, d)
 	case "retry":
 		fmt.Fprintf(os.Stderr, "gust: retrying %s locally after %s (%s)\n", e.Name, e.Worker, e.Reason)
+	case "overtaken":
+		fmt.Fprintf(os.Stderr, "gust: overtaken %.12s   %s %s   %s   %s   %s\n", e.Key, e.Command, e.Name, e.Worker, d, e.Reason)
 	case "unavailable":
 		fmt.Fprintf(os.Stderr, "gust: continuing without %s (%s)\n", e.Worker, e.Reason)
 	case "script":
@@ -116,7 +131,7 @@ func (b *build) trace(format string, args ...any) {
 	b.report(event{Event: "cache", Reason: fmt.Sprintf(format, args...)})
 }
 
-func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet.Done, reason string) {
+func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet.Done, restore time.Duration, reason string) {
 	// The build script is Zig's own overhead, so it is not counted among the
 	// project's compilations.
 	if p.Script {
@@ -132,10 +147,21 @@ func (b *build) record(start time.Time, kind, key string, p zig.Plan, done fleet
 		b.remote.Add(1)
 	}
 	var spans *RemoteMetrics
-	if kind == "remote" {
+	if kind != "hit" {
 		spans = nativeMetrics(done.Outcome)
 	}
-	b.report(event{RemoteMetrics: spans, Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Worker: done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+	b.report(event{Event: kind, Key: key, Command: p.Args[0], Name: p.Name, Scan: p.Scan.Milliseconds(), RemoteMetrics: spans,
+		ZigSpans: &ZigSpans{Start: start.Sub(b.began).Milliseconds(), Ready: done.Ready, Lookup: done.Lookup.Milliseconds(), Restore: restore.Milliseconds(), Raced: done.Raced, After: done.RaceAfter.Milliseconds(), CPU: p.CPU.Milliseconds()},
+		Worker:   done.Worker, Cached: kind == "hit" || done.Cached, Discovered: done.Discovered, Sent: done.Sent, Received: done.Received, WireSent: done.WireSent, WireReceived: done.WireReceived, Reason: reason, Duration: time.Since(start).Milliseconds()})
+}
+
+func (b *build) overtaken(key string, p zig.Plan, a fleet.Attempt) {
+	reason := "client finished first"
+	if a.Err != nil {
+		reason += ", attempt stopped: " + a.Err.Error()
+	}
+	b.report(event{Event: "overtaken", Key: key, Command: p.Args[0], Name: p.Name, Worker: a.Worker, Cached: a.Cached, Reason: reason,
+		Duration: a.Held.Milliseconds(), RemoteMetrics: nativeMetrics(a.Outcome)})
 }
 
 // Planning can stop before the build runner's --name option. Report only

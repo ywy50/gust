@@ -1,0 +1,31 @@
+{
+  "protocol": "docs/designs/scheduling-experiments.md#why-workers-supply-under-1",
+  "zig": "0.17.1",
+  "json_fields": 66,
+  "optimization": "small",
+  "worker_cpus": 4,
+  "gateway": false,
+  "client_slots": 32,
+  "routes": {
+    "plain": "zig build",
+    "off": "gust --local zig build",
+    "auto": "gust zig build",
+    "jN": "gust zig build -jN"
+  },
+  "gust_revision": "recorded with every build",
+  "primary_metric": "new worker results / numbered programs, auto against j64 in blocks 1 to 3",
+  "blocks": [
+    {"block": 0, "workers": 1, "programs": 1024, "routes": ["auto"], "seeds": [900000000]},
+    {"block": 30, "workers": 1, "programs": 1024, "routes": ["auto"], "seeds": [900014550]},
+    {"block": 10, "workers": 4, "programs": 1024, "routes": ["auto"], "seeds": [900004850]},
+    {"block": 1, "workers": 4, "programs": 1024, "routes": ["plain", "off", "auto", "j64", "j128"], "seeds": [900000485, 900000582, 900000679, 900000776, 900000873]},
+    {"block": 2, "workers": 4, "programs": 1024, "routes": ["off", "auto", "j64", "j128", "plain"], "seeds": [900000970, 900001067, 900001164, 900001261, 900001358]},
+    {"block": 3, "workers": 4, "programs": 1024, "routes": ["auto", "j64", "j128", "plain", "off"], "seeds": [900001455, 900001552, 900001649, 900001746, 900001843]},
+    {"block": 11, "workers": 1, "programs": 1024, "routes": ["off", "auto", "j40", "j80"], "seeds": [900005335, 900005432, 900005529, 900005626]},
+    {"block": 41, "workers": 22, "programs": 4096, "routes": ["off", "auto", "j120", "j208", "j416"], "seeds": [900019885, 900019982, 900020079, 900020176, 900020273]},
+    {"block": 61, "workers": 22, "programs": 4096, "routes": ["off", "auto", "j120", "j208", "j416"], "seeds": [900029585, 900029682, 900029779, 900029876, 900029973]},
+    {"block": 62, "workers": 16, "programs": 4096, "routes": ["off", "auto", "j96", "j160", "j320"], "seeds": [900030070, 900030167, 900030264, 900030361, 900030458]},
+    {"block": 63, "workers": 4, "programs": 1024, "routes": ["off", "auto", "j48", "j64", "j128"], "seeds": [900030555, 900030652, 900030749, 900030846, 900030943]},
+    {"block": 64, "workers": 1, "programs": 1024, "routes": ["off", "auto", "j36", "j40", "j80"], "seeds": [900031040, 900031137, 900031234, 900031331, 900031428]}
+  ]
+}

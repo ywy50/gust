@@ -31,9 +31,10 @@ gust --trace=json zig build 2> gust-trace.jsonl
 | `local` | Compiled locally |
 | `remote` | Handled by `worker` (`cached: true` = worker cache hit) |
 | `retry` | Worker failed; compiling locally |
+| `overtaken` | Client finished before `worker` |
 | `script` | `build.zig` compiled (or restored if `cached: true`); excluded from totals |
-| `unavailable` | `worker` failed to open; build continues without it |
-| `pass` | Delegated to original compiler or build tool. Group by `command`, `reason` and the optional Zig graph artifact `name` |
+| `unavailable` | `worker` failed to open |
+| `pass` | Left to the original tool. Group by `command`, `reason` and Zig step `name` |
 | `cache` | Cache maintenance note in `reason` |
 | `summary` | Totals |
 

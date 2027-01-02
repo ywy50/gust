@@ -51,6 +51,8 @@ Linux Zig executables linked to project shared libraries can show `local` follow
 
 For a slow Zig worker job with `--trace=json`, compare `compile_ms` with `duration_ms` and look for the rest in `schedule_ms`, `connect_ms`, `stage_ms`, `queue_ms` and `receive_ms`. `spare_sent_bytes` and `spare_received_bytes` count small files sent ahead that the other side already had.
 
+If workers supply few Zig results, read the [job fields](../../docs/contracts/cli.md) in `--trace=json`. `ready_jobs: 0` with low `schedule_ms` means Zig offered too little work. Many `overtaken` events mean the client repeated jobs that workers already held and finished them first.
+
 ## Edits and incremental compilation
 
 Do not tell users that incremental compilation works on workers. A worker compiles the whole file, crate or program that changed. Only the client's compiler can reuse its state inside one. Check [what an edit recompiles](../../docs/contracts/languages.md#what-an-edit-recompiles) for each language.

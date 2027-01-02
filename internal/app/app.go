@@ -202,6 +202,7 @@ type build struct {
 	pool                           *fleet.Pool
 	sources                        zig.Sources
 	hits, local, remote, fallbacks atomic.Int64
+	began                          time.Time
 }
 
 func getenv(key, def string) string {
@@ -459,7 +460,8 @@ func runZig(ctx context.Context, opts options, exe string, args []string) int {
 	if len(args) == 0 || opts.bypass || (!zig.IsCompile(args) && args[0] != "build" && args[0] != "run") {
 		return native()
 	}
-	b := &build{opts: opts}
+	start := time.Now()
+	b := &build{opts: opts, began: start}
 	ok, reason := true, ""
 	if args[0] == "build" {
 		ok, reason = zig.BuildSupported(args[1:])
@@ -474,7 +476,6 @@ func runZig(ctx context.Context, opts options, exe string, args []string) int {
 	}
 	b.ctx, b.cancel = context.WithCancel(ctx)
 	defer b.cancel()
-	start := time.Now()
 	defer func() {
 		b.report(event{Event: "summary", Hits: b.hits.Load(), Local: b.local.Load(), Remote: b.remote.Load(), Pass: b.fallbacks.Load(), Duration: time.Since(start).Milliseconds()})
 	}()
@@ -574,10 +575,11 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 				return nil, "", err
 			}
 		}
+		found := time.Now()
 		reply, path, err := b.restore(p, hit, true, true)
 		if err == nil {
 			b.store.Touch(key)
-			b.record(start, "hit", key, p, fleet.Done{}, "")
+			b.record(start, "hit", key, p, fleet.Done{}, time.Since(found), "")
 			return reply, path, nil
 		}
 		b.trace("discard   %.12s   %v", key, err)
@@ -587,6 +589,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 	var observed bool
 	isolate := p.IsolateC()
 	local := func(ctx context.Context) (store.Result, error) {
+		ctx = zig.CountCPU(ctx, &p.CPU)
 		job := p
 		if isolate {
 			private, err := os.MkdirTemp(filepath.Join(b.store.Dir, "tmp"), "c-object-")
@@ -612,7 +615,9 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 	var err error
 	switch {
 	case b.pool == nil:
+		compiling := time.Now()
 		done.Result, err = local(b.ctx)
+		done.Compile = time.Since(compiling)
 	case p.Local():
 		done, err = b.pool.Local(local)
 	default:
@@ -622,6 +627,7 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
+		compiled := time.Now()
 		// Recheck inputs before staging/saving; concurrent edits fall back to plain Zig.
 		if err := p.VerifySources(b.dir); err != nil {
 			return nil, "", err
@@ -658,10 +664,13 @@ func (b *build) compile(p zig.Plan) ([]byte, string, error) {
 			kind = "remote"
 			b.pool.RememberResult(key, done)
 		}
+		if done.Lost != nil {
+			b.handlers.Go(func() { b.overtaken(key, p, <-done.Lost) })
+		}
 		if done.Overtook != "" {
 			reason = "finished before " + done.Overtook
 		}
-		b.record(start, kind, key, p, done, reason)
+		b.record(start, kind, key, p, done, time.Since(compiled), reason)
 		return reply, path, nil
 	}
 }

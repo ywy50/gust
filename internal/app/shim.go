@@ -117,11 +117,13 @@ func (b *build) handle(c net.Conn) {
 		b.fallback(errors.New("the compiler runs in another directory"), args...)
 		return
 	}
+	planned := time.Now()
 	args, err = zig.ExpandArguments(b.dir, args)
 	var p zig.Plan
 	if err == nil {
 		p, err = b.sources.Plan(b.tool, b.id, b.dir, args, true)
 	}
+	p.Scan = time.Since(planned)
 	var reply []byte
 	if err == nil {
 		reply, _, err = b.compile(p)
