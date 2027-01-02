@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -136,23 +137,132 @@ func notWord(c rune) bool {
 	return !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9')
 }
 
+// condition is the expression of one #if or #elif.
+type condition struct {
+	text, dir string
+	system    bool
+}
+
+// A header probe under another name, such as #define HAS __has_include or
+// #define HAS(x) __has_include(x).
+var probeName = regexp.MustCompile(`^(?:\(\s*(\w+)\s*\)\s*)?__has_(?:include|include_next|embed)(?:\s*\(\s*(\w+)\s*\))?$`)
+
+func isProbeName(body string) bool {
+	m := probeName.FindStringSubmatch(body)
+	return m != nil && m[1] == m[2]
+}
+
+// renamedProbes adds the header names of all probes through such a macro.
+// Other definitions of the macro, usually 0, do no harm. It must run after
+// the scan, because a definition can follow its use in the file list.
+func (o *observer) renamedProbes() error {
+	if len(o.probes) == 0 {
+		return nil
+	}
+	any := "(?:" + strings.Join(slices.Sorted(maps.Keys(o.probes)), "|") + ")"
+	word := regexp.MustCompile(`\b` + any + `\b`)
+	literal := regexp.MustCompile(`\b` + any + hasOperand)
+	guard := regexp.MustCompile(`\bdefined\s*\(?\s*` + any + `\b`)
+	for name, bodies := range o.replacements {
+		for _, body := range bodies {
+			if word.MatchString(body) {
+				return fmt.Errorf("header probe inside macro %s", name)
+			}
+		}
+	}
+	for _, c := range o.conditions {
+		probes := literal.FindAllStringSubmatch(c.text, -1)
+		if len(word.FindAllString(c.text, -1)) != len(probes)+len(guard.FindAllString(c.text, -1)) {
+			return errors.New("macro in a renamed header probe")
+		}
+		for _, m := range probes {
+			if err := o.probed(m[1]+m[2], m[2] != "", c.dir); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (o *observer) probed(name string, angle bool, dir string) error {
+	if !headerName(name) || angle && strings.ContainsAny(name, " \t") {
+		return errors.New("untracked include probe")
+	}
+	o.name(name, dir)
+	return nil
+}
+
 // Pasting can synthesize __has_include without ever spelling it. Follow
 // possible expansions only from project conditions, leaving unrelated
 // uses (e.g. generating function names) alone. Consume each name once.
 func (o *observer) pastedCondition() bool {
-	queue := o.conditions
+	var queue []string
+	for _, c := range o.conditions {
+		if !c.system {
+			queue = append(queue, c.text)
+		}
+	}
+	follow := func(name string) {
+		queue = append(queue, o.replacements[name]...)
+		delete(o.replacements, name)
+	}
 	for len(queue) > 0 {
 		body := queue[0]
 		queue = queue[1:]
-		if strings.Contains(body, "##") || strings.Contains(body, "%:%:") {
-			return true
+		for _, part := range pastes(body) {
+			for _, probe := range []string{"__has_include_next", "__has_embed"} {
+				if strings.Contains(probe, part) {
+					return true
+				}
+			}
+			for name := range o.probes {
+				if strings.Contains(name, part) {
+					return true
+				}
+			}
+			for name := range o.replacements {
+				if strings.Contains(name, part) {
+					follow(name)
+				}
+			}
 		}
 		for name := range strings.FieldsFuncSeq(body, notWord) {
-			queue = append(queue, o.replacements[name]...)
-			delete(o.replacements, name)
+			follow(name)
 		}
 	}
 	return false
+}
+
+// pastes returns a fixed part of every token that ## creates in a macro
+// body. It is empty if both sides come from arguments.
+func pastes(body string) []string {
+	body = strings.ReplaceAll(body, "%:%:", "##")
+	params, text := "", body
+	if strings.HasPrefix(body, "(") {
+		params, text, _ = strings.Cut(body, ")")
+	}
+	variable := func(token string) bool {
+		return token == "" || strings.HasPrefix(token, "__VA_") ||
+			slices.Contains(slices.Collect(strings.FieldsFuncSeq(params, notWord)), token)
+	}
+	var parts []string
+	pieces := strings.Split(text, "##")
+	for i := range len(pieces) - 1 {
+		left, right := strings.TrimSpace(pieces[i]), strings.TrimSpace(pieces[i+1])
+		left = left[strings.LastIndexFunc(left, notWord)+1:]
+		if end := strings.IndexFunc(right, notWord); end >= 0 {
+			right = right[:end]
+		}
+		switch {
+		case !variable(left):
+			parts = append(parts, left)
+		case !variable(right):
+			parts = append(parts, right)
+		default:
+			parts = append(parts, "")
+		}
+	}
+	return parts
 }
 
 // Cleaning a parent traversal can discard a missing directory or follow
@@ -217,14 +327,19 @@ func (o *observer) directives(text []byte, dir string, system bool) error {
 		case "define":
 			key, value := identifier(rest)
 			if bytes.Contains(value, []byte("__has_include")) || bytes.Contains(value, []byte("__has_embed")) {
-				return errors.New("macro in __has_include or __has_embed")
+				if o.p.Translation() || !isProbeName(string(value)) {
+					return errors.New("macro in __has_include or __has_embed")
+				}
+				if o.probes == nil {
+					o.probes = map[string]bool{}
+				}
+				o.probes[string(key)] = true
+				continue
 			}
 			o.define(string(key), string(value))
 		case "if", "elif":
-			if !system {
-				o.conditions = append(o.conditions, string(rest))
-				o.macroBytes += len(rest) + 1
-			}
+			o.conditions = append(o.conditions, condition{string(rest), dir, system})
+			o.macroBytes += len(rest) + 1
 			// Bind each probe to its own operand, even between comparisons.
 			if !bytes.Contains(rest, []byte("__has_")) {
 				continue
@@ -234,11 +349,9 @@ func (o *observer) directives(text []byte, dir string, system bool) error {
 				return errors.New("macro in __has_include or __has_embed")
 			}
 			for _, m := range probes {
-				name := string(m[1]) + string(m[2])
-				if !headerName(name) || len(m[2]) != 0 && strings.ContainsAny(name, " \t") {
-					return errors.New("untracked include probe")
+				if err := o.probed(string(m[1])+string(m[2]), len(m[2]) != 0, dir); err != nil {
+					return err
 				}
-				o.name(name, dir)
 			}
 		}
 	}

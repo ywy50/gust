@@ -67,7 +67,14 @@ pub fn main() void {
 #endif
 #include <stdio.h>
 #define OPTIONAL "optional.h"
-#if __has_include("optional.h")
+#ifdef __has_include
+#define HAS_HEADER __has_include
+#else
+#define HAS_HEADER(x) 0
+#endif
+#define FEATURE(n) FEATURE_##n
+#define FEATURE_1 1
+#if FEATURE(1) && HAS_HEADER("optional.h")
 #include OPTIONAL
 #endif
 #ifndef EXTRA

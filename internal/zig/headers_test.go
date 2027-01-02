@@ -241,7 +241,16 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"#define PATH \"a\\\"b.h\"\n#include PATH",
 		"#define NAME(x) #x\n#include NAME(test.h)",
 		"#define NAME \"a\" \"b\"\n#include NAME",
-		"#define ALIAS __has_include\n#if ALIAS(\"file\")",
+		"#define ALIAS __has_include\n#if ALIAS(CMD)",
+		"#define ALIAS __has_include\n#if ALIAS(<a b.h>)",
+		"#define ALIAS __has_include\n#define OTHER ALIAS\n#if OTHER(\"file.h\")",
+		"#define HAS(x) __has_include(y)\n#if HAS(\"file.h\")",
+		"#define HAS(x) (__has_include(x) && 1)\n#if HAS(\"file.h\")",
+		"#define ALIAS __has_include\n#define CAT(a) ALI##a\n#if CAT(AS)(\"file.h\")",
+		"#define CAT(a) __has_##a\n#if CAT(include)(\"file.h\")",
+		"#define CAT(a) a##_include\n#if CAT(__has)(\"file.h\")",
+		"#define CAT(a,b) x##a##b\n#if CAT(y __has_,include)(\"file.h\")",
+		"#define ONE(a) TW##a\n#define TWO(a,b) a##b\n#if ONE(O)(__has_,include)(\"file.h\")",
 		"#define CALL(op) op\n#if CALL(__has_include)(\"maybe.h\")",
 		"#define CAT(a,b) a ## b\n#if CAT(__has_,include)(\"probe.h\")\n#endif",
 		"#define CAT(a,b) a%:%:b\n#define ALIAS CAT\n#elif ALIAS(__has_,embed)(\"probe.bin\")",
@@ -296,6 +305,29 @@ func TestIncludeMacroCandidates(t *testing.T) {
 		}
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// Real packages wrap __has_include, and paste names in conditions that
+// cannot turn into a header probe.
+func TestRenamedHeaderProbes(t *testing.T) {
+	dir := scratch(t)
+	p, err := foreignPlan(t, dir, "build-obj", "a.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Foreign.Search = nil
+	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1)\n#endif\n"+
+		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n")
+	put(t, dir, "sub/b.h", "#ifdef __has_include\n#define HAS __has_include\n#define WRAP(x) __has_include(x)\n#else\n#define HAS(x) 0\n#define WRAP(x) 0\n#endif\n#if HAS(\"three.h\")\n#endif\n")
+	facts, err := observed(t, p, "", "a.c", "sub/b.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one.h", "two.h", "sub/three.h"} {
+		if !slices.ContainsFunc(facts, func(f Fact) bool { return f.Path == filepath.Join(dir, name) && f.Hash == "" }) {
+			t.Errorf("missed the probe for %s", name)
 		}
 	}
 }
