@@ -257,7 +257,7 @@ make incrementalcheck INCREMENTAL_REQUIRE=all
 
 ### What is verified
 
-All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine.
+All rows ran on Linux x86-64 on 2027-01-03. "Worker" is a simulated worker on the same machine. The hosted Ubuntu 24.04 build passed the same checks with GNU Make 4.3 and CMake 3.31.6.
 
 | Language and tool | Version | Recompiled after one edit | Without workers | With a worker |
 | --- | --- | --- | --- | --- |
