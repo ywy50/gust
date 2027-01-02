@@ -140,12 +140,13 @@ func (h *Held) Close() {
 
 // drop stops a compiler and forgets it.
 func (k *Keeper) drop(c *compiler) {
-	c.kill()
+	// Forget it first, so that nobody finds a dying compiler busy.
 	k.mu.Lock()
 	if k.compilers[c.key] == c {
 		delete(k.compilers, c.key)
 	}
 	k.mu.Unlock()
+	c.kill()
 	k.empty()
 }
 
