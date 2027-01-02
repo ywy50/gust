@@ -50,6 +50,14 @@ In the discovery build all five machines showed compiler activity together in 33
 
 The protocol tests simultaneous use and accepted work. It cannot resolve which individual queue, transfer or compiler operation delayed an attempt. See the [separate scheduling comparison](../designs/scheduling-experiments.md) for a way to isolate those costs.
 
+### Why 8,192 programs did not mean 8,192 simultaneous jobs
+
+This is a follow-up calculation. The [old](https://github.com/ywy50/gust/blob/e84b9606fcc71e968751a863264f1da10906c3da/internal/fleet/route.go#L44-L57) and [new](https://github.com/ywy50/gust/blob/4b3a39732bab0bec256472e16266194f8c478abd/internal/fleet/route.go#L44-L57) versions both start with 32 client slots and budget one extra graph job per enrolled VM. With four workers, the default is 36 concurrent graph jobs. The [runner](../../scripts/projectcheck/instrumented_test.go) checks that capacity before measuring. Adding more files lengthens the queue without increasing that initial limit.
+
+Suppose all 36 jobs were independent compilations, 32 ran locally and four ran remotely throughout, each finishing at the same rate. Workers would supply 4 of 36 results, or 11.11%. To deliver 25% under that particular split, each remote slot would have to complete jobs about 2.67 times as fast as each local slot. This is a simplified illustration. Actual availability changes, workers can open additional slots and the client can race a worker. There is no fixed 11.11% upper bound.
+
+The measurements tell us when machines compiled and which results won. They do not give the ready queue length at each dispatch. A controlled follow-up should record that queue, connection waits and job lifetimes. Compare the same project under the default budget and a larger budget as a diagnostic. Keep any explicit job limit out of the automatic qualification sample.
+
 ## Reproduce
 
 Use the [trial 8 commands](../designs/sustained-compilation.md#more-work-at-the-original-width). The [interactive report](https://ywy50.github.io/gust/?tab=sustained&trial=8) retains each verified time, worker breakdown and the sampled CPU history.
