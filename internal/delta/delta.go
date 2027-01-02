@@ -267,6 +267,17 @@ func (e *Encoder) Encode(hash string, base, target []byte) ([]byte, error) {
 		return nil, err
 	}
 
+	// Drop streams that compression replaced before the output buffer grows.
+	if ctrlFlate {
+		w.ctrl = bytes.Buffer{}
+	}
+	if diffFlate {
+		w.diff = bytes.Buffer{}
+	}
+	if extraFlate {
+		w.extra = bytes.Buffer{}
+	}
+
 	var flags byte
 	if ctrlFlate {
 		flags |= flagCtrlFlate

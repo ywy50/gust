@@ -35,7 +35,7 @@ func (a *cmakeASM) project(root *os.Root, text string) {
 	if m == nil || !slices.Contains(strings.Fields(text[m[4]:m[5]]), "ASM") {
 		return
 	}
-	a.name = text[m[2]:m[3]]
+	a.name = strings.Clone(text[m[2]:m[3]])
 	// -D wins over set(... CACHE ...) in pre-project hooks. Require a
 	// complete bounded scan here without changing C/C++ launcher selection.
 	remaining := int64(1<<20) - int64(len(text))
