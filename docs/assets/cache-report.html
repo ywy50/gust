@@ -1021,6 +1021,7 @@ header:has(~:is(#routing-view,#scheduling-view,#architecture-view,#languages-vie
    <p>That is why your computer can have a free place while files remain. For a moment Zig has not asked for the next one, so Gust uses the place to try a file that a worker has. A file Zig asked for always goes first.</p>
    <p>With <code>-fincremental</code>, Zig compiles every file on your computer. Gust then adds no places for workers, because they could not help.</p>
    <p>In Rust builds without <code>--release</code>, your computer keeps any of your crates that it has compiled before, even with <b>Workers first</b>. Crates it has not compiled yet can go to a worker.</p>
+   <p>A Rust crate that needs more than 8 GiB of files also stays on your computer. The trace names the largest folder. Large files that only lie beside the source do not count.</p>
    <p>One program is one job here, even with hundreds of modules. A project that needs each file before it can start the next one cannot use more places. <a href="?tab=architecture#calc-steps">See what can run in parallel</a>.</p>
   </div>
  </details>
