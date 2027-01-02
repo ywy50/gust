@@ -158,6 +158,12 @@ func (b *build) handle(c net.Conn) {
 	if err == nil {
 		reply, _, err = b.compile(p)
 	}
+	if err != nil && b.ctx.Err() != nil {
+		// Without a reply, the shim would start Zig for a build that has ended.
+		_ = c.SetDeadline(time.Now().Add(time.Second))
+		_ = shim.Reply(c, []byte{0})
+		return
+	}
 	if err != nil {
 		if !errors.Is(err, zig.ErrScript) {
 			b.fallback(err, args...)

@@ -1,12 +1,16 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"gust/internal/fleet"
+	"gust/internal/shim"
 	"gust/internal/zig"
 )
 
@@ -39,6 +43,34 @@ func TestZigWorkerRequestSummary(t *testing.T) {
 		*summary.WorkersRequested != 0 || summary.Local != 1 ||
 		!strings.Contains(lines[2], "0 workers requested") || strings.Contains(lines[3], "workers requested") {
 		t.Fatalf("incorrect worker reservation accounting: %s", data)
+	}
+}
+
+func TestCancelledBuildStartsNoCompiler(t *testing.T) {
+	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cancelled := range []bool{false, true} {
+		b := &build{dir: dir, opts: options{json: true}}
+		b.ctx, b.cancel = context.WithCancel(t.Context())
+		if cancelled {
+			b.cancel()
+		}
+		client, server := net.Pipe()
+		done := make(chan struct{})
+		go func() { b.handle(server); close(done) }()
+		if err := shim.WriteRequest(client, dir, []string{"build-exe", "--unknown", "--listen=-"}); err != nil {
+			t.Fatal(err)
+		}
+		// An empty reply makes the shim start Zig.
+		if reply, err := shim.ReadReply(client); err != nil || (len(reply) == 0) == cancelled {
+			t.Errorf("cancelled=%t: reply %q, %v", cancelled, reply, err)
+		}
+		client.Close()
+		<-done
+		b.cancel()
 	}
 }
 
