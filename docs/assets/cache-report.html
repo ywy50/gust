@@ -309,16 +309,17 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
  </div></div>
  <div class="wrap title">
   <h1 id="page-title">Does Gust reuse work from other machines?</h1>
-  <p id="subtitle">Gust speeds up builds by sharing compile work between computers. We tested whether a build can reuse what another computer has already compiled.</p>
+  <p id="subtitle">Our main test builds 160 Zig programs. Each parses a JSON record with a seed and a program number. We timed rebuilding the same code to see how often four workers could send back a saved result.</p>
  </div>
 </header>
 
 <main id="sustained-view" class="wrap" hidden>
  <section id="measured-load">
   <p class="answer" id="load-verdict"></p>
-  <p>The client is the computer that starts the build. We built each project with workers off and on, once with the old version of Gust and once with the new one. With workers on, Gust decides where to compile. <b>Choose a project to see its details.</b></p>
+  <p>Each program reads one or more JSON <b>records</b>. A <b>field</b> is a named value, such as the program number. <b>Choose a project</b> to see its source size.</p>
+  <p class="note">Build time in seconds with workers off → automatic scheduling on four workers.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Every project with workers off and on"><table id="load-overview" class="plain"></table></div>
-  <p class="note">Times are seconds for one build, so small differences mean little. Each version built its own new code. The two versions differ in how they find finished files on workers.</p>
+  <p class="note">The client is the computer that starts the build. A faster build that finished entirely on the client cannot establish a benefit from remote compilation. The versions differ in how they find saved files on workers. Each version used its own inputs. One run per condition cannot establish a typical speedup.</p>
  </section>
  <section id="load-project">
   <h2 id="load-name"></h2>
@@ -329,8 +330,16 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   <div class="scroll" tabindex="0" role="region" aria-label="What the workers did"><table id="load-outcomes"></table></div>
   <p><a id="load-rebuild" href="?tab=rebuilds">See what happened when we built the same code again</a></p>
   <p class="note"><a id="workload-link" href="?tab=sustained">Link to this project</a> · <a href="#measured-load">Back to all projects</a></p>
+  <details id="source-size">
+   <summary>How much code was in this build?</summary>
+   <div class="inside">
+    <div class="scroll" tabindex="0" role="region" aria-label="Zig program and project sizes"><table id="load-source"></table></div>
+    <p>Each numbered file builds one executable. Six other jobs build a generator, two libraries and three supporting programs. We count the Zig and C source files in the project, including build scripts. Compiled binaries and the Zig standard library are excluded.</p>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/zig-workloads.md">See all source sizes, examples and comparisons</a></p>
+   </div>
+  </details>
   <details id="similar-work" hidden>
-   <summary>Compare 309 large programs with 8,192 small ones</summary>
+   <summary>Compare 309 and 8,192 programs at similar total CPU cost</summary>
    <div class="inside">
     <p id="cost-distance"></p>
     <div class="scroll" tabindex="0" role="region" aria-label="Worker contribution at similar total CPU cost"><table id="cost-split"></table></div>
@@ -453,6 +462,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   <p id="rebuild-answer" class="answer" role="status"></p>
   <fieldset id="rebuild-project" class="options pills" hidden></fieldset>
   <h2 id="rebuild-name"></h2>
+  <p id="rebuild-task"></p>
   <div id="rebuild-bars" class="pair"></div>
   <p class="note">Time for each build. Shorter is faster. Every build starts without installed files. Zig’s own toolchain cache and the files on the four workers stay in place.</p>
   <p><a id="rebuild-first" href="?tab=sustained">See the first build of this project</a> · <a id="rebuild-permalink" href="?tab=rebuilds">Link to this comparison</a></p>
@@ -468,6 +478,14 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   <p id="rebuild-origin"></p>
   <div class="scroll" tabindex="0" role="region" aria-label="Numbered programs on each worker"><table id="rebuild-machines"></table></div>
   <p class="note">A worker can save a copy even if the client finished first. A worker may also have a result that the directory does not list. <a href="?tab=routing">Try each path</a>.</p>
+  <details>
+   <summary>What does one program do and how much source is there?</summary>
+   <div class="inside">
+    <p>A JSON record contains named values called fields. Each independent executable parses the data embedded in its source. We run it after timing the build, to check its answer.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Rebuilt program and project sizes"><table id="rebuild-source"></table></div>
+    <p><a href="https://github.com/ywy50/gust/blob/main/docs/reports/zig-workloads.md">See what each project includes</a></p>
+   </div>
+  </details>
   <details>
    <summary>Cache hits and misses including supporting jobs</summary>
    <div class="inside">
@@ -767,7 +785,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
 
  <section>
   <h2>Is more reuse always faster?</h2>
-  <p>No. We repeated build 3, the fresh copy, with a smaller project in three different setups.</p>
+  <p>No. We repeated build 3, the fresh copy, with eight Zig programs that do arithmetic, in three different setups.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Build 3 in every test"><table id="tests" class="plain"></table></div>
   <p id="tests-meaning"></p>
   <p class="note">Times are for a typical (median) build. Only compare old with new inside one row. The rows used different projects, computers and connections.</p>
@@ -776,7 +794,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
  <section>
   <h2>All the details</h2>
   <details id="explore"><summary>Every number for one build</summary><div class="inside">
-   <fieldset id="test" class="options pills"><legend>Which test?</legend><label><input type="radio" name="test" id="test-natural" value="natural" checked><b>Main test</b></label><label><input type="radio" name="test" id="test-fleet" value="fleet"><b>Small project</b></label><label><input type="radio" name="test" id="test-remote" value="remote"><b>Small project, workers forced</b></label><label><input type="radio" name="test" id="test-control" value="control"><b>Small project, simulated workers</b></label></fieldset>
+   <fieldset id="test" class="options pills"><legend>Which test?</legend><label><input type="radio" name="test" id="test-natural" value="natural" checked><b>160 JSON parsers</b></label><label><input type="radio" name="test" id="test-fleet" value="fleet"><b>8 programs, automatic</b></label><label><input type="radio" name="test" id="test-remote" value="remote"><b>8 programs, workers forced</b></label><label><input type="radio" name="test" id="test-control" value="control"><b>8 programs, simulated workers</b></label></fieldset>
    <fieldset id="build" class="options pills"><legend>Which build?</legend><label><input type="radio" name="build" id="build-first" value="first"><b>1. New code</b></label><label><input type="radio" name="build" id="build-warm" value="warm"><b>2. Same folder again</b></label><label><input type="radio" name="build" id="build-fresh" value="fresh" checked><b>3. Fresh copy</b></label><label><input type="radio" name="build" id="build-edit" value="edit"><b>4. Small edit</b></label></fieldset>
    <div aria-live="polite" aria-atomic="true">
     <h3 id="heading"></h3>
@@ -812,7 +830,7 @@ header:has(~:is(#routing-view,#architecture-view):not([hidden])) .title{padding:
   </div></details>
 
   <details id="pilots"><summary>How we chose the project for the main test</summary><div class="inside">
-   <p>Small builds never reach the workers, because the client finishes first. We tried larger and larger projects until workers took part, with two builds per version at each size.</p>
+   <p>The eight-program build finished on our computer. We tried projects with more programs until workers took part, with two builds per version at each size. The arithmetic programs add numbers from shared inputs. The JSON parsers read a seed and program number before doing the same calculation.</p>
    <p>To qualify, each version had to compile on at least two workers during a single build 1, and receive a result from a worker in build 3. The first project to pass was used. These tryouts are not part of the results.</p>
    <div class="scroll" tabindex="0" role="region" aria-label="Projects tried"><table id="attempts"></table></div>
    <p class="note">“Workers compiling” is the most workers that compiled new code during one build 1. Reused results do not count. The 7950X client reaches the workers through an SSH gateway. The 5950X client runs Sortie, which manages the virtual machines, directly. Both use the same four real virtual machines. <a href="https://github.com/ywy50/gust/tree/main/docs/reports/cache-discovery">Raw data</a>.</p>
