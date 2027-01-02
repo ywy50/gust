@@ -146,6 +146,25 @@ Measure hits and misses over all jobs and separately for numbered programs. For 
 
 Require the last build to restore all eligible programs locally, with no worker requests. Record any deviation. Never infer a directory miss from a client compile alone. A disconnected gateway can be skipped, and entries can go stale. A higher hit rate can still cost time. Compare the measured elapsed time, client and worker CPU and bytes with local-only compilation. Do not infer individual transfer speed from an entire build. Keep slower builds and missing results visible on the [public report](https://ywy50.github.io/gust/?tab=sustained).
 
+### Measure copies independently before a rebuild
+
+**Question.** Among numbered programs with a verified output on an enrolled worker immediately before a rebuild, how many does automatic routing recover from a worker cache? A program that previously finished on the client may qualify. A previous worker result that disappeared cannot qualify.
+
+This is a separate prospective diagnostic, registered on 2027-01-02 after the trial 7 rebuild and before checking any worker stores. It tests the [availability gap](../reports/worker-cache-discovery.md#which-results-could-have-been-reused). It cannot reconstruct historical availability.
+
+**Hypothesis.** The discovery revision recovers a higher fraction of programs with a verified copy than the earlier revision. The alternative is that ordinary submissions recover as many or that local execution wins despite a saved copy. Compare the fractions within each project. An equal or lower fraction contradicts the directional prediction for that project. If a version has no verified copies, its rate is undefined. Report each project separately even if they disagree.
+
+**Controlled inputs.** Repeat the exact [64 and 309 executable graphs](../reports/zig-workloads.md) of trials 5 and 7. Each program parses 258 JSON values and checks 256 of them in a weighted sum. Use the same optimization for execution speed, Git revisions, seeds, compiler, client, four VMs, gateway, normal parallelism and timing controls. Run one diagnostic pair per graph in increasing program count, discovery first on both, reversing the original order. Trial 7 has already had another rebuild. Preserve all existing copies, including those left after a lost race. Do not fill, clear, pin or advertise any entry for this diagnostic.
+
+**Procedure.**
+
+1. Time plain Zig and workers-off Gust as usual. Verify bytes and program exits. Use the full key for each local compiler action, the plain executable digest and the four running observers. Keep keys and digests private.
+2. Immediately before launching automatic scheduling on an empty client, ask each worker to check only these keys. Verify the stored action, compiler reply and output content against the reference. Preserve which of the four stores had each program. A damaged or missing entry is unavailable. A failed observer or unreadable store makes the inventory incomplete. Preserve the error and make no recovery claim.
+3. Record the inventory outside the build clock. Run the unmodified Gust binary. Require identical action keys on the rebuild, verified outputs, no retries or pass-throughs and five-machine CPU observations. Then remove only the generated project's Zig cache and installed files, retain the client Gust store and measure restoration as before.
+4. Count a program with multiple verified copies once. Divide the number served from a verified holder's cache by the number in that set. Report the rest by new client compilation, new worker compilation or a hit on a worker outside the snapshot. Separately count hits with no prior observed copy. Publish the per-program outcomes alongside the timing controls.
+
+**Limits.** A verified byte match is an opportunity at inspection time. A worker can subsequently disappear, become busy or evict a file. A free client may start first. The inventory is not a simultaneous snapshot of all hosts and cannot show whether fetching would have been faster. Inspection can warm the filesystem cache. Compare these counts descriptively. The starting sets, seed, revision and cache history can differ. One pair per graph cannot establish significance. Keep measured times separate from the uninspected runs, and keep this diagnostic out of the 100 pairs.
+
 ### Original pilot, retained for reproduction only
 
 The procedure below explains the [first measurements](../reports/sustained-compilation.md). Its final size and decision to defer CPU accounting do not apply to the follow-up.
