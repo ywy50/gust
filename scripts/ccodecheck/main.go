@@ -44,6 +44,15 @@ pub fn build(b: *std.Build) void {
     mod.addIncludePath(b.path("include"));
     mod.addIncludePath(b.path("second"));
     mod.addCSourceFiles(.{ .files = &.{ "src/add.c", "src/mul.c", "src/half.S" }, .flags = &.{b.fmt("-DSCALE={s}", .{scale})} });
+    // Zig writes these headers into its cache on every clean build, one in
+    // a subdirectory and one in a tree of several files.
+    const level = b.option(i64, "level", "A generated value") orelse 0;
+    mod.addConfigHeader(b.addConfigHeader(.{ .include_path = "generated/level.h" }, .{ .LEVEL = level }));
+    const dep = b.addLibrary(.{ .name = "dep", .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }) });
+    dep.root_module.addCSourceFiles(.{ .files = &.{"dep/dep.c"} });
+    dep.installHeader(b.path("dep/dep.h"), "dep/dep.h");
+    dep.installHeader(b.path("dep/more.h"), "dep/more.h");
+    mod.linkLibrary(dep);
     mod.addLibraryPath(b.path("libs"));
     mod.linkSystemLibrary("ext", .{ .use_pkg_config = .no });
     const exe = b.addExecutable(.{ .name = "capp", .root_module = mod });
@@ -61,6 +70,8 @@ pub fn main() void {
 `,
 	"src/add.c": `#include <config.h>
 #include ADD_HEADER
+#include <generated/level.h>
+#include <dep/dep.h>
 #include <stdio.h>
 #define OPTIONAL "optional.h"
 #if __has_include("optional.h")
@@ -69,11 +80,14 @@ pub fn main() void {
 #ifndef EXTRA
 #define EXTRA 0
 #endif
-int add(int a, int b) { if (a == 12345) puts("never"); return (a + b) * SCALE + ADD_MORE + EXTRA; }
+int add(int a, int b) { if (a == 12345) puts("never"); return (a + b) * SCALE + ADD_MORE + EXTRA + LEVEL + DEP + dep(); }
 `,
 	"src/mul.c":          "#include \"local.h\"\n#include <math.h>\nint mul(int a, int b) { return a * b + LOCAL; }\n",
 	"src/half.S":         "#include \"half.h\"\n.data\n.globl half\nhalf: .long HALF\n",
 	"src/half.h":         "#define HALF 7\n",
+	"dep/dep.c":          "int dep(void) { return 0; }\n",
+	"dep/dep.h":          "#include \"more.h\"\nint dep(void);\n",
+	"dep/more.h":         "#define DEP 0\n",
 	"src/local.h":        "#define LOCAL 1\n",
 	"second/add.h":       "#define ADD_MORE 0\n",
 	"include/config.h":   "#define ADD_HEADER \"add.h\"\n#define ORDINARY_LOG \"status.log\"\n",
@@ -276,6 +290,7 @@ func (c *check) run() error {
 		{"edit a macro-included header", "second/add.h", "#define ADD_MORE 5\n", "add=14 mul=13 ext=40 half=7"},
 		{"shadow it in an earlier directory", "include/add.h", "#define ADD_MORE 100\n", "add=109 mul=13 ext=40 half=7"},
 		{"shadow it beside the include", "src/add.h", "#define ADD_MORE 200\n", "add=209 mul=13 ext=40 half=7"},
+		{"edit an installed header", "dep/more.h", "#define DEP 6\n", "add=15 mul=13 ext=40 half=7"},
 		{"edit a path used only as a string", "include/status.log", "changed\n", "hit"},
 		{"add an optional header", "include/optional.h", "#define EXTRA 1000\n", "add=1009 mul=13 ext=40 half=7"},
 		{"shadow a system header", "include/math.h", "#define LOCAL_MATH\n", want},
@@ -306,6 +321,12 @@ func (c *check) run() error {
 		}
 	}
 	if err := expect("change a C macro", "local", "add=12 mul=13 ext=40 half=7", "-Dscale=4"); err != nil {
+		return err
+	}
+	if err := expect("change a generated header", "local", "add=11 mul=13 ext=40 half=7", "-Dlevel=2"); err != nil {
+		return err
+	}
+	if err := expect("  again", "hit", "add=11 mul=13 ext=40 half=7", "-Dlevel=2"); err != nil {
 		return err
 	}
 	if err := c.library("41"); err != nil {
@@ -420,7 +441,8 @@ func (c *check) mistakes() error {
 }
 
 var opened = regexp.MustCompile(`^(\d+) (?:openat|open)\([^"]*"([^"]+)".*?(?:= (\d+)|<unfinished)`)
-var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*= 0`)
+var cloned = regexp.MustCompile(`^(\d+) (?:<\.\.\. )?(?:clone3?|v?fork)\b.*= (\d+)$`)
+var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*(?:= 0|<unfinished)`)
 var usrLib = regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`)
 var linkerLib = regexp.MustCompile(`/(libisl|libmpc|libmpfr|libgmp|libzstd|libz)\.so`)
 var hiddenLog = regexp.MustCompile(`(?m)^(gust: .*|.*(--listen=-|failed command|--seed|build command failed).*|.*[0-9]+(ms|us|s|M|G|K)\b.*)$`)
@@ -435,7 +457,7 @@ func (c *check) traced() error {
 		return err
 	}
 	log := filepath.Join(c.root, "trace")
-	cmd := c.command("strace", append([]string{"-f", "-qq", "-e", "trace=open,openat,execve", "-o", log, c.gust, "zig"}, c.args()...)...)
+	cmd := c.command("strace", append([]string{"-f", "-qq", "-e", "trace=open,openat,execve,clone,clone3,fork,vfork", "-o", log, c.gust, "zig"}, c.args()...)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("traced build: %w\n%s", err, out)
 	}
@@ -470,6 +492,12 @@ func (c *check) traced() error {
 		return err
 	}
 	compiler := map[string]bool{} // processes that run Zig
+	parent := map[string]string{} // a thread runs the program of its process
+	for line := range strings.Lines(string(trace)) {
+		if m := cloned.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			parent[m[2]] = m[1]
+		}
+	}
 	lib := filepath.Dir(zigExe) + "/"
 	seen, missing := 0, []string{}
 	for line := range strings.Lines(string(trace)) {
@@ -482,7 +510,11 @@ func (c *check) traced() error {
 		if m == nil || !filepath.IsAbs(m[2]) {
 			continue
 		}
-		if other, known := compiler[m[1]]; known && !other {
+		pid := m[1]
+		for _, known := compiler[pid]; !known && parent[pid] != ""; _, known = compiler[pid] {
+			pid = parent[pid]
+		}
+		if other, known := compiler[pid]; known && !other {
 			continue // Gust, the build script or the C compiler
 		}
 		real, err := filepath.EvalSymlinks(m[2])

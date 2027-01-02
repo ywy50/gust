@@ -11,15 +11,15 @@ Prefix the project's normal build command with `gust`, preserving all arguments:
 gust zig build test
 ```
 
-Exit status, compiler diagnostics, and test output match the original tool; judge builds by exit status. Never modify `build.zig`, Makefiles, or compiler flags to accommodate Gust.
+Exit status, diagnostics and test output match the original tool; judge builds by exit status. Never modify `build.zig`, Makefiles, or compiler flags to accommodate Gust.
 
 `gust --help` lists the supported tools. Read [tool notes](tools.md) before using anything other than `gust zig build`, and for unexpected `local` or `pass` events.
 
-`gust schema` describes every Gust command, option, result field and error as JSON, and `gust schema cache` only one group. Management commands accept `--json`. Failures then print an error object containing a `hint` on the last line of stderr.
+`gust schema` describes every command, option, result field and error as JSON, `gust schema cache` only one group. With `--json`, failures end stderr with an error object containing a `hint`.
 
 ## See what happened
 
-Emit JSON trace events on stderr (compiler diagnostics share stderr, so parse only lines starting with `{`):
+Emit JSON trace events on stderr. Diagnostics share it, so parse only lines starting with `{`:
 
 ```sh
 gust --trace=json zig build 2> gust-trace.jsonl
@@ -37,17 +37,17 @@ gust --trace=json zig build 2> gust-trace.jsonl
 | `cache` | Cache maintenance note in `reason` |
 | `summary` | Build totals |
 
-`pass` and `retry` events are not build failures.
+`pass` and `retry` are not failures.
 
 ## Distribute one program
 
-Gust distributes separate compiler calls. A single Zig executable [can link objects](../../docs/guides/zig.md) built on different machines. Additional imports alone leave one call. Check the [project guides](../../docs/guides/README.md) before changing another project's build, preserve independent steps already present, and compare with the plain build and its tests.
+Gust distributes separate compiler calls. One Zig executable [can link objects](../../docs/guides/zig.md) from different machines. More imports alone leave one call. Before changing another project's build, read the [project guides](../../docs/guides/README.md). Preserve existing independent steps and compare with the plain build and its tests.
 
-Local CPUs run first. Use `GUST_ROUTE=remote` to force remote placement. For proof of distribution, require uncached `remote` results for different parts of that program on distinct workers. A successful build alone proves nothing about placement.
+Local CPUs run first. Use `GUST_ROUTE=remote` to force remote placement. For proof of distribution, require uncached `remote` results for different parts of that program on distinct workers. A successful build alone proves nothing about placement. Incremental compilation [does not work on workers](tools.md#edits-and-incremental-compilation).
 
 ## Use Sortie workers
 
-Inspect enrolled workers first, or enroll explicitly allocated `gust-*` sessions:
+Inspect enrolled workers first, or enroll sessions the user explicitly allocated. Any valid Sortie session name works:
 
 ```sh
 gust workers list
@@ -55,12 +55,12 @@ gust workers set gust-1 gust-2
 gust workers check
 ```
 
-- Use only user-allocated `gust-*` sessions; never start, stop, or release machines during builds.
+- Use only sessions the user allocated; never pick others from `sortie ls`, and never start, stop, or release machines during builds. When working on Gust itself, use only allocated `gust-*` sessions.
 - Workers receive source inputs and return executable outputs run locally—enroll trusted machines only; use `gust --local` to keep source local.
 - `gust workers check` opens sessions kept idle for 10 minutes; run `gust workers disconnect` to close them.
 - `gust workers set --ranges gust-01..gust-04` replaces enrollment with one inclusive numeric range. Use only when every member is allocated and trusted. Without `--ranges`, dots are literal. For intervals above 256, list reports `range` and check needs explicit names.
 
-Preview worker cleanup with `gust cache prune --worker gust-1 --max-size 10G --dry-run --json`. Only omit `--dry-run` for an authorized eviction. After an interrupted request, inspect `gust cache stats --worker gust-1 --json` before retrying.
+Preview worker cleanup with `gust cache prune --worker gust-1 --max-size 10G --dry-run --json`. Omit `--dry-run` only when authorized. After an interrupted request, inspect `gust cache stats --worker gust-1 --json` before retrying.
 
 ## When something goes wrong
 
@@ -73,6 +73,6 @@ See [troubleshooting](../../docs/cookbook/troubleshooting.md) and the [command l
 
 ## Update or remove Gust
 
-Inspect the latest release with `gust update --check` and install it with `gust update`. Use the package manager for packaged installations.
+Inspect the latest release with `gust update --check` and install it with `gust update`. Exit code 2 with `Not updated` means a development build is still installed. Only replace it with the printed `gust update --version TAG` command if the user wants the release. Update packaged installations with their package manager.
 
 `gust uninstall --dry-run --json` verifies a Linux user install. Only use `gust uninstall --yes` for explicitly authorized removal. It preserves caches, configuration, skills, sessions and worker files.

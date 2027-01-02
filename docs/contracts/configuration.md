@@ -25,7 +25,7 @@ For [worker cache maintenance](cli.md#worker-cache), `--worker` selects one entr
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `GUST_WORKERS` | saved list | Comma- or space-separated `gust-` sessions. `off` compiles locally |
+| `GUST_WORKERS` | saved list | Comma- or space-separated [worker names](#worker-names). `off` compiles locally |
 | `GUST_PROVIDER` | `sortie` | How Gust reaches the workers: `sortie`, `ssh` or a [command of your own](../cookbook/providers.md) with `{name}` and `{script}` |
 | `GUST_VIA` | saved value | SSH alias of a gateway that runs the provider's command |
 | `GUST_SORTIE` | `sortie` | Path of the Sortie executable, on the gateway if there is one |
@@ -81,10 +81,21 @@ Written by `gust workers set` (without `--rustc`, clears saved compiler) and emp
 
 Gust reads the worker file only when it is a regular file owned by the caller and not writable by group or others. A symlink, another owner's file, or group or world write access is a configuration error.
 
-An optional `provider` field uses the same values as `GUST_PROVIDER`. Without it, the workers are Sortie sessions, and their names must begin with `gust-`. Other providers accept host and pod names. Duplicate names, unsafe names and shell syntax are rejected.
+An optional `provider` field uses the same values as `GUST_PROVIDER`. Without it, the workers are Sortie sessions. Names follow [these rules](#worker-names).
 Each worker pool takes a private copy of the ordered names. Before opening any connection it validates the entire selection, including unused entries. A changed enrollment applies to subsequent pools.
 The optional `slots` field uses the same values as `GUST_WORKER_SLOTS`, which overrides it.
 Set `"rebrew": true` in the trusted worker configuration to enable the experimental compiler route for ordinary `gust rebrew` calls. This setting defaults to false and project files cannot add worker destinations.
+
+### Worker names
+
+Gust uses only the names you list or enroll. It never looks for other sessions and never starts, stops or removes one.
+
+| Provider | Accepted names |
+| --- | --- |
+| Sortie | Every valid Sortie session name: 1 to 63 letters, digits, dots, underscores or dashes, starting with a letter. Sortie reserves names that begin with `bc-`. No other prefix is required or refused |
+| SSH or your own command | Host and pod names of up to 253 characters, such as `me@office-1`. They start with a letter or digit and can also contain `:` and `/` |
+
+Duplicate names, spaces and shell characters are refused for every provider. Sortie session IDs such as `20270103-120000` are not names. Give such a session a name with `sortie rename ID NAME`. `GUST_WORKERS=off`, `--workers=off` and `gust workers set off` mean no workers, so rename a session that is called `off`.
 
 ### Numbered workers
 

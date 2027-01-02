@@ -21,6 +21,7 @@ import (
 
 	"gust/internal/fleet"
 	"gust/scripts/internal/objectcheck"
+	"gust/scripts/internal/zigcheck"
 )
 
 const usage = `USAGE
@@ -243,7 +244,7 @@ func check(ctx context.Context, live bool, gust, popt string) error {
 	defer os.RemoveAll(root)
 	cfg := fleet.Config{Workers: []string{"gust-local"}, Sortie: filepath.Join(root, "sortie")}
 	if live {
-		cfg, err = fleet.Load("", "")
+		cfg, err = zigcheck.Enrolled()
 		if err != nil {
 			return err
 		}

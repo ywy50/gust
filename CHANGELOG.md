@@ -7,17 +7,26 @@
 - The README now shows how to check the installed version, update and uninstall. Pull requests and releases [run its commands](docs/cookbook/verification.md#follow-the-readme-as-a-new-user) in an empty home directory.
 - The agent skill is a third of its former length. Notes for single build tools moved to [tools.md](skills/gust/tools.md).
 
+## 0.10.4 - 2027-01-03
+
+### Fixed
+
+- Gust accepts [every valid Sortie session name](docs/contracts/configuration.md#worker-names) you list or enroll, such as `team-gust-1`. Until now a name had to begin with `gust-`. This also covers numbered ranges, gateways and distcc. Gust still uses only the sessions you name and never starts or stops one.
+- Rust libraries can be reused when you build the same code in another folder. Give both folders one name with `--remap-path-prefix=FOLDER=/name`. Libraries from outside the checkout, such as registry dependencies, need no remap. Gust had included the folder in every Rust cache key, so a second checkout compiled everything again. A library that could contain the folder, for example through `env!("CARGO_MANIFEST_DIR")`, [still compiles again](docs/cookbook/traditional.md#the-same-code-in-another-folder). Existing results stay valid in their own folder.
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
+- `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed
 
-- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-builds). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
+- Cargo `dev` and `test` builds distributed to workers now give [the same files as plain Cargo](docs/cookbook/traditional.md#incremental-compilation). Workers used to compile your own crates without Cargo's incremental option, which changed the libraries and the program. Those crates rebuild once with new cache keys. Release builds keep their cache.
 - Every setting that turns Cargo's incremental builds on now keeps the affected crates on your machine. Before, only `CARGO_INCREMENTAL=1` did. Crates your machine has already compiled incrementally stay there too, so an edit rebuilds only what changed.
 - Test programs compile and link on workers. Cargo builds them with `--test`, which Gust did not accept, so `cargo test` compiled all of them on your machine. This covers unit tests, integration tests, tests with `harness = false` and `cargo check --tests`. [Tests always run on your machine](docs/guides/rust.md#limits), and Gust never stores their outcome. They can use hardening options such as `-C link-arg=-Wl,-z,relro,-z,now`, as can other linked programs. Any other linker argument keeps the link on your machine. Lint levels written without a space, such as `-Dwarnings`, no longer keep a crate local.
 
 ### Changed
 
-- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-builds). Rust events no longer have an `incremental_disabled` field.
+- With sccache 0.20 or later, `gust cargo build` leaves your own crates incremental and lets sccache cache the others. Older versions still get `CARGO_INCREMENTAL=0`, and JSON traces now report it as a [`wrapper` event](docs/contracts/cli.md#rust-incremental-compilation). Rust events no longer have an `incremental_disabled` field.
 
 ## 0.10.2 - 2027-01-03
 

@@ -64,7 +64,7 @@ scripts/headless.sh go test ./internal/fleet -run '^$' -bench '^BenchmarkResultM
 
 ## Check enrolled Sortie workers
 
-Trusted workers only (receives fixture inputs, may bootstrap Zig, returns native executables run locally). Inspect enrollment, then run against 1–4 enrolled `gust-*` sessions (keeps saved Sortie path/gateway, never manages VMs; final outage checks stay offline):
+Trusted workers only (receives fixture inputs, may bootstrap Zig, returns native executables run locally). Inspect enrollment, then run against 1–4 enrolled `gust-*` sessions (this project's live checks refuse other Sortie names, which [Gust itself accepts](../contracts/configuration.md#worker-names); keeps saved Sortie path/gateway, never manages VMs; final outage checks stay offline):
 
 ```sh
 scripts/headless.sh bin/gust workers list

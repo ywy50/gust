@@ -28,6 +28,8 @@ type Invocation struct {
 	emissions             []string
 	suffix                string
 	emit                  int
+	paths                 []pathArg
+	remaps                []string
 }
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
@@ -149,6 +151,7 @@ func Parse(args []string) (Invocation, error) {
 				return p, errors.New("unsupported compiler option")
 			}
 			p.Source = arg
+			p.markPath(i, arg)
 			continue
 		}
 		switch key {
@@ -166,6 +169,7 @@ func Parse(args []string) (Invocation, error) {
 			}
 		case "--out-dir":
 			p.OutDir = value
+			p.markPath(i, value)
 		case "--emit":
 			p.emissions = strings.Split(value, ",")
 			if !inline || len(p.emissions) == 0 {
@@ -195,6 +199,7 @@ func Parse(args []string) (Invocation, error) {
 				return p, errors.New("unsupported external crate artifact")
 			}
 			p.externs = append(p.externs, path)
+			p.markPath(i, path)
 			continue
 		case "-L":
 			kind, path, ok := strings.Cut(value, "=")
@@ -209,6 +214,7 @@ func Parse(args []string) (Invocation, error) {
 			default:
 				return p, errors.New("unsupported library search path")
 			}
+			p.markPath(i, path)
 			continue
 		case "-l":
 			if name, ok := dynamicLibrary(value); ok {
@@ -247,8 +253,11 @@ func Parse(args []string) (Invocation, error) {
 				return p, errors.New("unsupported code generation option")
 			}
 			key += option
+		case "--remap-path-prefix":
+			p.markRemap(i, value)
+			continue
 		case "--cfg", "--check-cfg", "--cap-lints", "--force-warn", "--allow", "--warn", "--deny", "--forbid",
-			"--remap-path-prefix", "-A", "-W", "-D", "-F":
+			"-A", "-W", "-D", "-F":
 			continue
 		}
 		if seen[key] {
