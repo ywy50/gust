@@ -125,6 +125,14 @@ Installed Go 1.27.5 [ParseUint](https://pkg.go.dev/strconv#ParseUint) rejects si
 
 Checked 2027-01-01 at `510cc77`. The [pool](../../internal/fleet/pool.go) uses [sync.OnceValues](https://pkg.go.dev/sync#OnceValues) to retain the worker binary or its load error. Validation also runs once. The [gateway](../../internal/fleet/gateway.go) retains a failed login. The [automatic queue](../../internal/fleet/schedule.go) retried each of these failures against the next name. With one occupied local slot and 64 numbered workers, the offline reproduction reserved all 64 for an injected binary error, a cached login error and an absent fixed provider executable. Adding an invalid trailing entry caused 65 reservations for one validation error. No remote process ran.
 
+## Distinguishing a scheduling change from cache reuse
+
+Checked on 2027-01-02 at [39bd772](https://github.com/ywy50/gust/commit/39bd772cb57597e02f17704edef2af109b4f6225). The [client](../../internal/app/app.go) can restore a local result before [worker lookup](../../internal/fleet/discovery.go). With no established gateway, a [free local slot](../../internal/fleet/gateway_queue.go) can also win before discovery. A previously accepted result identifies a known supplier. It does not establish which other workers kept that result or whether a copy still exists.
+
+In [trial 7](../reports/large-programs.md#rebuilding-the-309-programs), the discovery version recovered 43 of 43 previously accepted worker programs and the earlier version recovered 2 of 38. Their initial placements already differed. The two versions [also differ in scheduling, storage and transport](https://github.com/ywy50/gust/compare/e84b9606fcc71e968751a863264f1da10906c3da...4b3a39732bab0bec256472e16266194f8c478abd). This comparison cannot isolate lookup cost. The relative contribution of each code change remains unverified.
+
+The [measurement runner](../../scripts/projectcheck/instrumented_test.go) records command time and samples numbered processes. The [action counters](../../scripts/projectcheck/measure_test.go) include accepted replies and directory traffic. They omit connection setup and some discarded work. The [race implementation](../../internal/fleet/route.go) can start a second compilation. A full resource comparison needs process accounting for both attempts and transport counters that include aborted streams.
+
 ## Short queues on a cold gateway
 
 Checked 2027-01-01 on Linux x86-64 with Zig 0.17.1, Go 1.27.5 and Gust `891f1cb`. The [scheduler](../../internal/fleet/schedule.go) opens a stream per waiting automatic job. Even if the client wins every slot, [pool shutdown](../../internal/fleet/pool.go) waits for those opens and closes the [gateway](../../internal/fleet/gateway.go). The [live setup comparison](../reports/worker-setup.md) measured 4.446 s for four fresh connections.
