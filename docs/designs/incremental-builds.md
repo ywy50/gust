@@ -2,7 +2,7 @@
 kind: design
 topic: native incremental builds together with caching and workers
 audience: contributors
-status: planned
+status: in progress
 ---
 
 # Keep each language's incremental builds and add Gust around them
@@ -17,8 +17,9 @@ The [research](../research/incremental-builds.md) records the sources and local 
 
 | Build | Today |
 | --- | --- |
-| `gust zig build` with a compiler command of 30 KiB or more | Uncached, with no trace event |
-| `gust zig build` with `--watch`, `--webui`, `--fuzz`, `--listen` or `-fincremental` | Passed to Zig as a whole, with no trace event |
+| `gust zig build` with a compiler command of 30 KiB or more | [Cached and distributed](#1-long-zig-commands) like shorter commands |
+| `gust zig build` with `--watch`, `--webui`, `--fuzz` or `--listen` | Passed to Zig as a whole, with [one `pass` event](../contracts/cli.md#zig-builds-without-the-cache) |
+| `gust zig build -fincremental`, or a step that sets `incremental = true` in `build.zig` | Zig compiles the step, with one `pass` event per step |
 | `gust cargo build`, crate sent to a worker | `-C incremental` is removed. This changes the output. Only `CARGO_INCREMENTAL=1` keeps the crate on the client, other explicit Cargo settings do not |
 | `gust cargo build` with sccache installed | `CARGO_INCREMENTAL=0` unless the user configured incremental builds. Text traces show it, JSON traces do not |
 | `gust make`, `gust go build` | The tool's own incremental build works |
@@ -37,9 +38,19 @@ The [research](../research/incremental-builds.md) records the sources and local 
 
 The shim forwards `COMMAND @FILE` to the coordinator. The coordinator expands it only if the file is in the build's `args` directory, its name matches the SHA-256 of its contents and it has the quoting Zig writes. The expanded arguments follow the ordinary path and produce the ordinary key. Anything else runs the original command and is traced.
 
+**Implemented** in [argfile.go](../../internal/zig/argfile.go). Details the sources settle:
+
+- **The `args` directory** is the one beside the `--cache-dir` named inside the file, because Zig writes both from the same path. A copy in another directory is refused.
+- **Only hashed bytes are used.** Gust opens the file once, without following a symbolic link, and never returns to it. A change during the read fails the hash check.
+- **A single quote, or a backslash that is not before a double quote, stays with Zig.** Zig's reader [changes these arguments](../research/incremental-builds.md#long-compiler-commands), so the expanded command would differ from what Zig compiles.
+
+The [tests](../../internal/zig/argfile_test.go) cover quoting and files that change while being read. The [build test](../../internal/app/long_commands_test.go) covers 400 modules on the client, from the cache and on a simulated worker, and compares every refused file with plain Zig.
+
 ### 2. Trace every skipped Zig build
 
-Report one `pass` event with a reason when Gust hands over a whole Zig command. Report one per compile step for `-fincremental`, including a step that sets it in `build.zig`.
+**Implemented.** Report one `pass` event with a reason when Gust hands over a whole Zig command. Report one per compile step for `-fincremental`, including a step that sets it in `build.zig`. For this, `-fincremental` without a long-running mode goes through the shim, which starts Zig's own compiler with the original arguments. Commands that compile nothing in the project, such as `--help` and `--fetch`, have no event.
+
+A [test](../../internal/app/zig_pass_test.go) compares the events with the compiler commands that Zig prints with `--verbose`.
 
 ### 3. Zig watch builds
 
@@ -99,7 +110,7 @@ None for steps 1 to 4, 6 and 7. Step 5 needs one opt-in setting, named when it i
 
 The [plan](../roadmaps/plan.md#native-incremental-builds) tracks these. Steps 1 to 3 come first. Step 6 is independent and fixes an output difference, so it can merge at any time.
 
-1. Long Zig commands.
+1. Long Zig commands. Done.
 2. Trace every skipped Zig build.
 3. Zig watch builds.
 4. Get ready for Zig 0.18, which is not released yet.

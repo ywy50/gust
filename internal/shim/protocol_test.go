@@ -118,6 +118,9 @@ func TestZigShim(t *testing.T) {
 		if n == 513 {
 			args = []string{"translate-c", "input.h", "--listen=-"}
 		}
+		if n == 4096 {
+			args = []string{"build-exe", "@.zig-cache/args/long"}
+		}
 		c := exec.CommandContext(t.Context(), exe, args...)
 		c.Env = append(os.Environ(), "GUST_INTERNAL_SOCKET="+addr, "GUST_INTERNAL_ZIG="+filepath.Join(dir, "missing"))
 		c.Dir = dir

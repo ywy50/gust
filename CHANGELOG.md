@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
 - Gust reads a worker file only when it is a regular file owned by the caller and not writable by group or others.
 - Cache directories must be owned by the caller. Gust removes group and other access from the cache, `actions`, `blobs` and `tmp` directories.
 - C, C++, Rust, Go and Zig compiles stay local when an input path names a credential file such as `id_rsa`, `id_ecdsa` or a `.ssh` directory, so those bytes are not sent to workers.
@@ -37,6 +38,7 @@
 
 ### Changed
 
+- Traces now report [every Zig build that stays with Zig](docs/contracts/cli.md#zig-builds-without-the-cache), with the reason. `gust zig build -fincremental` reports each compile step. Text `pass` lines name the step.
 - `make check` prints each skipped Go test, the skip count, and a skip line when Zig is missing for `zig fmt`. Pages freshness now treats worker wire, toolchain, slot and `scripts/build.sh` changes as view updates.
 - `make check` now requires [`gofmt -s`](docs/cookbook/development.md#make-targets) on Go sources, including `examples`, and `zig fmt --check` on Zig sources when Zig is installed.
 - `make check` now also runs `zig fmt --ast-check` on those Zig sources when Zig is installed. [`scripts/projectcheck/build.zig`](scripts/projectcheck/build.zig) stays out of the AST check because `SIZE` is substituted before Zig compiles the generated project.

@@ -456,12 +456,23 @@ func zigBuildArgs(args []string, config fleet.Config, cpus int) []string {
 
 func runZig(ctx context.Context, opts options, exe string, args []string) int {
 	native := func() int { return run(exec.CommandContext(ctx, exe, args...)) }
-	if len(args) == 0 || opts.bypass || (!zig.IsCompile(args) && args[0] != "build" && args[0] != "run") ||
-		(args[0] == "build" && !zig.BuildSupported(args[1:])) || slices.Contains(args, "--listen=-") {
+	if len(args) == 0 || opts.bypass || (!zig.IsCompile(args) && args[0] != "build" && args[0] != "run") {
 		return native()
 	}
 	start := time.Now()
 	b := &build{opts: opts, began: start}
+	ok, reason := true, ""
+	if args[0] == "build" {
+		ok, reason = zig.BuildSupported(args[1:])
+	} else if slices.Contains(args, "--listen=-") {
+		ok, reason = false, "an interactive compiler stays with Zig"
+	}
+	if !ok {
+		if reason != "" {
+			b.report(event{Event: "pass", Command: args[0], Reason: reason})
+		}
+		return native()
+	}
 	b.ctx, b.cancel = context.WithCancel(ctx)
 	defer b.cancel()
 	defer func() {
@@ -507,6 +518,9 @@ func (b *build) start(exe string, args []string) (int, error) {
 	}
 	var shim string
 	if args[0] == "build" {
+		if zig.Incremental(args[1:]) {
+			config.Workers = nil // Every step passes, so extra jobs would only crowd the client.
+		}
 		args = zigBuildArgs(args, config, runtime.GOMAXPROCS(0))
 		shim, err = shimPath(b.store.Dir)
 		if err != nil {

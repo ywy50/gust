@@ -110,23 +110,38 @@ func TestLocalOnly(t *testing.T) {
 			t.Fatalf("accepted %s", text)
 		}
 	}
-	for _, s := range []string{"--watch", "--listen=-", "--webui=localhost", "-fincremental"} {
-		if BuildSupported([]string{s}) {
-			t.Fatal(s)
+}
+
+func TestBuildsThatStayWithZig(t *testing.T) {
+	t.Setenv("ZIG_BUILD_RUNNER", "")
+	for _, tc := range []struct{ args, reason string }{
+		{"--watch", "--watch stays with Zig"},
+		{"--listen=-", "--listen stays with Zig"},
+		{"test --webui=[::1]:0", "--webui stays with Zig"},
+		{"test --fuzz=1K", "--fuzz stays with Zig"},
+		{"--time-report", "--time-report stays with Zig"},
+		{"-fincremental --watch", "--watch stays with Zig"},
+		{"--zig-lib-dir lib", "--zig-lib-dir stays with Zig"},
+		{"--watch --help", ""}, // compiles nothing in the project
+		{"--fetch", ""},
+	} {
+		if ok, reason := BuildSupported(strings.Fields(tc.args)); ok || reason != tc.reason {
+			t.Errorf("%s: %t %q", tc.args, ok, reason)
 		}
 	}
-	t.Setenv("ZIG_BUILD_RUNNER", "")
-	if err := os.Unsetenv("ZIG_BUILD_RUNNER"); err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{nil, {}, {"-Doptimize=ReleaseSmall"}, {"--", "--watch"}} {
-		if !BuildSupported(args) {
-			t.Fatalf("rejected supported build %q", args)
+	for _, args := range []string{"", "-Doptimize=ReleaseSmall", "-- --watch", "-fincremental"} {
+		if ok, reason := BuildSupported(strings.Fields(args)); !ok || reason != "" {
+			t.Errorf("rejected %q: %s", args, reason)
 		}
 	}
 	t.Setenv("ZIG_BUILD_RUNNER", "custom")
-	if BuildSupported(nil) {
-		t.Fatal("accepted ZIG_BUILD_RUNNER")
+	if ok, reason := BuildSupported(nil); ok || reason != "ZIG_BUILD_RUNNER stays with Zig" {
+		t.Errorf("%t %q", ok, reason)
+	}
+	for args, want := range map[string]bool{"": false, "-fincremental": true, "-fincremental -fno-incremental": false, "-- -fincremental": false} {
+		if Incremental(strings.Fields(args)) != want {
+			t.Errorf("incremental %q", args)
+		}
 	}
 }
 
