@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -22,6 +24,7 @@ func Process(cmd *exec.Cmd) (*Command, error) {
 	errors := &tail{}
 	cmd.Stderr = errors
 	cmd.WaitDelay = grace
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -37,9 +40,18 @@ func Process(cmd *exec.Cmd) (*Command, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	var waited atomic.Bool
+	killGroup := func() {
+		if waited.Load() || cmd.Process == nil {
+			return
+		}
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 	return &Command{In: in, Out: out,
-		Kill: func() { _ = cmd.Process.Kill() }, // Harmless if it has ended.
+		Kill: killGroup, // Harmless if the group has already been reaped.
 		Wait: func() string {
+			killGroup()
+			waited.Store(true)
 			_ = cmd.Wait()
 			return errors.String()
 		},

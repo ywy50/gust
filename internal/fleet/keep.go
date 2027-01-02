@@ -170,6 +170,9 @@ func readMessage(c *net.UnixConn, value any) ([]*os.File, error) {
 						return fail(err)
 					}
 					files = append(files, os.NewFile(uintptr(fd), "worker stream"))
+					if len(files) > 3 {
+						return fail(errors.New("invalid keeper message"))
+					}
 				}
 			}
 		}
@@ -249,7 +252,9 @@ var startKeeper = func(dir string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	return cmd.Process.Release()
+	// Reap the keeper if it exits while this build is still running.
+	go func() { _ = cmd.Wait() }()
+	return nil
 }
 
 // hand gives the descriptors of a connection to the keeper.

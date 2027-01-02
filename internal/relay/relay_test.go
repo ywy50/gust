@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -313,6 +314,28 @@ func TestLostConnectionEndsEverything(t *testing.T) {
 	}
 	if l.Err() == nil {
 		t.Fatal("the client did not notice")
+	}
+}
+
+func TestProcessWaitKillsChildren(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "sleep 60 & echo $!; wait")
+	c, err := Process(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pid int
+	if _, err := fmt.Fscanf(c.Out, "%d\n", &pid); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.In.Close()
+	_ = c.Wait()
+	deadline := time.Now().Add(2 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Fatal("child survived Wait")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
