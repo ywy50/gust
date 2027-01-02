@@ -116,9 +116,22 @@ func TestRestoreKeepsOnlyCorrectFiles(t *testing.T) {
 	do(os.Rename(filepath.Join(dest, "sub"), outside))
 	do(os.Symlink(outside, filepath.Join(dest, "sub")))
 	before := stamp(filepath.Join(outside, "app.pdb"))
-	_ = s.Restore(files, dest, notePath)
+	err = s.Restore(files, dest, notePath)
 	if stamp(filepath.Join(outside, "app.pdb")) != before {
 		t.Fatal("wrote through a symlinked directory")
+	}
+	if err == nil {
+		info, statErr := os.Lstat(filepath.Join(dest, "sub"))
+		if statErr != nil || !info.IsDir() {
+			t.Fatal("restore treated a symlinked directory as in place")
+		}
+		for _, f := range files {
+			path := filepath.Join(dest, f.Path)
+			data, readErr := os.ReadFile(path)
+			if readErr != nil || string(data) != content[f.Path] {
+				t.Fatalf("restore left %s as %q, %v", f.Path, data, readErr)
+			}
+		}
 	}
 }
 

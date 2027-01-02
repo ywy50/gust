@@ -73,7 +73,12 @@ const meta = @import("package.zon");`)
 		return p
 	}
 	p := plan()
-	if len(p.Files) != 5 || strings.Count(strings.Join(p.Args, " "), "znver4") != 2 {
+	var files []string
+	for _, f := range p.Files {
+		files = append(files, f.Path)
+	}
+	want := []string{".zig-cache/o/generated/options.zig", "src/main.zig", "src/message.txt", "src/other.zig", "src/package.zon"}
+	if !slices.Equal(files, want) || strings.Count(strings.Join(p.Args, " "), "znver4") != 2 {
 		t.Fatalf("%+v", p)
 	}
 	put(t, dir, "unrelated.zig", "nothing")

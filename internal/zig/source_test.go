@@ -17,7 +17,11 @@ func TestModuleBoundaries(t *testing.T) {
 		return PlanCompile(Tool{}, "zig", dir, []string{"build-obj", filepath.Join(dir, "src/main.zig")}, false)
 	}
 	p, err := plan()
-	if err != nil || len(p.Files) != 3 {
+	var files []string
+	for _, f := range p.Files {
+		files = append(files, f.Path)
+	}
+	if err != nil || !slices.Equal(files, []string{"src/data.txt", "src/main.zig", "src/nested/read.zig"}) {
 		t.Fatalf("nested parent import %v: %v", p.Files, err)
 	}
 	for _, text := range []string{`@embedFile("../outside.txt")`, `@import("../outside.zig")`} {

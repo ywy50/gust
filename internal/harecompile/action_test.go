@@ -66,9 +66,13 @@ func TestFrontend(t *testing.T) {
 	makePlan := func() *Plan { return plan(t, s, testID, "harec", args, env) }
 	p := makePlan()
 	wire, _ := json.Marshal(p.Action)
-	if bytes.Contains(wire, []byte(args[5])) || bytes.Contains(wire, []byte("secret")) || len(p.Files) != 5 ||
-		p.Files[0].Path != "src/a.ha" || p.Files[2].Path != "td/z::two" || p.Files[4].Path != "td/three" {
-		t.Fatal(string(wire))
+	var files []string
+	for _, f := range p.Files {
+		files = append(files, f.Path)
+	}
+	if bytes.Contains(wire, []byte(args[5])) || bytes.Contains(wire, []byte("secret")) ||
+		!slices.Equal(files, []string{"src/a.ha", "src/b.ha", "td/z::two", "td/one", "td/three"}) {
+		t.Fatal(string(wire), files)
 	}
 	slices.Reverse(env)
 	if p.Key() != makePlan().Key() || p.Validate(testID) != nil {
