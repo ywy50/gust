@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LC_ALL=C TZ=UTC
+export LC_ALL=C TZ=UTC GOENV=off
 if [[ $# != 1 ]]; then
     echo 'Usage: scripts/build.sh OUTPUT' >&2
     exit 2
@@ -28,7 +28,7 @@ if [[ $mode != off && $("$zig" version 2>/dev/null || true) == 0.17.1 ]]; then
     esac
     dir=internal/shim/generated
     mkdir -p "$dir"
-    args=(build-exe internal/shim/shim.zig -Osafe -fsingle-threaded -fstrip
+    args=(build-exe internal/shim/shim.zig -Osafe -fsingle-threaded -fstrip -fPIE
         -target "$triple" -mcpu baseline -femit-bin="$dir/${system}_${cpu}")
     # Keep release builds, overrides and cross builds on the direct path.
     if [[ $version != dev || $go != go || $zig != zig || $system/$cpu != linux/amd64 ||
@@ -45,5 +45,5 @@ fi
 # every target so that a developer's own experiments never reach a build.
 experiment=
 if [[ $cpu == amd64 ]]; then experiment=simd; fi
-CGO_ENABLED=0 GOEXPERIMENT="$experiment" GOOS="$system" GOARCH="$cpu" "$go" build -trimpath \
+CGO_ENABLED=0 GOEXPERIMENT="$experiment" GOAMD64=v1 GOARM64=v8.0 GOOS="$system" GOARCH="$cpu" "$go" build -trimpath \
     "${tags[@]}" -ldflags "$flags" -o "$1" ./cmd/gust
