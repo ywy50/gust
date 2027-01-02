@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+
 ### Changed
 
 - Small worker jobs now wait for [one network round trip](docs/designs/hot-path.md#round-trips-per-job) where they needed up to three. Small source files travel with the request and small outputs with the answer, still checked by digest. `spare_sent_bytes` and `spare_received_bytes` in `remote` events count files the other side already had.
