@@ -111,6 +111,9 @@ func TestForeignNotesKeyMigration(t *testing.T) {
 		t.Fatal("old notes could miss changes in header identity")
 	}
 	if old := store.Sum(append([]byte("gust-zig-foreign-v4\x00"), payload...)); p.Key() == old {
+		t.Fatal("old results can name a private cache")
+	}
+	if old := store.Sum(append([]byte("gust-zig-foreign-v5\x00"), payload...)); p.Key() == old {
 		t.Fatal("old notes knew one definition per include macro")
 	}
 	p.Foreign = nil

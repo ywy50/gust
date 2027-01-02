@@ -40,13 +40,25 @@ For project `#if` and `#elif`, follow the identifiers through their possible rep
 
 After a Gust miss, [Zig's own cache can still select the old object](../research/zig-c-inputs.md#a-shadow-with-zigs-cache-retained). Extend the portable C object's fresh local compiler cache to actions compiling C, C++ or assembly on the client. Preserve the global cache, source arguments, include paths and link arguments. Stage captured outputs in the requested cache before replying. Leave links without source inputs and the existing translation isolation unchanged. Verify retained-cache shadowing against a fresh plain object and a subsequent Gust hit.
 
+#### Names in static libraries
+
+Zig names each object in a static library after its path in the local cache, such as `.zig-cache/o/<digest>/add.o`. The digest does not depend on where the cache is. With the private cache above, the library would name a random directory of this computer.
+
+Before capturing the outputs, replace that directory with the requested cache in the archive's name table and [move the offsets](../../internal/zig/archive.go) that follow it. The result must equal a plain build byte for byte. This covers the ELF and Windows formats that Zig writes. Mach-O libraries hold bare file names and need no change.
+
+Then search every output and the compiler reply for the private cache. Anything left means that Zig has to run again by itself. Debug information does this on two systems: macOS programs list their objects, and Windows objects store their own path. The request key of a static library includes the cache directory, because the names contain it. Client keys move to version 5, because version 4 stored libraries that named the private cache.
+
+[TestPrivateCacheStaysPrivate](../../internal/app/cobject_test.go) compares C, C++ and mixed Zig and C libraries for ELF, Mach-O and Windows with plain Zig, and native objects, a dynamic library and a program, each with and without debug information. When Zig builds an ELF or Windows library from Zig and C directly, it names the Zig object after a random directory. The test compares everything else there.
+
+#### Generated configuration headers
+
 Retain the project cache location for `addConfigHeader`. Before compiling, snapshot a single regular `.h` in a declared `o/<digest>` include directory within bounded reads. Require the same content afterwards and on each hit. A digest-shaped directory alone confers no trust. Keep ambiguous, oversized or symlinked layouts on the ordinary timestamp checks.
 
 Use a harmless unrelated path in unit and compiler tests. Change its contents and require a hit. Edit the included header, shadow it beside the source and in an earlier include directory, and require misses with the expected program output. Check ambiguous input, restoration after undo and the pinned public survey. Compare dependency counts and scanner cost with version 2.
 
 ### Include macros with several or no definitions
 
-C packages name optional headers through a macro, such as `#include MBEDTLS_USER_CONFIG_FILE`, and usually leave it undefined. Others pick one of several definitions by platform. Move the client request key to version 5 and accept both.
+C packages name optional headers through a macro, such as `#include MBEDTLS_USER_CONFIG_FILE`, and usually leave it undefined. Others pick one of several definitions by platform. Move the client request key to version 6 and accept both.
 
 - **No definition in any file the compiler read or on the command line.** The compile succeeded, so the directive was in a skipped branch. Names beginning with `__` stay uncached because the compiler can define them itself.
 - **Several definitions.** Treat every quoted or angle-bracket value as a name that the directive could use, and follow aliases to other macros. Each candidate gets the same search and absence checks as a literal name.
