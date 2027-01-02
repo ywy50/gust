@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- The [website](https://ywy50.github.io/gust/) matches the current version again. It now says which files never leave your computer, when Gust's results can differ from your own build, how scheduling works outside Zig and which version each measurement belongs to. The Rust guide said that you must keep crates with procedural macros local yourself. Gust has done that by default since 0.10.2.
+
 ## 0.10.4 - 2027-01-03
 
 ### Fixed

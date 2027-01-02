@@ -53,6 +53,9 @@ document.title=pages[page][0]+' · Gust';
 byId('page-title').textContent=pages[page][0];
 byId('subtitle').textContent=pages[page][1];
 byId('build-key').hidden=!['cache','sustained','rebuilds','caveats'].includes(page);
+// Keep a short name such as -fincremental on one line, also on a phone.
+for(const code of document.querySelectorAll('code'))
+  if(code.textContent&&code.textContent.length<25) code.style.whiteSpace='nowrap';
 for(const arm of armNames){
   const a=byId('build-'+arm);
   a.href=commitURL(arm);
