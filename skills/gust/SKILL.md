@@ -101,7 +101,7 @@ With self-contained Rust LLD, `GUST_LINKER=auto` or `GUST_LINKER=lld` reports `R
 
 For Rust, `procedural macro inputs require local rustc` means the consuming package may read undeclared inputs. Leave it local unless the user has verified its macro inputs and explicitly selected the package with `GUST_RUST_HERMETIC_PACKAGES`. Never forward the private environment to a worker.
 
-Zig workers can compile stripped release-mode C objects for explicit x86-64 and AArch64 Linux musl targets. Host C dependencies, custom search paths and complex preprocessing remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
+Zig workers can compile and link stripped release-mode programs, dynamic libraries and objects with C code for explicit x86-64 and AArch64 Linux musl targets. Static C libraries, C++, debug builds and system libraries remain local. With a built source checkout, use `scripts/headless.sh go run ./scripts/fleetcheck --c-objects` to verify the route offline.
 
 On Linux, Zig C compilations can hit when an include macro is undefined or when every definition is a plain quoted or angle-bracket header. Changing which headers identify the same file invalidates a hit even when their bytes match. For repeated `local` events, inspect `reason` for a computed include, an ambiguous parent path or a macro in a header existence test.
 

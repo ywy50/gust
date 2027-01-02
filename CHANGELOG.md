@@ -71,7 +71,7 @@
 - Route eligible [preprocessed assembly in CMake](docs/reports/cpp-workers.md#cmake-assembly) to direct workers in new native Linux Ninja and Unix Makefiles trees.
 - [`gust uninstall`](docs/contracts/cli.md#uninstall) previews the running Linux user installation. With `--yes` it removes only a verified `~/.local/bin/gust`, preserving settings, caches and worker state.
 - `gust workers set --ranges gust-01..gust-04` enrolls a numeric interval without discovering sessions. Native worker pools resolve names on demand. Existing names with dots stay literal.
-- Eligible stripped Zig C objects can use [project-local `-I` directories](docs/designs/zig-workers.md#project-include-directories) on workers. Gust verifies header selection again before restoring a hit or publishing a new object.
+- Workers can compile and link [whole Zig programs with C and assembly code](docs/designs/zig-workers.md#whole-programs-and-ordinary-c-sources), not only simple objects. Sources can use conditionals, comments, bundled headers, any include option and project static libraries. This covers stripped release builds for explicit x86-64 and AArch64 Linux musl targets. Static libraries with C code stay on the client, because Zig puts a digest of the project's directory into them. Existing results for these targets rebuild once.
 
 - Gust can cache and distribute Zig compilations with [plain strings joined by `++` in `@embedFile`](docs/designs/zig-workers.md#concatenated-embed-paths). Other computed paths stay with Zig. Existing action keys are unchanged.
 - The README now follows [one distributed Zig compilation](README.md#how-distributed-compilation-works) through worker selection, cache checks, file transfer, verification and local recovery.
