@@ -119,7 +119,7 @@ For portable Zig, a `remote` event with `discovered=true` identifies a verified 
 
 Small files [travel before the other side asks](../designs/hot-path.md#round-trips-per-job). `sent_bytes` counts only inputs the worker lacked. `spare_sent_bytes` counts inputs it already had and `spare_received_bytes` outputs the client already had, both uncompressed. The `wire_*` fields include all of them. Zig `remote` events also report where the time went, like Rust: `schedule_ms`, `connect_ms`, `send_ms`, `stage_ms`, `queue_ms`, `compile_ms` and `receive_ms`.
 
-For Zig steps with C code or native libraries, `client_only` says why a worker cannot compile the step, for example `native target uses this computer's headers and libraries`. It appears on `hit` and `local` events and never names a path. A step without the field can run on a worker.
+For Zig steps with C code or native libraries, `client_only` says why a worker cannot compile the step, for example `native target uses this computer's headers and libraries`. It appears on `hit` and `local` events and names options without their values. Header translation and compiled `build.zig` scripts also stay on the client, without this field.
 
 For remote GCC, Clang and Fil-C actions, `input_bytes` and `output_bytes` sum the sizes of all files in the action and result manifests, including headers already available to the worker. A header used by two actions counts once for each action. These fields exclude compiler setup and protocol messages. Clang and Clang++ worker events use `command` equal to `clang`. Fil-C events use `filc` for all four driver aliases. See [kernel wire measurements](../reports/wire.md#kernel-build) for how to count the complete streams.
 

@@ -338,3 +338,15 @@ func TestCCompileNormalizesReport(t *testing.T) {
 		t.Fatalf("unexpected C reply %q: %v", r.Reply, err)
 	}
 }
+
+func TestOptionHidesPaths(t *testing.T) {
+	for arg, want := range map[string]string{
+		"-I/home/me": "-I", "-Lsecret": "-L", "-DNAME=\"x\"": "-D", "-isystem/home/me": "-isystem",
+		"-Wl,-rpath,/home/me": "-Wl", "-ffile-prefix-map=/home/me=.": "-ffile-prefix-map",
+		"/home/me/x.cpp": "input .cpp", "-lc": "-lc", "-fPIC": "-fPIC",
+	} {
+		if got := option(arg); got != want {
+			t.Errorf("%s: got %q, want %q", arg, got, want)
+		}
+	}
+}

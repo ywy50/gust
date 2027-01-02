@@ -171,7 +171,8 @@ func (p *Plan) tryCObject(id string, src *sources) error {
 	return nil
 }
 
-// option names a flag in a trace without its value, which can hold a path.
+// option names a flag in a trace without its value, which can hold a path,
+// as in -Wl,/dir or -isystem/dir.
 func option(arg string) string {
 	if !strings.HasPrefix(arg, "-") {
 		return "input " + filepath.Ext(arg)
@@ -179,8 +180,10 @@ func option(arg string) string {
 	if len(arg) > 2 && strings.ContainsRune("DUIL", rune(arg[1])) {
 		return arg[:2]
 	}
-	name, _, _ := strings.Cut(arg, "=")
-	return name
+	if i := strings.IndexAny(arg, "=/,"); i > 0 {
+		return arg[:i]
+	}
+	return arg
 }
 
 type cLookup struct {
