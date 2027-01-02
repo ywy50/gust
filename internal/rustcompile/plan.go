@@ -198,7 +198,7 @@ func (p Invocation) nativeArchives(dir, generated string) ([]string, error) {
 		}
 		entries, err := os.ReadDir(search)
 		if err != nil {
-			return nil, errors.New("could not inspect Rust native library directory")
+			return nil, fmt.Errorf("could not inspect Rust native library directory: %w", err)
 		}
 		for _, entry := range entries {
 			if entry.IsDir() || !strings.HasPrefix(entry.Name(), "lib") || !strings.HasSuffix(entry.Name(), ".a") {

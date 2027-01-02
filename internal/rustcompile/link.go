@@ -182,7 +182,7 @@ func planNativeLink(ctx context.Context, t Tool, p Invocation, env []string, dep
 		}
 		entries, err := os.ReadDir(search)
 		if err != nil {
-			return nil, errors.New("could not inspect Rust native library directory")
+			return nil, fmt.Errorf("could not inspect Rust native library directory: %w", err)
 		}
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.Name(), "lib") && strings.HasSuffix(entry.Name(), ".so") {
@@ -262,11 +262,15 @@ func planNativeLink(ctx context.Context, t Tool, p Invocation, env []string, dep
 	cc := tool("-x", "c", "-c", "-o", object, "-")
 	cc.Stdin = strings.NewReader("int main(void) { return 0; }\n")
 	if err := cc.Run(); err != nil {
-		return nil, errors.New("could not prepare native linker probe")
+		return nil, fmt.Errorf("could not prepare native linker probe: %w", err)
 	}
 	// Rust passes these libc compatibility libraries to the default GNU driver.
 	names := append([]string{"gcc_s", "util", "rt", "pthread", "m", "dl", "c"}, p.dynamic...)
-	names = append(names, cargoLinkLibraries(p, deps)...)
+	libs, err := cargoLinkLibraries(p, deps)
+	if err != nil {
+		return nil, err
+	}
+	names = append(names, libs...)
 	slices.Sort(names)
 	flags = append(flags, "-Wl,-t", "-Wl,--no-as-needed", "-o", filepath.Join(work, "output"), object)
 	if p.kind == "proc-macro" {
@@ -293,7 +297,7 @@ func planNativeLink(ctx context.Context, t Tool, p Invocation, env []string, dep
 	link := tool(flags...)
 	output, err = link.Output()
 	if err != nil {
-		return nil, errors.New("could not resolve native link libraries")
+		return nil, fmt.Errorf("could not resolve native link libraries: %w", err)
 	}
 	for line := range strings.SplitSeq(string(output), "\n") {
 		path, _, _ := strings.Cut(strings.TrimSpace(line), "(")
@@ -365,10 +369,10 @@ func findLinkProgram(name, search string) (string, error) {
 }
 
 // Read Cargo build-script directives only for packages in rustc's reachable deps.
-func cargoLinkLibraries(p Invocation, deps []string) []string {
+func cargoLinkLibraries(p Invocation, deps []string) ([]string, error) {
 	build := p.cargoBuildDir()
 	if build == "" {
-		return nil
+		return nil, nil
 	}
 	packages := map[string]bool{p.Name: true}
 	for _, path := range deps {
@@ -377,11 +381,17 @@ func cargoLinkLibraries(p Invocation, deps []string) []string {
 		packages[name] = true
 	}
 	dir, err := os.Open(build)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("could not inspect Cargo build scripts: %w", err)
 	}
 	defer dir.Close()
-	entries, _ := dir.ReadDir(-1)
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return nil, fmt.Errorf("could not inspect Cargo build scripts: %w", err)
+	}
 	var names []string
 	for _, entry := range entries {
 		if !entry.IsDir() {
@@ -390,27 +400,44 @@ func cargoLinkLibraries(p Invocation, deps []string) []string {
 		name := strings.ReplaceAll(entry.Name(), "-", "_")
 		parent := filepath.Join(build, entry.Name())
 		if packages[name] {
-			children, _ := os.ReadDir(parent)
+			children, err := os.ReadDir(parent)
+			if err != nil {
+				return nil, fmt.Errorf("could not inspect Cargo build scripts: %w", err)
+			}
 			for _, child := range children {
 				if child.IsDir() {
-					names = append(names, buildScriptLinks(filepath.Join(parent, child.Name(), "run", "stdout"))...)
+					libs, err := buildScriptLinks(filepath.Join(parent, child.Name(), "run", "stdout"))
+					if err != nil {
+						return nil, err
+					}
+					names = append(names, libs...)
 				}
 			}
 		} else if i := strings.LastIndex(name, "_"); i > 0 && packages[name[:i]] {
-			names = append(names, buildScriptLinks(filepath.Join(parent, "output"))...)
+			libs, err := buildScriptLinks(filepath.Join(parent, "output"))
+			if err != nil {
+				return nil, err
+			}
+			names = append(names, libs...)
 		}
 	}
-	return names
+	return names, nil
 }
 
-func buildScriptLinks(path string) []string {
+func buildScriptLinks(path string) ([]string, error) {
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
-		return nil
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("could not read Cargo build script output: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return nil, nil
 	}
 	in, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("could not read Cargo build script output: %w", err)
 	}
 	defer in.Close()
 	var libs []string
@@ -427,5 +454,8 @@ func buildScriptLinks(path string) []string {
 			}
 		}
 	}
-	return libs
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("could not read Cargo build script output: %w", err)
+	}
+	return libs, nil
 }

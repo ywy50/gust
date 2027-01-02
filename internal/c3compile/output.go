@@ -3,6 +3,7 @@ package c3compile
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -27,13 +28,22 @@ func (p Plan) validELF(path string) bool {
 func (p Plan) Capture(s *store.Store, dir string, stdout []byte) (store.Result, error) {
 	path := filepath.Join(dir, p.Output)
 	st, err := stamp(path)
-	if err != nil || st == p.previous || !p.validELF(path) {
+	if err != nil {
+		return store.Result{}, fmt.Errorf("C3 produced no fresh ELF output: %w", err)
+	}
+	if st == p.previous || !p.validELF(path) {
 		return store.Result{}, errors.New("C3 produced no fresh ELF output")
 	}
 	f, err := store.Describe(path, p.Output)
+	if err != nil {
+		return store.Result{}, fmt.Errorf("C3 output capture failed: %w", err)
+	}
 	result := store.Result{Files: []store.File{f}, Reply: stdout}
-	if err != nil || p.Check(result) != nil || s.Import(f, path) != nil {
-		return store.Result{}, errors.New("C3 output capture failed")
+	if err := p.Check(result); err != nil {
+		return store.Result{}, fmt.Errorf("C3 output capture failed: %w", err)
+	}
+	if err := s.Import(f, path); err != nil {
+		return store.Result{}, fmt.Errorf("C3 output capture failed: %w", err)
 	}
 	return result, nil
 }
