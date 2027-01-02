@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.10.2 - 2027-01-03
+
+### Upgrade
+
+- On Linux, Zig builds with C or system-library dependencies and GCC compiles rebuild once. The new entries record header dependencies that earlier releases missed. Pure Zig cache keys are unchanged.
+- Gust refuses a worker file or cache directory that belongs to another user, and a worker file that group or others can write. Run `chmod go-w` on your own worker file if Gust rejects it after the update.
+- Rust packages that load procedural macros compile on the client unless you [opt in](docs/cookbook/traditional.md#procedural-macro-inputs).
+
 ### Fixed
 
 - Zig programs with hundreds of modules now use the cache and workers. From 30 KiB of arguments Zig passes the compiler command in a file, which Gust skipped without a trace event. A file that Zig did not write goes to Zig unchanged, with a `pass` event and its reason.
