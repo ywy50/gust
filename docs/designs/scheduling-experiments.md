@@ -115,6 +115,8 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 **Second amendment 2027-01-03, after stage 1 and before any live build.** In the simulation, 64 jobs still gave slower workers almost nothing because the client repeated their jobs, while 128 jobs did help. Each block therefore gains a fifth route, automatic with `-j128`. The primary contrast stays the default against `-j64`. The same amendment adds the references and observers below.
 
 - **Workload.** 1,024 programs with 66 JSON fields, `-Doptimize=small`, Zig 0.17.1, using the [generator](../../scripts/projectcheck/json_workload_test.go) of trial 8. Fewer programs than trial 8 keep each exclusive hold of the client under 15 minutes. Every build gets a new seed from 900,000,000 in steps of 97, a new checkout and an empty client store. Zig's global cache and worker stores persist.
+**Third amendment 2027-01-03, before any live build.** More workers became available, so stage 3 adds the worker count as a separate factor. Blocks 1 to 3 still use four identical workers and remain the primary comparison. The first pilot runs on one worker, and a second pilot on four workers precedes block 1. Every build also records total client memory, the number of client processes and the bytes sent and received.
+
 - **Pilot.** One automatic build with default settings. It must produce a complete trace with the new spans and outputs that match plain Zig. Worker compilations are counted for each enrolled worker. A build with none stays in the record.
 - **Blocks.** Three blocks of four routes: plain Zig, workers off, automatic with the default budget and automatic with `-j64`. The first block uses that order, with `-j128` last, and each later block starts one route further along.
 - **References.** A plain Zig build with the same seed follows each Gust build, and every installed file must match it. These references are timed and published too. They are not the plain route of the block.
@@ -123,6 +125,39 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 - **Primary metric.** New worker compilations accepted by the build divided by 1,024 numbered programs, per build.
 - **Per job.** Queue length on arrival, time waiting for a slot, connection, sending, worker queue, compile, receive and restore spans, whether the job was raced and who won.
 - **Analysis.** The block is the unit. Report all values, the three paired differences and their range. Three blocks cannot support an interval or a typical speedup. Keep failed and local-only builds.
+
+### Stage 3, more workers
+
+**Question.** Where does adding workers stop helping this build, and what limits it there? Each worker has four CPUs, so 64 workers offer 256 CPUs next to the client's 32.
+
+- **Factor.** 1, 4, 16 and 64 workers of the same kind, as far as they verify. A size without enough verified workers is skipped and reported as missing.
+- **Routes at each size.** Workers off, the default budget, 32 plus 8 jobs per worker, and twice that. The budgets are 33, 40 and 80 jobs at one worker, 36, 64 and 128 at four, 48, 160 and 320 at 16, and 96, 544 and 1,088 at 64. A timed plain Zig reference with the same seed follows each build.
+- **Fixed.** The same 1,024 programs, optimization, compiler, client slots and checks as stage 2.
+- **Order.** Repetition 1 visits the sizes from 1 to 64 with the routes in the order above. Repetition 2 reverses both. Each size is one block under one exclusive hold.
+- **Prediction.** With the default budget the worker share stays below 25% up to 16 workers. With eight jobs per worker the share grows up to 16 workers, and elapsed time improves by less than 10% from 16 to 64 workers because one client has to plan, send and restore every job.
+- **Evidence against it.** The default budget reaches 25% at 16 workers or fewer, or elapsed time still improves by 10% or more from 16 to 64 workers.
+- **What limits it.** Compare the worker compile slots left idle, time waiting for a slot, planning, sending and restoring spans, client CPU time beyond the workers-off build, peak client memory and processes, and bytes sent. Name a limit only if its measure grows where the gain stops.
+- **Observers.** Five-machine CPU sampling runs with up to four workers. Larger fleets use the compile spans that workers report.
+
+Two repetitions show direction and spread only. Report every build.
+
+### Run the live stages
+
+The [manifest](../reports/worker-share/manifest.json) fixes the worker count, routes and seeds of every block. The number of enrolled workers must match the block, each reached directly and with four CPUs. Every build starts without open worker sessions. Prepare the binary and the observer once:
+
+```sh
+mkdir -p .scratch/share
+make build
+CGO_ENABLED=0 go build -trimpath -o .scratch/share/cpusample ./scripts/projectcheck/cpusample
+```
+
+Run the pilot:
+
+```sh
+GUST_HEADLESS_MEMORY=10G GUST_HEADLESS_TASKS=6000 scripts/headless.sh go test ./scripts/projectcheck -count=1 -v -timeout 14m -run '^TestWorkerShare$' -args -share-live -share-block=0 -share-dir="$PWD/.scratch/share" -live-programs=1024 -live-fields=64
+```
+
+Then run the other blocks one at a time by changing `-share-block`: 10 for the four-worker pilot, 1 to 3 for stage 2, 11 to 14 and 21 to 24 for stage 3. Each appends to `builds.jsonl`, `samples.jsonl` and `jobs.csv` in the study directory. A failed block stays in those files. Without `-share-live` the command uses stand-in workers on the client, which checks the runner and measures nothing useful.
 
 ### Decision
 

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,15 +26,32 @@ var shareGust = flag.String("share-gust", "../../bin/gust", "Gust binary to meas
 var shareBlock = flag.Int("share-block", 0, "block number, or 0 for the pilot")
 var shareLive = flag.Bool("share-live", false, "use the four enrolled workers, otherwise same-host stand-ins")
 
-// The order of block 1. Each later block starts one route further along.
+// The order of block 1. Blocks 2 and 3 start one route further along each.
 var shareRoutes = []string{"plain", "off", "auto", "j64", "j128"}
+var shareBlocks = []int{0, 10, 1, 2, 3, 11, 12, 13, 14, 21, 22, 23, 24}
 
-func shareOrder(block int) []string {
-	if block == 0 {
-		return []string{"auto"}
+// sharePlan returns the routes and the worker count of a block. Blocks 0 and
+// 10 are pilots, 1 to 3 the primary comparison and the rest vary the workers.
+func sharePlan(block int) (routes []string, workers int) {
+	switch {
+	case block == 0:
+		return []string{"auto"}, 1
+	case block == 10:
+		return []string{"auto"}, 4
+	case block < 10:
+		i := block - 1
+		return slices.Concat(shareRoutes[i:], shareRoutes[:i]), 4
 	}
-	i := (block - 1) % len(shareRoutes)
-	return slices.Concat(shareRoutes[i:], shareRoutes[:i])
+	sizes := []int{1, 4, 16, 64}
+	if block > 20 {
+		slices.Reverse(sizes)
+	}
+	n := sizes[block%10-1]
+	routes = []string{"off", "auto", fmt.Sprintf("j%d", 32+8*n), fmt.Sprintf("j%d", 2*(32+8*n))}
+	if block > 20 {
+		slices.Reverse(routes)
+	}
+	return routes, n
 }
 
 func shareSeed(block, position int) uint64 {
@@ -45,6 +63,7 @@ type shareBuild struct {
 	Block    int
 	Route    string // "reference" is plain Zig on the seed of the Gust build before it
 	Live     bool
+	Workers  int
 	Programs int
 	Fields   int
 	Seed     uint64
@@ -54,6 +73,8 @@ type shareBuild struct {
 	// One load average per machine, client first.
 	LoadBefore, LoadAfter                       []string
 	WallUS, CPUUS, PeakKiB, InBlocks, OutBlocks int64
+	// The whole client side of the build, sampled every 200 ms. Zero is unknown.
+	PeakMemoryMiB, PeakTasks int64
 	*shareCounts
 	Windows []interval `json:",omitempty"`
 }
@@ -67,6 +88,8 @@ type shareCounts struct {
 	ClientBusyPct                           float64 // accepted client compilations over all client slots
 	WaitingPct                              float64 // part of the build with at least one job waiting for a slot
 	PeakClient                              int     // accepted client compilations running together
+	WorkerCompileMS                         int64   // on workers, including attempts the client finished first
+	Sent, Received, WireSent, WireReceived  int64   // accepted worker jobs, bytes
 }
 
 // countShare places every accepted job on the build's clock.
@@ -119,11 +142,16 @@ func countShare(tr zigcheck.Trace, size, slots int, workers []string, wall time.
 		} else {
 			c.Results[i]++
 			accepted++
+			c.WorkerCompileMS += e.Compile
 		}
+		c.Sent, c.Received, c.WireSent, c.WireReceived = c.Sent+e.Sent, c.Received+e.Received, c.WireSent+e.WireSent, c.WireReceived+e.WireReceived
 	}
 	// Supporting jobs can be overtaken as well.
 	if len(tr.Overtaken) < c.ClientWon || c.ClientWon > c.Raced {
 		return nil, fmt.Errorf("%d client wins among %d races with %d ended worker attempts", c.ClientWon, c.Raced, len(tr.Overtaken))
+	}
+	for _, e := range tr.Overtaken {
+		c.WorkerCompileMS += e.Compile
 	}
 	ms := float64(wall.Milliseconds())
 	peak, _, busy := sweep(compiling)
@@ -150,7 +178,7 @@ func TestCountShare(t *testing.T) {
 	}
 	// The client compiles from 0 to 400 and from 500 to 800 ms. Jobs wait
 	// from 200 to 300 and from 400 to 500 ms.
-	want := shareCounts{Results: []int{1, 1}, WorkerCacheHits: []int{0, 0}, Client: 2, Raced: 2, ClientWon: 1, SharePct: 50, Slots: 2, ClientBusyPct: 35, WaitingPct: 20, PeakClient: 1}
+	want := shareCounts{Results: []int{1, 1}, WorkerCacheHits: []int{0, 0}, Client: 2, Raced: 2, ClientWon: 1, SharePct: 50, Slots: 2, ClientBusyPct: 35, WaitingPct: 20, PeakClient: 1, WorkerCompileMS: 300}
 	if fmt.Sprint(*c) != fmt.Sprint(want) {
 		t.Fatalf("got  %+v\nwant %+v", *c, want)
 	}
@@ -161,18 +189,47 @@ func TestCountShare(t *testing.T) {
 }
 
 func TestShareOrder(t *testing.T) {
-	seeds := map[uint64]bool{shareSeed(0, 0): true}
-	for block := 1; block <= 5; block++ {
-		order := shareOrder(block)
-		if order[0] != shareRoutes[block-1] || len(order) != len(shareRoutes) {
-			t.Fatal(block, order)
-		}
-		for i := range order {
+	seeds := map[uint64]bool{}
+	for _, block := range shareBlocks {
+		routes, _ := sharePlan(block)
+		for i := range routes {
 			seed := shareSeed(block, i)
 			if seeds[seed] || seed%97 != shareSeed(0, 0)%97 {
 				t.Fatal("seeds must be new and give the same program exits")
 			}
 			seeds[seed] = true
+		}
+	}
+}
+
+// The published manifest must describe what the runner does.
+func TestShareManifest(t *testing.T) {
+	data, err := os.ReadFile("../../docs/reports/worker-share/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Blocks []struct {
+			Block, Workers int
+			Routes         []string
+			Seeds          []uint64
+		}
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Blocks) != len(shareBlocks) {
+		t.Fatalf("%d blocks, want %d", len(m.Blocks), len(shareBlocks))
+	}
+	for i, block := range shareBlocks {
+		b := m.Blocks[i]
+		routes, workers := sharePlan(block)
+		seeds := make([]uint64, len(routes))
+		for j := range seeds {
+			seeds[j] = shareSeed(block, j)
+		}
+		if b.Block != block || b.Workers != workers || !slices.Equal(b.Routes, routes) || !slices.Equal(b.Seeds, seeds) {
+			t.Errorf("manifest has %+v, the runner uses block %d with %d workers, %v and seeds %v", b, block, workers, routes, seeds)
 		}
 	}
 }
@@ -189,15 +246,53 @@ func machineLoads(ctx context.Context, c fleet.Config, live bool) ([]string, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	for _, name := range c.Workers {
-		out, err := exec.CommandContext(ctx, c.Sortie, "exec", name, "--", "cat /proc/loadavg").Output()
-		load, _, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
-		if err != nil || load == "" {
-			load = "unknown"
-		}
-		loads = append(loads, load)
+	remote := make([]string, len(c.Workers))
+	var group sync.WaitGroup
+	for i, name := range c.Workers {
+		group.Go(func() {
+			out, err := exec.CommandContext(ctx, c.Sortie, "exec", name, "--", "cat /proc/loadavg").Output()
+			remote[i], _, _ = strings.Cut(strings.TrimSpace(string(out)), " ")
+			if err != nil || remote[i] == "" {
+				remote[i] = "unknown"
+			}
+		})
 	}
-	return loads, nil
+	group.Wait()
+	return append(loads, remote...), nil
+}
+
+// watchClient samples the control group that scripts/headless.sh creates for
+// the whole test. It contains the build, its compilers and worker connections.
+func watchClient(ctx context.Context) func() (memoryMiB, tasks int64) {
+	group, err := os.ReadFile("/proc/self/cgroup")
+	if err != nil {
+		return func() (int64, int64) { return 0, 0 }
+	}
+	_, path, _ := strings.Cut(strings.TrimSpace(string(group)), "::")
+	dir := filepath.Join("/sys/fs/cgroup", path)
+	ctx, cancel := context.WithCancel(ctx)
+	var memory, tasks int64
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ctx.Err() == nil {
+			stat, _ := os.ReadFile(filepath.Join(dir, "memory.stat"))
+			for line := range strings.Lines(string(stat)) {
+				if text, ok := strings.CutPrefix(line, "anon "); ok {
+					n, _ := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+					memory = max(memory, n>>20)
+				}
+			}
+			pids, _ := os.ReadFile(filepath.Join(dir, "pids.current"))
+			n, _ := strconv.ParseInt(strings.TrimSpace(string(pids)), 10, 64)
+			tasks = max(tasks, n)
+			select {
+			case <-ctx.Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+	}()
+	return func() (int64, int64) { cancel(); <-done; return memory, tasks }
 }
 
 // TestWorkerShare runs one block of docs/designs/scheduling-experiments.md.
@@ -219,16 +314,23 @@ func TestWorkerShare(t *testing.T) {
 	must(err)
 	version, err := exec.CommandContext(t.Context(), gust, "version").Output()
 	must(err)
-	cfg, err := zigcheck.Configuration(*shareLive, "")
+	if !slices.Contains(shareBlocks, *shareBlock) {
+		t.Fatalf("no block %d in the manifest", *shareBlock)
+	}
+	routes, workers := sharePlan(*shareBlock)
+	cfg, err := zigcheck.Configuration(false, "")
 	must(err)
 	if *shareLive {
-		if len(cfg.Workers) != 4 || cfg.Via != "" || cfg.Provider != "" && cfg.Provider != "sortie" || cfg.Route != "" || cfg.LocalJobs != 0 || cfg.WorkerSlots != 0 {
-			t.Fatal("expected four directly reached Sortie workers with default routing and slots")
+		cfg, err = fleet.Load("", "")
+		must(err)
+		if len(cfg.Workers) != workers || strings.HasPrefix(cfg.Workers[0], "[") || cfg.Via != "" || cfg.Provider != "" && cfg.Provider != "sortie" || cfg.Route != "" || cfg.LocalJobs != 0 || cfg.WorkerSlots != 0 {
+			t.Fatalf("block %d needs %d directly reached Sortie workers, listed by name, with default routing and slots", *shareBlock, workers)
 		}
 		if cfg.Sortie == "" {
 			cfg.Sortie = "sortie"
 		}
 	}
+	workers = len(cfg.Workers)
 	dir, err := os.MkdirTemp(root, "work-")
 	must(err)
 	defer os.RemoveAll(dir)
@@ -239,7 +341,8 @@ func TestWorkerShare(t *testing.T) {
 	env, err := zigcheck.Environment(dir, zig, runtime, "store", cfg, *shareLive, false)
 	must(err)
 	env = defaultEnvironment(env)
-	defer func() {
+	// Gust keeps sessions open. Close them so that every build connects again.
+	disconnect := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, gust, "workers", "disconnect")
@@ -247,7 +350,8 @@ func TestWorkerShare(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("closing worker sessions: %v %s", err, out)
 		}
-	}()
+	}
+	defer disconnect()
 	open := func(name string) *os.File {
 		f, err := os.OpenFile(filepath.Join(root, name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 		must(err)
@@ -256,7 +360,8 @@ func TestWorkerShare(t *testing.T) {
 	}
 	journal, jobs := json.NewEncoder(open("builds.jsonl")), csv.NewWriter(open("jobs.csv"))
 	var watch observers
-	if *shareLive {
+	observed := *shareLive && workers <= 4
+	if observed {
 		watch.open(t, root, cfg, *liveSize)
 	}
 	slots := cfg.Slots()
@@ -284,12 +389,13 @@ func TestWorkerShare(t *testing.T) {
 		default:
 			cmd = s.command(ctx, gust, append([]string{"--trace=json", "zig"}, args...)...)
 		}
-		b := shareBuild{Block: *shareBlock, Route: route, Live: *shareLive, Programs: s.size, Fields: *liveFields + 2, Seed: seed, Gust: strings.TrimSpace(string(version))}
+		b := shareBuild{Block: *shareBlock, Route: route, Live: *shareLive, Workers: workers, Programs: s.size, Fields: *liveFields + 2, Seed: seed, Gust: strings.TrimSpace(string(version))}
 		b.LoadBefore, err = machineLoads(ctx, cfg, *shareLive)
 		must(err)
 		var raw []byte
 		var elapsed time.Duration
-		if *shareLive {
+		peaks := watchClient(ctx)
+		if observed {
 			var r instrumented
 			raw, elapsed, err = watch.run(t, cmd, open("samples.jsonl"), &r)
 			b.Windows = r.Windows
@@ -298,6 +404,7 @@ func TestWorkerShare(t *testing.T) {
 			raw, err = cmd.CombinedOutput()
 			elapsed = time.Since(start)
 		}
+		b.PeakMemoryMiB, b.PeakTasks = peaks()
 		if cmd.ProcessState == nil {
 			t.Fatal(err)
 		}
@@ -312,6 +419,7 @@ func TestWorkerShare(t *testing.T) {
 		files, err := s.outputs(ctx, phase{name: route})
 		must(err)
 		if route != "plain" && route != "reference" {
+			disconnect()
 			tr, err := zigcheck.Parse(raw)
 			must(err)
 			b.shareCounts, err = countShare(tr, s.size, slots, cfg.Workers, elapsed)
@@ -325,7 +433,7 @@ func TestWorkerShare(t *testing.T) {
 		must(journal.Encode(b))
 		return files
 	}
-	for i, route := range shareOrder(*shareBlock) {
+	for i, route := range routes {
 		seed := shareSeed(*shareBlock, i)
 		files := build(route, seed)
 		if route != "plain" && !maps.Equal(files, build("reference", seed)) {
