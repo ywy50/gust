@@ -6,11 +6,15 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"gust/internal/fleet"
 	"gust/internal/zig"
 )
+
+// reportMu keeps concurrent handler traces from interleaving on stderr.
+var reportMu sync.Mutex
 
 type event struct {
 	Event               string `json:"event"`
@@ -56,6 +60,8 @@ type rustRemoteMetrics struct {
 }
 
 func (b *build) report(e event) {
+	reportMu.Lock()
+	defer reportMu.Unlock()
 	if e.Event == "summary" && b.pool != nil {
 		e.WorkersRequested = new(b.pool.WorkersRequested())
 		e.DiscoveryStats = b.pool.DiscoveryStats()

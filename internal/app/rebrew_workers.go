@@ -341,12 +341,16 @@ func readRebrewResult(ctx context.Context, stdout io.ReadCloser, result any, lim
 func (w *rebrewWorkers) start(name string) func() {
 	active := w.active.Add(1)
 	if w.opts.json {
+		reportMu.Lock()
 		_ = json.NewEncoder(os.Stderr).Encode(map[string]any{"event": "rebrew_start", "worker": name, "inflight": active})
+		reportMu.Unlock()
 	}
 	return func() { w.active.Add(-1) }
 }
 
 func (w *rebrewWorkers) trace(event, name string) {
+	reportMu.Lock()
+	defer reportMu.Unlock()
 	if w.opts.json {
 		_ = json.NewEncoder(os.Stderr).Encode(map[string]string{"event": event, "worker": name})
 	} else if w.opts.trace {

@@ -9,6 +9,8 @@
 - C, C++, Rust, Go and Zig compiles stay local when an input path names a credential file such as `id_rsa`, `id_ecdsa` or a `.ssh` directory, so those bytes are not sent to workers.
 - Relay park and idle timeouts treat a negative second count as the floor instead of wrapping into a multi-century wait.
 - Zig, Hare and C/C++ input rechecks include the executable bit, matching the recorded file identity.
+- A relay silence timeout that races with the next client frame no longer panics by closing the same shutdown channel twice.
+- Concurrent compiler traces no longer interleave on stderr.
 - C, C++ and Cosmopolitan compiles accept only the listed `-O` optimization flags. `-ObjC` and `-ObjC++` stay with the original compiler.
 - After staging a native C or Rust worker toolchain, Gust rechecks the staged files and refuses a changed copy.
 - Zig C compiles that finish on a worker without a local observe pass are no longer stored under empty dependency notes. Those notes made later Recall hits ignore source changes.

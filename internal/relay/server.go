@@ -20,7 +20,8 @@ const grace = time.Second
 func Serve(ctx context.Context, in io.Reader, out io.Writer, command func(Request) (*Command, error)) error {
 	s := &server{w: newWire(in, out), command: command, streams: map[uint32]*session{}, idle: map[string][]*process{}}
 	expired := make(chan struct{})
-	s.watch = time.AfterFunc(silence, func() { close(expired) })
+	var expireOnce sync.Once
+	s.watch = time.AfterFunc(silence, func() { expireOnce.Do(func() { close(expired) }) })
 	served := make(chan error, 1)
 	go func() { served <- s.serve() }()
 	var err error
