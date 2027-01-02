@@ -236,7 +236,7 @@ func TestDoctor(t *testing.T) {
 	if got := run(1); !strings.HasPrefix(got["workers"].Detail, "gust-1: ") {
 		t.Fatalf("accepted an invalid worker executable: %+v", got)
 	}
-	t.Setenv("GUST_WORKERS", "other-machine")
+	t.Setenv("GUST_WORKERS", "-other-machine")
 	run(1)
 	if _, err := os.Stat(filepath.Join(bin, "contacted")); !os.IsNotExist(err) {
 		t.Fatal("doctor contacted a worker")

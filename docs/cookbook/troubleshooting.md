@@ -62,7 +62,7 @@ gust workers check
 | `No workers configured` | [Enroll sessions](sortie.md#enroll-sessions-once) |
 | `worker config must be a regular file writable only by its owner` | Make the worker file a regular file owned by you, without group or world write access |
 | `is not a private directory` | Point `GUST_CACHE_DIR` at a directory you own. Gust removes group and other access from cache directories it opens |
-| `invalid worker` | Sortie names must start with `gust-`; otherwise [set a provider](providers.md) |
+| `invalid worker` | The name is not a [valid Sortie session name](../contracts/configuration.md#worker-names). For an SSH host or another kind of machine, [set a provider](providers.md). Gust 0.10.3 and earlier also refused Sortie names without a `gust-` prefix |
 | `different compiler or standard library` | Worker Zig differs; use an official Linux x86-64 Zig release locally |
 | `Zig version has no pinned archive` | Install matching Zig on workers manually |
 | `download Zig` | Worker cannot reach `ziglang.org` or lacks `curl`/`tar`/`xz` |
@@ -95,6 +95,10 @@ gust cache prune --max-size 10G
 gust cache verify
 GUST_CACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/gust-cache.XXXXXXXX") gust --trace zig build
 ```
+
+## Gust was not updated
+
+`Not updated: this is a development build` means that you run a Gust you compiled yourself, and it is still installed. Run the command below the message to [replace it with the release](update.md#replace-a-development-build).
 
 ## Report a problem
 

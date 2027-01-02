@@ -19,11 +19,12 @@
 
 ## Quick start
 
-Install the latest release with checksum verification.
+Install the latest release with checksum verification, then print its version.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ywy50/gust/main/scripts/release-install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
+gust version
 ```
 
 Prefix your normal Zig build.
@@ -66,6 +67,7 @@ Gust also wires Cargo, Make, CMake and Ninja to [installed cache tools and worke
 | Fresh CI machines | Recompiles everything | Restores from [the cache folder](docs/contracts/configuration.md#files) if persisted |
 | Many programs on a small host | Queues on local CPUs | Overflows to workers |
 | Edit one file in a binary built by a single compiler call | Recompiles that binary | Recompiles that binary on one machine. [Separate object builds](#how-distributed-compilation-works) can run in parallel. |
+| Edit a few lines in one file or crate | The compiler can redo only the changed code, if it kept its state | Your machine's compiler still can. [Workers cannot yet](docs/contracts/languages.md#what-an-edit-recompiles) and compile the whole file, crate or program |
 
 Measured on a 32-thread workstation with unchanged source:
 
@@ -149,7 +151,7 @@ See how to structure one program for parallel builds and verify which machines c
 
 Any Linux x86-64 host reachable via a command can serve as a worker. Enroll workers once:
 
-[Sortie](https://github.com/maci0/sortie) sessions (default, prefixed `gust-`):
+[Sortie](https://github.com/maci0/sortie) sessions (default), by [session name](docs/contracts/configuration.md#worker-names):
 
 ```sh
 gust workers set gust-1 gust-2
@@ -242,6 +244,33 @@ make install-skill
 ```
 
 `gust schema` outputs the full CLI schema as JSON.
+
+## Update or uninstall
+
+Check for a newer release without installing it. Run `gust update` to install it.
+
+```sh
+gust update --check
+```
+
+On Linux, uninstalling removes only `~/.local/bin/gust`. Your settings and cache stay. Close worker sessions first, then check the path that the preview prints.
+
+```sh
+gust workers disconnect
+gust uninstall --dry-run
+```
+
+Remove that program.
+
+```sh
+gust uninstall --yes
+```
+
+On macOS, delete the installed file yourself.
+
+```sh
+rm ~/.local/bin/gust
+```
 
 ## Learn more
 

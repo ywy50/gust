@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {build} from './cache-report.mjs';
-import {blocks,commands,guides} from './cache-guides.mjs';
+import {blocks,commands,guides,slug} from './cache-guides.mjs';
 import {openPage} from './cache-page.mjs';
 
 const read=path=>readFileSync(path,'utf8');
@@ -43,16 +43,41 @@ test('a guide loses no words or commands on the way to the page',()=>{
   }
 });
 
-test('links stay on the site where a page exists and reach a section that is there',()=>{
-  const ids=new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]));
-  assert.equal(ids.size,[...html.matchAll(/ id="([^"]+)"/g)].length,'ids must be unique');
-  for(const [,href] of view.matchAll(/href="([^"]+)"/g)){
-    assert.doesNotMatch(href,/^(\.|docs|ywy50)|undefined/,href);
-    const anchor=href.match(/^(?:\?[^#]*)?#(.+)$/)?.[1];
-    if(anchor) assert.ok(ids.has(anchor),href);
-    const path=href.match(/^https:\/\/github\.com\/ywy50\/gust\/blob\/main\/([^#]+)/)?.[1];
-    if(path) assert.ok(existsSync(path),href);
+// The anchors GitHub gives a Markdown file, plus the ones it declares itself.
+const anchors=file=>{
+  const text=read(file), seen=new Map(), ids=new Set([...text.matchAll(/<a name="([^"]+)"/g)].map(m=>m[1]));
+  for(const [,title] of text.replace(/^ *```[\s\S]*?^ *```/gm,'').matchAll(/^#{1,6} (.+)/gm)){
+    const id=slug(title.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\*\*/g,'')), n=seen.get(id)??0;
+    seen.set(id,n+1);
+    ids.add(n?id+'-'+n:id);
   }
+  return ids;
+};
+
+test('every link on every tab reaches a section that is there',()=>{
+  const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(ids).size,ids.length,'ids must be unique');
+  const views=Object.fromEntries([...html.matchAll(/<main id="(\w+)-view"[\s\S]*?<\/main>/g)].map(([text,tab])=>[tab,text]));
+  let checked=0;
+  // Links that a script completes at run time are not literal here.
+  for(const [,tag] of html.matchAll(/href="([^"']+)"/g)){
+    const href=tag.replace(/&amp;/g,'&');
+    assert.doesNotMatch(href,/^(\.|docs|ywy50)|undefined/,href);
+    const [address,anchor]=href.split('#');
+    const file=address.match(/^https:\/\/github\.com\/ywy50\/gust\/(?:blob|tree)\/main\/(.+)$/)?.[1];
+    if(file){
+      assert.ok(existsSync(file),href);
+      if(anchor&&file.endsWith('.md')) assert.ok(anchors(file).has(anchor),href);
+    }else if(address==='https://github.com/ywy50/gust'&&anchor) assert.ok(anchors('README.md').has(anchor),href);
+    else if(address.startsWith('?')){
+      // An address without a tab opens Results.
+      const tab=new URLSearchParams(address).get('tab')??'cache';
+      assert.ok(views[tab],href);
+      if(anchor) assert.ok(views[tab].includes(' id="'+anchor+'"'),href);
+    }else if(!address) assert.ok(ids.includes(anchor),href);
+    checked++;
+  }
+  assert.ok(checked>100);
 });
 
 test('unsupported Markdown stops the build instead of looking broken',()=>{

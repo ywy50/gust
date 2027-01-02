@@ -514,7 +514,7 @@ func TestToolchainPin(t *testing.T) {
 		return string(data)
 	}
 	if !strings.Contains(read("go.mod"), "\ngo "+strings.TrimPrefix(toolchain, "go")+"\n") ||
-		strings.Count(read(".github/workflows/release.yml"), "go-version-file: go.mod") != 2 {
+		strings.Count(read(".github/workflows/release.yml"), "go-version-file: go.mod") != 3 {
 		t.Fatal("source, release and CI Go pins must agree")
 	}
 }

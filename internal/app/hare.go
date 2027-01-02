@@ -250,7 +250,7 @@ func (b *hareBuild) compile(req rustRequest, execute func(context.Context) (stor
 	e.Worker, e.Cached = done.Worker, done.Cached
 	e.Sent, e.Received = done.Sent, done.Received
 	e.WireSent, e.WireReceived = done.WireSent, done.WireReceived
-	e.rustRemoteMetrics = nativeMetrics(done.Outcome)
+	e.RemoteMetrics = nativeMetrics(done.Outcome)
 	report("remote", "")
 	return &compilerReply{}
 }

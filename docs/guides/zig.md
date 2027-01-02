@@ -93,13 +93,15 @@ jq -se -f placement.jq zig-out/trace.jsonl
 
 **In your own trace**, find the `build-obj` or `build-lib` rows for your components. Look for `remote`, `cached=false`, distinct worker names and no retries. A client `hit` or a `remote` event with `cached=true` means previous work was reused. To exercise both compiles again, make a fresh harmless edit to both sources before repeating the comparison. Deleting `zig-out` leaves both caches available.
 
-Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile.
+Compare the original tests and program behavior with plain Zig. Then edit just one component and check which objects recompile. Compare finished programs byte for byte, not objects or static libraries. Those [can differ between two builds with plain Zig](../cookbook/reproducible-builds.md#known-upstream-compiler-limitations), for example with another number of threads.
 
 ## Limits
 
 A `local` or `pass` event can be expected even for independent jobs. Host libraries, native C builds and links with object inputs can require the client. Check [eligibility](../contracts/cli.md#eligibility), [trace fields](../contracts/cli.md) and [worker diagnostics](../cookbook/troubleshooting.md) before changing your code.
 
 Zig compiles everything itself with `--watch`, `--webui`, `--fuzz` or `-fincremental`. The trace [says so](../contracts/cli.md#zig-builds-without-the-cache).
+
+After an edit, a worker compiles the whole program, library or object that contains it. Only the Zig compiler on your own machine can redo just the changed code, with `-fincremental`. See [what an edit recompiles](../contracts/languages.md#what-an-edit-recompiles).
 
 Use this pattern for components with a small, stable interface. Generic functions and compile-time Zig types need their definitions available during compilation. Keep them in imported modules or expose a concrete, ABI-compatible function. Separate objects can reduce cross-module optimization and add transfer and linking costs. Measure a representative clean build and an edit before keeping the split.
 

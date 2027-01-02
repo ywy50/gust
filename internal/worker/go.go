@@ -54,7 +54,7 @@ func (c *Conn) serveGo(ctx context.Context, s *store.Store, h Hello) error {
 	}
 	for {
 		var a gocompile.Action
-		if err := c.recv(&a); err != nil {
+		if err := c.receiveAction(&a); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
 			}

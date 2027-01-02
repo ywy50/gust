@@ -76,6 +76,7 @@ audience: users, operators, contributors
 | How to verify automatic distribution | [100 paired results](reports/worker-cache-discovery.md#automatic-distribution-under-load) · [Selection checks](https://ywy50.github.io/gust/?route=natural#pilots) · [Measured work per VM](https://ywy50.github.io/gust/?route=natural#proof) · [Participation during measurement](reports/worker-cache-discovery.md#participation-during-measurement) |
 | Can four VMs keep compiling alongside a busy client? | [Bigger builds](https://ywy50.github.io/gust/?tab=sustained) · [Pilot protocol](designs/sustained-compilation.md) · [Costs and limits](https://ywy50.github.io/gust/?tab=caveats) |
 | What the location index costs | [Compare routes](https://ywy50.github.io/gust/#routes) · [Object placement](https://ywy50.github.io/gust/#placement) · [Scale](https://ywy50.github.io/gust/#scale) · [Directory measurements](reports/routing.md#reading-actual-directory-records) |
+| How often a worker job waits for the network | [Round trips per worker job](reports/worker-round-trips.md) |
 | Shared relay vs per-stream SSH | [Relay measurements](reports/relay.md) |
 | Cached builds vs plain Zig | [Warm build measurements](reports/warm-builds.md) |
 | Generated Zig builds and uncached actions | [Project coverage](reports/project-coverage.md) |
@@ -113,7 +114,8 @@ Ordered by priority (**Zig first**). `status` is `planned`, `in progress`, or `i
 | Design | Status |
 | --- | --- |
 | [Compile Zig on Gust workers](designs/zig-workers.md) | In progress |
-| [Keep each language's incremental builds](designs/incremental-builds.md) | In progress |
+| [Selective rebuilds and incremental compilation](designs/incremental-builds.md) | In progress |
+| [Fast Zig edits without watch mode](designs/zig-fast-edits.md) | In progress |
 | [Find an existing worker result](designs/result-index.md) | Implemented |
 | [Cache Zig programs that use C](designs/zig-c-code.md) | In progress |
 | [One connection for any number of machines](designs/large-fleets.md) | In progress |
@@ -160,7 +162,7 @@ Primary-source notes with dates and takeaways for Gust.
 | [Finding cached results](research/result-index.md) | Why must Gust find the exact output and still verify it on the worker? |
 | [Nix build inputs](research/nix.md) | How can a derivation include Gust without changing launcher policy? |
 | [Zig and scheduling](research/zig-and-scheduling.md) | How does Zig schedule work, and how do other tools choose between local and remote? |
-| [Native incremental builds](research/incremental-builds.md) | Which languages rebuild only what changed, and what can Gust add? |
+| [Selective rebuilds and incremental compilation](research/incremental-builds.md) | Which languages recompile only changed files, which only changed code inside them, and what can Gust add? |
 | [C code in Zig projects](research/zig-c-inputs.md) | Which files does Zig read when a project contains C code? |
 | [C, C++ and linkers](research/cpp-and-linkers.md) | How do other tools find inputs and ship compilers, and which linkers are ready? |
 | [Build tool compiler selection](research/build-tools.md) | Where can Gust safely intercept Autotools, Meson, SCons and BitBake? |

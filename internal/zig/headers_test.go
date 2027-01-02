@@ -280,6 +280,7 @@ func TestUncertainHeaderOperands(t *testing.T) {
 		"??=include \"trigraph.h\"",
 		"%:include \"digraph.h\"",
 		"const char *raw = R\"(unparsed)\";",
+		"const char *raw = u8R\"(unparsed)\";",
 	} {
 		put(t, dir, "a.c", source)
 		if _, err := observed(t, p, "", "a.c"); err == nil {
@@ -334,15 +335,29 @@ func TestRenamedHeaderProbes(t *testing.T) {
 	}
 	p.Foreign.Search = nil
 	put(t, dir, "a.c", "#include \"sub/b.h\"\n#if defined(HAS) && HAS(\"one.h\") || WRAP(<two.h>)\n#endif\n#if MASK(3) && NUMBER(4) == VERSION(1) && LONG(2)\n#endif\n"+
-		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n#define LONG(x) x##L\n#define ALLOW(a,b) a##b\n")
+		"#define MASK(id) (1 << ID_##id)\n#define ID_3 3\n#define NUMBER(x) x##ULL\n#define VERSION(n) PROJECT_##n\n#define PROJECT_1 1\n#define LONG(x) x##L\n#define ALLOW(a,b) a##b\n#define SEPARATOR \"/\"\nconst char *s = \"a\"SEPARATOR\"b\";\n")
 	put(t, dir, "sub/b.h", "#ifdef __has_include\n#define HAS __has_include\n#define WRAP(x) __has_include(x)\n#else\n#define HAS(x) 0\n#define WRAP(x) 0\n#endif\n#if HAS(\"three.h\")\n#endif\n")
 	facts, err := observed(t, p, "", "a.c", "sub/b.h")
 	if err != nil {
 		t.Fatal(err)
 	}
+	s, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Remember(s, facts, store.Result{Files: []store.File{{Path: "test.o", Hash: store.Sum(nil)}}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"one.h", "two.h", "sub/three.h"} {
-		if !slices.ContainsFunc(facts, func(f Fact) bool { return f.Path == filepath.Join(dir, name) && f.Hash == "" }) {
-			t.Errorf("missed the probe for %s", name)
+		if _, hit := p.Recall(s); !hit {
+			t.Fatalf("unexpected miss before adding %s", name)
+		}
+		put(t, dir, name, "")
+		if _, hit := p.Recall(s); hit {
+			t.Errorf("missed new header %s", name)
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

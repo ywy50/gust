@@ -1,15 +1,17 @@
 ---
 kind: research
-topic: native incremental builds and how a cache can work with them
+topic: selective rebuilds and incremental compilation, and how a cache can work with them
 audience: contributors
 date: 2027-01-02
 ---
 
-# Which languages rebuild only what changed, and what can Gust add?
+# Which languages recompile only what changed, and what can Gust add?
+
+**Two terms:** a *selective rebuild* skips unchanged files, packages or crates and works with workers. *Incremental compilation* skips unchanged code inside one of them, using the compiler's state, and works on the client only. The Zig and Rust sections are about incremental compilation. [Other languages](#other-languages) lists mostly selective rebuilds.
 
 Read 2027-01-02 in the linked sources. **Tested** = run locally on Linux x86-64 with Zig 0.17.1 or rustc 1.100.1. **Reported** = one person's account. The [design](../designs/incremental-builds.md) uses these findings.
 
-## Zig keeps and expands incremental builds
+## Zig keeps and expands incremental compilation
 
 Zig is not removing incremental compilation or `--watch`.
 
@@ -40,6 +42,61 @@ Zig is not removing incremental compilation or `--watch`.
 | The reported digest names the options, not the contents | [Cache modes](https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L1356) |
 
 Ordinary multithreaded debug builds also differed between clean runs (**tested**, [issue 37696](https://codeberg.org/ziglang/zig/issues/37696)). Compare behavior for debug builds and bytes for release builds.
+
+### Driving the compiler directly
+
+Zig's build system and compiler talk over standard streams with `--listen=-`. Another program can do the same and send one `update` after each edit. **Read** in the [0.17.1 source](https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz) on 2027-01-03, and **tested** the same day with the experiments below.
+
+| Question | Answer | Source |
+| --- | --- | --- |
+| Which messages start an update? | A header of two little-endian 32-bit numbers, the tag and the body length. `update` is tag 1 and `exit` is tag 0, both without a body | `lib/std/zig/Client.zig` |
+| What does the compiler answer? | Once: `zig_version`, `config`. After each update: `file_system_inputs`, `emit_digest`, and an `error_bundle` that ends the update. With errors there is no digest | `serve` and `serveUpdateResults` in `src/main.zig` |
+| How does it notice an edit? | By size, modification time and inode. An edit that keeps all three is missed. `@embedFile` data uses the same rule | `src/Zcu/PerThread.zig` |
+| What does the digest mean? | It names the options, root file and module table. It never changes with the sources, so every update writes to the same `o/DIGEST` directory | `src/Compilation.zig`, cache mode `incremental` |
+| What happens to C sources after the first update? | They are skipped without an error | `update` in `src/Compilation.zig` |
+| What if the compiler contradicts itself? | It panics with "referenced transitive analysis errors, but none actually emitted" | `src/Compilation.zig` |
+
+**Experiments.** Zig 0.17.1 on x86-64 Linux 7.4, on Btrfs and, where stated, tmpfs. The program imports a second file and embeds a data file. It prints both and returns a chosen exit code. After each `update`, its output and exit code were compared with a new plain compile. The compiler was started with this command and received `update` over its standard input:
+
+```sh
+zig build-exe --name app -Odebug -Mroot=main.zig -fincremental --cache-dir .zig-cache --listen=-
+```
+
+| Change before the update | Kept compiler compared with a plain compile |
+| --- | --- |
+| No edit, changed body, undone edit, new function, changed return type, changed exit code | Equal |
+| Undeclared name, wrong type, syntax error, deleted file that is still imported | Both report an error. No digest is sent |
+| Fix after each of those errors | Equal |
+| New file, edit of the new file, import removed again | Equal |
+| Changed `@embedFile` data | Equal |
+| File replaced with a rename, or given a modification time in the past | Equal |
+| Edit that keeps the size, modification time and inode | **Wrong.** The old program is reported as a success |
+| 300 further edits, each with a new function | Equal every time. Resident memory grew from 135 to 143 MiB |
+| `zig test`: a test broken, a test added, the edit undone | Exit codes as expected |
+
+All edits except the 300 and the `zig test` ones gave the same results on tmpfs.
+
+| Situation | What happened |
+| --- | --- |
+| Output file after an update | Same path and inode. A hard link made earlier ran the new code. On tmpfs the modification time did not change either |
+| An update while the program is running | The compiler exited with `error: FileBusy` |
+| The local cache directory was deleted | The compiler exited at the next update |
+| A second `-fincremental` compiler in the same local cache | It overwrote the first compiler's program without a warning |
+| The compiler was killed during an update | A partial program stayed at the usual path. A new compiler in the same cache worked |
+| Standard input was closed, idle or during an update | The compiler exited with `error: EndOfStream` |
+| An undone edit | The program behaved as before, but its bytes differed |
+| File locks while idle | One shared lock in the global cache, on the entry of Zig's runtime library `compiler_rt` |
+
+**That lock can block plain Zig.** It explains [issue 30127](https://codeberg.org/ziglang/zig/issues/30127) for this case. Tested with a private copy of Zig's library and a private global cache:
+
+| Plain `zig build-exe` while the kept compiler was idle | Result |
+| --- | --- |
+| Library unchanged | Finished |
+| 141 library files with a new time and the same contents | Finished |
+| One comment added to `lib/compiler_rt.zig` | **Blocked** until stopped after 45 seconds |
+| The same edit, after the lock was released from outside | Finished |
+
+The lock was released by duplicating the compiler's file descriptor with [`pidfd_getfd`](https://man7.org/linux/man-pages/man2/pidfd_getfd.2.html) and unlocking the duplicate. Three later updates gave correct programs, and the compiler did not take the lock again.
 
 ### A tool that already keeps the compiler running
 
@@ -87,7 +144,7 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 
 - **Mechanism.** rustc reuses results inside one crate. Cargo turns this on for `dev` and `test` builds of workspace members and path dependencies ([profiles](https://doc.rust-lang.org/nightly/cargo/reference/profiles.html)). It is off for release builds and, since Cargo 1.99, when `CI` is set ([change](https://github.com/rust-lang/cargo/pull/17220)).
 - **State.** A directory on disk, valid only for the same compiler build and source path ([file format](https://github.com/rust-lang/rust/blob/master/compiler/rustc_incremental/src/persist/file_format.rs)).
-- **Removing `-C incremental` changes the program.** Gust did this for crates sent to workers until [the fix](../designs/incremental-builds.md#6-rust-incremental-builds). In a real distributed build at commit `3872b4c` with one simulated worker and Rust 1.101.0, 13 of 90 files differed from plain Cargo (**tested** 2027-01-03). They were the libraries, metadata, build script, procedural macro and program from the worker, plus the test programs linked against them. The [check](../../scripts/rustcheck/incremental_test.go) fails on that commit. With the fix it passes on the simulated worker, and its first part passed on enrolled Sortie workers at commit `1c8556f`. That part compares a distributed build, a second build and a rebuild from the cache. Without the option, rustc splits a crate into [at most 16 parts instead of 256](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/session.rs). An earlier emulation with a compiler wrapper agreed (**tested**, Rust 1.100.1):
+- **Removing `-C incremental` changes the program.** Gust did this for crates sent to workers until [the fix](../designs/incremental-builds.md#6-rust-incremental-compilation). In a real distributed build at commit `3872b4c` with one simulated worker and Rust 1.101.0, 13 of 90 files differed from plain Cargo (**tested** 2027-01-03). They were the libraries, metadata, build script, procedural macro and program from the worker, plus the test programs linked against them. The [check](../../scripts/rustcheck/incremental_test.go) fails on that commit. With the fix it passes on the simulated worker, and its first part passed on enrolled Sortie workers at commit `1c8556f`. That part compares a distributed build, a second build and a rebuild from the cache. Without the option, rustc splits a crate into [at most 16 parts instead of 256](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/session.rs). An earlier emulation with a compiler wrapper agreed (**tested**, Rust 1.100.1):
 
 | How the library crate was compiled | Executable equals plain Cargo |
 | --- | --- |
@@ -96,7 +153,7 @@ Later, [LLVM and Clang move out of the compiler](https://github.com/ziglang/zig/
 | `-C incremental` pointing at a new empty directory | Yes |
 | `CARGO_INCREMENTAL=0` for the workspace | No |
 
-- **Two plain incremental builds never give the same `.rlib`.** rustc adds [seven random characters](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/config.rs) to the name of each object in the archive. Everything else is equal: the objects themselves, `.rmeta`, programs and dependency files (**tested**). Comparisons must mask those characters.
+- **Two plain builds with incremental compilation never give the same `.rlib`.** rustc adds [seven random characters](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/config.rs) to the name of each object in the archive. Everything else is equal: the objects themselves, `.rmeta`, programs and dependency files (**tested**). Comparisons must mask those characters.
 - **The directory's path does not reach the output.** rustc marks the option as [untracked](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_session/src/options.rs), so it is not part of the crate hash.
 - **When rustc reuses state.** It takes the newest [finished session](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_incremental/src/persist/fs.rs) in `incremental/<crate name>-<hash>/`. It ignores unfinished sessions, whose names end in `-working`, and starts empty when `dep-graph.bin` is missing or its header names another compiler version.
 - **Which setting wins.** Cargo takes `CARGO_INCREMENTAL` first, where only `1` means on, then `build.incremental`, then the profile ([source](https://github.com/rust-lang/cargo/blob/HEAD/src/workspace/profiles.rs)).

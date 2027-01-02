@@ -148,7 +148,7 @@ Compare plain Zig, local Gust, and 1/4 workers across 3 generated sizes + ≥1 p
 
 ## Out of scope
 
-Splitting one compile, remote test execution, `--watch`, incremental builds.
+Splitting one compile, remote test execution, `--watch`, [incremental compilation](incremental-builds.md).
 
 ## Open questions
 
