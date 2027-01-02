@@ -2,10 +2,14 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +18,7 @@ import (
 	"testing"
 )
 
-var shareImport = flag.String("share-import", "", "private directory whose worker share measurements to publish")
+var shareImport = flag.String("share-import", "", "comma-separated private directories whose worker share measurements to publish, oldest first")
 
 const shareEvidence = "../../docs/reports/worker-share"
 
@@ -67,9 +71,27 @@ func TestShareImport(t *testing.T) {
 	if *shareImport == "" {
 		t.Skip("opt in with -share-import")
 	}
-	builds, err := readBuilds(filepath.Join(*shareImport, "builds.jsonl"))
-	if err != nil {
-		t.Fatal(err)
+	var builds []publishedBuild
+	jobs := [][]string{shareHeader}
+	for dir := range strings.SplitSeq(*shareImport, ",") {
+		more, err := readBuilds(filepath.Join(dir, "builds.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		builds = append(builds, more...)
+		f, err := os.Open(filepath.Join(dir, "jobs.csv"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := csv.NewReader(f).ReadAll()
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range rows {
+			// Block 0 predates the last columns. Leave them empty.
+			jobs = append(jobs, append(row, make([]string, len(shareHeader)-len(row))...))
+		}
 	}
 	var out strings.Builder
 	for _, b := range builds {
@@ -82,12 +104,13 @@ func TestShareImport(t *testing.T) {
 		}
 		fmt.Fprintf(&out, "%s\n", line)
 	}
-	rows, err := os.ReadFile(filepath.Join(*shareImport, "jobs.csv"))
-	if err != nil {
+	var packed bytes.Buffer
+	gz, _ := gzip.NewWriterLevel(&packed, gzip.BestCompression)
+	if err := errors.Join(csv.NewWriter(gz).WriteAll(jobs), gz.Close()); err != nil {
 		t.Fatal(err)
 	}
-	for name, data := range map[string]string{"live-builds.jsonl": out.String(), "live-jobs.csv": strings.Join(shareHeader, ",") + "\n" + string(rows)} {
-		if err := os.WriteFile(filepath.Join(shareEvidence, name), []byte(data), 0o644); err != nil {
+	for name, data := range map[string][]byte{"live-builds.jsonl": []byte(out.String()), "live-jobs.csv.gz": packed.Bytes()} {
+		if err := os.WriteFile(filepath.Join(shareEvidence, name), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -178,7 +201,7 @@ func TestSummarizeRaces(t *testing.T) {
 	}
 }
 
-func jobRows(in interface{ Read([]byte) (int, error) }) ([]map[string]string, error) {
+func jobRows(in io.Reader) ([]map[string]string, error) {
 	records, err := csv.NewReader(in).ReadAll()
 	if err != nil {
 		return nil, err
@@ -204,12 +227,16 @@ func TestShareEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.Open(filepath.Join(shareEvidence, "live-jobs.csv"))
+	f, err := os.Open(filepath.Join(shareEvidence, "live-jobs.csv.gz"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	all, err := jobRows(f)
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := jobRows(gz)
 	if err != nil {
 		t.Fatal(err)
 	}

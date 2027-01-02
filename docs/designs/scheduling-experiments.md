@@ -131,7 +131,7 @@ Run the real [pool](../../internal/fleet/route.go) on a simulated clock. No comp
 
 ### Stage 3, more workers
 
-**Deviations 2027-01-03, before any stage 3 build.** This stage first declared 64 workers. The provider account reached its limit for running VMs, which leaves 22 identical workers. It then started with one worker. The owner wants the whole fleet used, so the largest size now runs first and one worker last. [Stage 2](../reports/worker-share.md) is complete, and its rates size the builds below. None of the blocks declared earlier for this stage ran.
+**Deviations 2027-01-03, before any stage 3 build.** This stage first declared 64 workers. The provider account reached its limit for running VMs, which leaves 22 identical workers. It then started with one worker. The owner wants the whole fleet used, so the largest size now runs first and one worker last. [Stage 2](../reports/worker-share.md) is complete, and its rates size the builds below. One block of the earlier plan, number 11 with one worker, started while it was being replaced. Its workers-off route and reference finished, and its default route was stopped before it left a timing. Other work used the client at the same time, so the attempt is published as incomplete and disturbed and sizes nothing. The first version of this paragraph wrongly said that no earlier block ran.
 
 **Question.** Which default job budget is right from 1 to 22 workers without tuning, and what limits the build there? Each worker has four CPUs, so 22 workers offer 88 CPUs next to the client's 32.
 
