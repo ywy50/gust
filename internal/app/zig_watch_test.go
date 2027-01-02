@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -17,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -55,47 +53,34 @@ pub fn main() void {
 func value(n int) string { return fmt.Sprintf("pub const value = %d;\n", n) }
 
 // watching is a running build. A shell gives a command a process group, so
-// that Ctrl+C reaches all of it.
+// that Ctrl+C reaches all of it. Its output goes to a file, which has every
+// event as soon as Gust has written it. Reading a pipe could lag behind.
 type watching struct {
 	*zigProject
-	cmd    *exec.Cmd
-	done   chan struct{}
-	mu     sync.Mutex
-	log    bytes.Buffer
-	events []event
+	cmd  *exec.Cmd
+	done chan struct{}
+	log  string
 }
 
 func (p *zigProject) start(tool string, args ...string) *watching {
 	p.t.Helper()
-	w := &watching{zigProject: p, cmd: p.command(tool, args...), done: make(chan struct{})}
-	w.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	in, out, err := os.Pipe()
+	log, err := os.CreateTemp(p.root, "log-")
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	w.cmd.Stderr = out
+	log.Close()
+	// Gust and Zig write to it at the same time.
+	log, err = os.OpenFile(log.Name(), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer log.Close()
+	w := &watching{zigProject: p, cmd: p.command(tool, args...), done: make(chan struct{}), log: log.Name()}
+	w.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	w.cmd.Stderr = log
 	if err := w.cmd.Start(); err != nil {
 		p.t.Fatal(err)
 	}
-	out.Close()
-	go func() {
-		defer in.Close()
-		for lines := bufio.NewReader(in); ; {
-			line, err := lines.ReadBytes('\n')
-			w.mu.Lock()
-			w.log.Write(line)
-			if bytes.HasPrefix(line, []byte(`{"event"`)) {
-				var e event
-				if json.Unmarshal(line, &e) == nil {
-					w.events = append(w.events, e)
-				}
-			}
-			w.mu.Unlock()
-			if err != nil {
-				return
-			}
-		}
-	}()
 	go func() {
 		_ = w.cmd.Wait()
 		close(w.done)
@@ -110,16 +95,19 @@ func (p *zigProject) start(tool string, args ...string) *watching {
 }
 
 func (w *watching) text() string {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.log.String()
+	w.t.Helper()
+	data, err := os.ReadFile(w.log)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return string(data)
 }
 
 // steps lists what happened to compile steps since an earlier call.
 func (w *watching) steps(from int) []event {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return slices.Clone(w.events[from:])
+	w.t.Helper()
+	data := w.text()
+	return traceEvents(w.t, []byte(data[:strings.LastIndexByte(data, '\n')+1]))[from:]
 }
 
 func (w *watching) until(what string, ok func() bool) {
