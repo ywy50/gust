@@ -7,6 +7,58 @@ date: 2027-01-01
 
 # Which Zig links Gust can restore
 
+## Why C steps were not restored or sent to a worker
+
+On 2027-01-03 a clean build of ten public C packages restored **23 of 66** C steps with the C caching of Gust 0.10.2. Half of the other 43 steps had no fault of their own.
+
+| Why the step compiled again | Steps | Packages |
+| --- | ---: | --- |
+| It links a library that compiled again, which Zig puts into a new directory each time | 22 | zstd, libxml2, libarchive |
+| A [generated header](../designs/zig-c-code.md#generated-headers) was taken for a concurrent edit | 8 | libarchive, libgit2, libpng, libressl, libxml2 |
+| `#include` with a macro that is undefined or has several definitions | 6 | mbedTLS, libgit2 |
+| `##` in a preprocessor condition | 3 | libgit2, libressl |
+| A string after a macro name that ends in `R`, taken for a raw string | 2 | libgit2 |
+| `__has_include` under another name | 2 | zstd |
+
+A step reports only its first reason. libpng, for example, also pastes names in a condition, which showed up after the generated header was handled.
+
+No C step could use a worker. The trace field [`client_only`](../contracts/cli.md) gives the reason.
+
+| Why no worker may compile the step | Steps |
+| --- | ---: |
+| The native target uses the headers and libraries of this computer | 33 |
+| Explicit target: the step builds a library | 19 |
+| Explicit target: the step links a program | 14 |
+
+### Per package
+
+Restored steps of all C steps. Gust skipped no step without a try. "Native" builds for this computer in ReleaseFast. "musl" builds for `x86_64-linux-musl` in ReleaseSmall.
+
+| Package | Zig | Native | musl | Installed paths per build |
+| --- | --- | ---: | ---: | ---: |
+| bzip2 | 0.16.0 | 2 of 2 | 2 of 2 | 3 |
+| libarchive | 0.16.0 | 1 of 3 | 1 of 3 | 45 |
+| libgit2 | 0.17.1 | 2 of 6 | 2 of 6 | 94 |
+| libpng | 0.16.0 | 1 of 2 | 1 of 2 | 20 |
+| libressl | 0.16.0 | 2 of 3 | 2 of 3 | 71 |
+| libuv | 0.16.0 | 1 of 1 | 1 of 1 | 7 |
+| libxml2 | 0.16.0 | 0 of 3 | 3 of 3 | 49 |
+| lz4 | 0.17.1 | 1 of 1 | 1 of 1 | 4 |
+| mbedTLS | 0.16.0 | 0 of 2 | 0 of 2 | 98 |
+| zstd | 0.16.0 | 0 of 10 | 0 of 10 | 13 |
+
+### How it was counted
+
+The [survey](../cookbook/verification.md#survey-public-zig-projects) builds each [pinned package](../../scripts/zigsurvey/public.go) with plain Zig, then with an empty Gust cache, then again without Zig's outputs and project cache. Every installed file matched plain Zig in all 20 comparisons. One sample per build, revision `7e37337`, Linux x86-64, four jobs, no workers.
+
+I picked 19 well-known packages from one collection, [allyourcodebase](https://github.com/allyourcodebase), before I knew any result. These ten built on a supported Zig version without changes. The other nine are missing for reasons outside Gust: curl, glfw, harfbuzz and opus download more files during the build, which the sandbox blocks. lua uses an older build API. zlib, freetype and sqlite3 could not be fetched. openssl was fetched but not built. The sample says nothing about projects with their own build files.
+
+Run the count again with the current checkout. The first table then shows what is left.
+
+```sh
+make zigsurvey ZIGSURVEY_FLAGS="--public-c --jobs 4 --timeout 90m"
+```
+
 ## Combined header and link checks
 
 The [public matrix](../cookbook/verification.md#survey-public-zig-projects) at `f0d680d` verified 47 installed paths and all 27 clean hits across three samples per project. No clean build recompiled a supported action or passed it through. The five previously skipped shared-library consumers accounted for 15 of the hits. Each clean rebuild kept Gust's store and the Zig global cache, with project outputs and the local Zig cache removed.

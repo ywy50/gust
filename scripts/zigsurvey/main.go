@@ -27,6 +27,8 @@ const usage = `USAGE
 
 INPUTS
   --public        Download the pinned public survey (requires zig and zig16)
+  --public-c      Download pinned C packages and rank why steps are not cached
+                  or cannot use a worker
   --project DIR   Use one trusted project with dependencies already in zig-pkg
 
 OPTIONS
@@ -45,7 +47,8 @@ EXAMPLES
 
 type options struct {
 	gust, zig, zig16, project string
-	public, checkShared       bool
+	public, publicC           bool
+	checkShared               bool
 	jobs, samples             int
 	timeout                   time.Duration
 }
@@ -65,6 +68,7 @@ func parse(args []string, w io.Writer) (options, []string, error) {
 	f.StringVar(&o.zig16, "zig16", "zig16", "")
 	f.StringVar(&o.project, "project", "", "")
 	f.BoolVar(&o.public, "public", false, "")
+	f.BoolVar(&o.publicC, "public-c", false, "")
 	f.BoolVar(&o.checkShared, "check-shared", false, "")
 	f.IntVar(&o.jobs, "jobs", 2, "")
 	f.IntVar(&o.samples, "samples", 1, "")
@@ -72,8 +76,9 @@ func parse(args []string, w io.Writer) (options, []string, error) {
 	if err := f.Parse(args); err != nil {
 		return o, nil, err
 	}
-	if o.public == (o.project != "") || o.public && f.NArg() > 0 {
-		return o, nil, errors.New("choose --public or --project DIR with optional build arguments")
+	download := o.public || o.publicC
+	if o.public && o.publicC || download == (o.project != "") || download && f.NArg() > 0 {
+		return o, nil, errors.New("choose --public, --public-c or --project DIR with optional build arguments")
 	}
 	if o.checkShared && !o.public {
 		return o, nil, errors.New("--check-shared requires --public")
@@ -162,7 +167,7 @@ func formatUsage(line string) (string, error) {
 	return fmt.Sprintf("%9d %9d %9d %9d", cpu.Milliseconds(), counters[0], counters[1]/2, counters[2]/2), nil
 }
 
-func (o options) measure(ctx context.Context, p project, root string, r ranking, w io.Writer) error {
+func (o options) measure(ctx context.Context, p project, root string, r ranking, c coverage, w io.Writer) error {
 	z, err := executable(p.zig)
 	if err != nil {
 		return err
@@ -243,6 +248,7 @@ func (o options) measure(ctx context.Context, p project, root string, r ranking,
 				}
 				counts = fmt.Sprintf("%5d %5d %5d", tr.Summary.Hits, tr.Summary.Local, tr.Summary.Pass)
 				if phase == "clean" {
+					c.collect(p.name, tr)
 					if err := r.collect(w, p.name, tr, data); err != nil {
 						return err
 					}
@@ -289,7 +295,7 @@ func run(parent context.Context, args []string, out io.Writer) error {
 	}
 	defer os.RemoveAll(root)
 	var cases []project
-	if o.public {
+	if o.public || o.publicC {
 		cases, err = o.publicProjects(ctx, root)
 		if err != nil {
 			return err
@@ -301,13 +307,15 @@ func run(parent context.Context, args []string, out io.Writer) error {
 		}
 		cases = []project{{filepath.Base(dir), dir, o.zig, extra, ""}}
 	}
-	totals := ranking{}
+	totals, reasons := ranking{}, coverage{counts{}, counts{}}
 	for _, p := range cases {
-		if err := o.measure(ctx, p, filepath.Join(root, p.name+"-work"), totals, out); err != nil {
+		if err := o.measure(ctx, p, filepath.Join(root, p.name+"-work"), totals, reasons, out); err != nil {
 			return fmt.Errorf("%s: %w", p.name, err)
 		}
 	}
 	totals.print(out)
+	reasons.uncached.print(out, "NOT RESTORED   Steps that a clean build had to repeat")
+	reasons.client.print(out, "CLIENT ONLY    Steps with C code that no worker may compile")
 	return nil
 }
 

@@ -4,6 +4,7 @@
 
 ### Added
 
+- JSON traces say why a Zig step with C code cannot run on a worker, in [`client_only`](docs/contracts/cli.md). The [C package survey](docs/cookbook/verification.md#survey-public-zig-projects) counts these reasons for public packages.
 - `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 ### Changed

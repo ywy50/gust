@@ -58,6 +58,8 @@ type Plan struct {
 	Script bool
 	// Foreign is set if the program uses C code or native libraries.
 	Foreign *Foreign
+	// ClientOnly says why a program with C code cannot run on a worker.
+	ClientOnly string
 	// Client-side include choices to recheck before accepting a result.
 	cLookups []cLookup
 }
@@ -404,7 +406,9 @@ func (shared *Sources) plan(t Tool, id, dir string, args []string, listen bool, 
 	if err == nil && p.Foreign != nil {
 		err = p.finishForeign(t, shared)
 		if err == nil {
-			p.tryCObject(id, src)
+			if err := p.tryCObject(id, src); err != nil {
+				p.ClientOnly = err.Error()
+			}
 		}
 	}
 	if err == nil {

@@ -454,7 +454,9 @@ func (c *check) mistakes() error {
 	return c.write("src/mul.c", project["src/mul.c"])
 }
 
-var opened = regexp.MustCompile(`^(\d+) (?:openat|open)\([^"]*"([^"]+)".*?(?:= (\d+)|<unfinished)`)
+// With -y, strace prints the path behind each new descriptor, also for names
+// relative to an open directory and for interrupted calls.
+var opened = regexp.MustCompile(`^(\d+) (?:<\.\.\. )?open(?:at)?\b.* = \d+<(/[^>]*)>$`)
 var cloned = regexp.MustCompile(`^(\d+) (?:<\.\.\. )?(?:clone3?|v?fork)\b.*= (\d+)$`)
 var executed = regexp.MustCompile(`^(\d+) execve\("([^"]+)".*(?:= 0|<unfinished)`)
 var usrLib = regexp.MustCompile(`^/usr/lib.*(\.so(\.[0-9.]+)?|\.a|\.o)$`)
@@ -471,7 +473,7 @@ func (c *check) traced() error {
 		return err
 	}
 	log := filepath.Join(c.root, "trace")
-	cmd := c.command("strace", append([]string{"-f", "-qq", "-e", "trace=open,openat,execve,clone,clone3,fork,vfork", "-o", log, c.gust, "zig"}, c.args()...)...)
+	cmd := c.command("strace", append([]string{"-f", "-y", "-qq", "-e", "trace=open,openat,execve,clone,clone3,fork,vfork", "-o", log, c.gust, "zig"}, c.args()...)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("traced build: %w\n%s", err, out)
 	}
@@ -520,8 +522,8 @@ func (c *check) traced() error {
 			compiler[m[1]] = real == zigExe
 			continue
 		}
-		m := opened.FindStringSubmatch(line)
-		if m == nil || !filepath.IsAbs(m[2]) {
+		m := opened.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil {
 			continue
 		}
 		pid := m[1]
@@ -541,7 +543,7 @@ func (c *check) traced() error {
 		if !strings.HasPrefix(real, "/usr/include/") && !strings.HasPrefix(real, "/usr/local/") && !usrLib.MatchString(real) && !strings.HasPrefix(real, filepath.Join(c.root, "project")+"/") {
 			continue
 		}
-		if strings.HasPrefix(real, lib) || strings.Contains(real, "/.zig-cache/") || strings.HasSuffix(real, ".zig") || strings.HasSuffix(real, ".zon") {
+		if strings.HasPrefix(real, lib) || strings.Contains(real, "/.zig-cache/") && !strings.HasSuffix(real, ".h") || strings.HasSuffix(real, ".zig") || strings.HasSuffix(real, ".zon") {
 			continue
 		}
 		seen++
