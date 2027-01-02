@@ -57,7 +57,11 @@ func (p *zigProject) write(name, data string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		p.t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+	// A running build must never read half a file.
+	if err := os.WriteFile(path+".new", []byte(data), 0600); err != nil {
+		p.t.Fatal(err)
+	}
+	if err := os.Rename(path+".new", path); err != nil {
 		p.t.Fatal(err)
 	}
 }

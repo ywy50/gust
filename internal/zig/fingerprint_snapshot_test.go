@@ -79,6 +79,7 @@ func referenceFingerprint(t *testing.T, tool Tool, all bool) (string, string) {
 func TestFingerprintEncoding(t *testing.T) {
 	tool, cache := fingerprintTool(t), scratch(t)
 	put(t, filepath.Dir(tool.Exe), "zig", strings.Repeat("odd-length!", 100003))
+	time.Sleep(store.Settled + 100*time.Millisecond) // Newer files are never remembered.
 	for _, all := range []bool{false, true} {
 		want, key := referenceFingerprint(t, tool, all)
 		path := filepath.Join(cache, "support", "fingerprints", key)
@@ -304,6 +305,7 @@ func TestFingerprintErrors(t *testing.T) {
 			t.Fatal("fingerprint accepted invalid toolchain")
 		}
 	}
+	time.Sleep(store.Settled + 100*time.Millisecond) // Newer files are never remembered.
 	if _, err := tool.Fingerprint(tool.Exe); err == nil {
 		t.Fatal("ignored memo publication failure")
 	}

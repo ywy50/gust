@@ -209,9 +209,11 @@ func scratchOn(t *testing.T, tmpfs bool) string {
 }
 
 func TestZigWatch(t *testing.T) {
+	t.Parallel()
 	for _, tmpfs := range []bool{false, true} {
 		for _, plain := range []bool{true, false} {
 			t.Run(fmt.Sprintf("tmpfs=%t/plain=%t", tmpfs, plain), func(t *testing.T) {
+				t.Parallel()
 				p := newZigProject(t, scratchOn(t, tmpfs), watchProject)
 				p.write("src/value.zig", value(1))
 				tool, args := p.zig, []string{"build", "--watch"}
@@ -325,6 +327,7 @@ func (p *zigProject) compilerPath() string {
 }
 
 func TestZigWatchEditDuringCompile(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), watchProject)
 	p.write("src/value.zig", value(1))
 	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--watch")
@@ -378,6 +381,7 @@ pub fn main() void {
 }
 
 func TestZigWatchStopsDuringCompile(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), slowProject)
 	if err := os.Symlink("served.zig", filepath.Join(p.root, "project/passed.zig")); err != nil {
 		t.Fatal(err)
@@ -397,6 +401,7 @@ func TestZigWatchStopsDuringCompile(t *testing.T) {
 }
 
 func TestZigWatchLosesWorker(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), watchProject)
 	p.write("src/value.zig", value(1))
 	bin := filepath.Join(p.root, "bin")
@@ -450,6 +455,7 @@ func TestZigWatchLosesWorker(t *testing.T) {
 
 // A watch session can outlive an update or an edit of Zig itself.
 func TestZigWatchNoticesAnotherLibrary(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"build.zig": watchProject["build.zig"], "src/obj.zig": watchProject["src/obj.zig"],
 		"src/value.zig": "pub const value = @import(\"std\").gust_test;\n", "src/main.zig": watchProject["src/main.zig"]}
 	p := newZigProject(t, scratchOn(t, false), files)
@@ -491,6 +497,7 @@ func TestZigWatchNoticesAnotherLibrary(t *testing.T) {
 }
 
 func TestZigWatchCSources(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), map[string]string{
 		"build.zig": `const std = @import("std");
 pub fn build(b: *std.Build) void {
@@ -520,6 +527,7 @@ pub fn build(b: *std.Build) void {
 
 // A browser sends the same request and message for its Rebuild button.
 func TestZigWebInterfaceRebuild(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), watchProject)
 	p.write("src/value.zig", value(1))
 	w := p.start(gustBinary(t), "--trace=json", "zig", "build", "--webui=127.0.0.1:0")
@@ -557,10 +565,11 @@ func TestZigWebInterfaceRebuild(t *testing.T) {
 // Zig compiles the tests twice. Only the second program has the instructions
 // for fuzzing, and Gust leaves it to Zig.
 func TestZigFuzz(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), map[string]string{
 		"build.zig": `const std = @import("std");
 pub fn build(b: *std.Build) void {
-    const tests = b.addTest(.{ .name = "tests", .root_module = b.createModule(.{ .root_source_file = b.path("main.zig"), .target = b.graph.host }) });
+    const tests = b.addTest(.{ .name = "tests", .use_llvm = true, .root_module = b.createModule(.{ .root_source_file = b.path("main.zig"), .target = b.graph.host }) });
     b.step("test", "Run tests").dependOn(&b.addRunArtifact(tests).step);
 }
 `,
@@ -573,9 +582,10 @@ test "fuzz" {
 }
 `,
 	})
-	script := ""
+	// Plain Zig 0.16.0 cannot compile its own fuzzing code in debug mode.
+	script, exit := "", 1
 	if strings.HasPrefix(p.version, "0.17.") {
-		script = "script configurer, "
+		script, exit = "script configurer, ", 0
 	}
 	for _, want := range []string{"local tests, pass tests, " + script + "summary", "hit tests, pass tests, " + script + "summary"} {
 		if err := os.RemoveAll(filepath.Join(p.root, "project/.zig-cache")); err != nil {
@@ -587,7 +597,7 @@ test "fuzz" {
 		case <-time.After(watchLimit):
 			t.Fatalf("still fuzzing\n%s", w.text())
 		}
-		if code := w.cmd.ProcessState.ExitCode(); code != 0 || summarize(w.steps(0)) != want {
+		if code := w.cmd.ProcessState.ExitCode(); code != exit || summarize(w.steps(0)) != want {
 			t.Errorf("exit %d, %q, want %q\n%s", code, summarize(w.steps(0)), want, w.text())
 		}
 	}
@@ -595,6 +605,7 @@ test "fuzz" {
 
 // Editors speak this protocol on standard input and output.
 func TestZigBuildServer(t *testing.T) {
+	t.Parallel()
 	p := newZigProject(t, scratchOn(t, false), watchProject)
 	if strings.HasPrefix(p.version, "0.16.") {
 		t.Skip("Zig 0.16 has no build server")
