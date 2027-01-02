@@ -1,13 +1,16 @@
 package traditional
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func selectRust(o Options) compiler {
@@ -55,15 +58,69 @@ func configureCargo(cmd *exec.Cmd, args []string, o Options) {
 		cmd.Env = append(cmd.Env, "RUSTC_WRAPPER="+c.program)
 		cmd.Env = append(cmd.Env, c.settings...)
 	}
-	// Incremental rustc cannot use sccache; override dev default only when unset by user.
+	// sccache skips incremental crates. Since 0.20 it can keep caching the
+	// others. Before that, override Cargo's default unless the user chose one.
 	if !settings.incremental {
-		cmd.Env = append(cmd.Env, "CARGO_INCREMENTAL=0")
-		label += " CARGO_INCREMENTAL=0"
+		setting := "CARGO_INCREMENTAL=0"
+		if sccacheAllowsIncremental(c.program) {
+			setting = "SCCACHE_ALLOW_INCREMENTAL=1"
+			if _, set := os.LookupEnv("SCCACHE_ALLOW_INCREMENTAL"); set {
+				setting = ""
+			}
+		} else if o.IncrementalDisabled != nil {
+			o.IncrementalDisabled("CARGO_INCREMENTAL=0 lets sccache before 0.20 cache workspace crates")
+		}
+		if setting != "" {
+			cmd.Env = append(cmd.Env, setting)
+			label += " " + setting
+		}
 	}
 	o.trace("cargo", label)
 }
 
-type cargoConfig struct{ wrapper, incremental, rustc bool }
+var sccacheVersion = regexp.MustCompile(`^sccache (\d+)\.(\d+)\.`)
+
+func sccacheAllowsIncremental(program string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, program, "--version").Output()
+	m := sccacheVersion.FindSubmatch(out)
+	if err != nil || m == nil {
+		return false
+	}
+	major, _ := strconv.Atoi(string(m[1]))
+	minor, _ := strconv.Atoi(string(m[2]))
+	return major > 0 || minor >= 20
+}
+
+type cargoConfig struct {
+	wrapper, incremental, rustc bool
+	// Profiles with an explicit incremental = true. An empty name means every
+	// profile, or one that the line alone does not identify.
+	forced []string
+}
+
+var incrementalOn = regexp.MustCompile(`incremental["']?[ \t]*=[ \t]*true`)
+var profileName = regexp.MustCompile(`^(?:\[[ \t]*)?["']?profile["']?[ \t]*\.[ \t]*["']?([a-z0-9-]+)`)
+
+// CargoIncremental reports whether the user or project turned incremental
+// compilation on for a profile's output directory. Cargo applies its own
+// precedence before it passes the option to rustc, so an explicit off needs no
+// check here.
+func CargoIncremental(args []string) func(profileDir string) bool {
+	forced := cargoSettings(args).forced
+	return func(dir string) bool {
+		return slices.ContainsFunc(forced, func(profile string) bool {
+			switch dir {
+			case "debug":
+				return slices.Contains([]string{"", "dev", "test"}, profile)
+			case "release":
+				return slices.Contains([]string{"", "release", "bench"}, profile)
+			}
+			return true // A custom profile can inherit from any other.
+		})
+	}
+}
 
 // Match a compiler key in an ordinary or dotted assignment, an inline
 // table, or a table heading. Ambiguous config syntax defers to Cargo.
@@ -121,9 +178,17 @@ func cargoSettings(args []string) cargoConfig {
 		}
 	}
 	for _, kv := range os.Environ() {
-		name, _, _ := strings.Cut(kv, "=")
-		if name == "CARGO_INCREMENTAL" || name == "CARGO_BUILD_INCREMENTAL" || strings.HasPrefix(name, "CARGO_PROFILE_") && strings.HasSuffix(name, "_INCREMENTAL") {
+		name, value, _ := strings.Cut(kv, "=")
+		rest, profile := strings.CutPrefix(name, "CARGO_PROFILE_")
+		if name == "CARGO_INCREMENTAL" || name == "CARGO_BUILD_INCREMENTAL" || profile && strings.HasSuffix(name, "_INCREMENTAL") {
 			c.incremental = true
+			if name == "CARGO_INCREMENTAL" && value == "1" || name != "CARGO_INCREMENTAL" && value == "true" {
+				profile, _, _ := strings.Cut(strings.ToLower(rest), "_")
+				if rest == name {
+					profile = ""
+				}
+				c.forced = append(c.forced, profile)
+			}
 		}
 	}
 	dir, err := os.Getwd()
@@ -168,9 +233,9 @@ func cargoSettings(args []string) cargoConfig {
 	c.readConfig(home)
 	manifest, err = filepath.Abs(manifest)
 	if err != nil {
-		c.incremental = true
+		c.unknownIncremental()
 	}
-	for !c.incremental && !c.wrapper {
+	for {
 		c.inspect(manifest, true)
 		dir = filepath.Dir(manifest)
 		parent := filepath.Dir(dir)
@@ -197,6 +262,7 @@ func (c *cargoConfig) inspect(path string, manifest bool) {
 	}
 	if err == nil && st.Mode().IsRegular() && st.Size() <= 1<<20 {
 		if data, err := os.ReadFile(path); err == nil {
+			var table string
 			for line := range strings.SplitSeq(string(data), "\n") {
 				line = strings.TrimSpace(line)
 				if line == "" || strings.HasPrefix(line, "#") {
@@ -211,8 +277,23 @@ func (c *cargoConfig) inspect(path string, manifest bool) {
 				if !manifest && (key == "include" || strings.Contains(line, "cargo-incremental") || strings.Contains(line, "rustc-wrapper") || strings.Contains(line, "rustc-workspace-wrapper")) {
 					c.wrapper = true
 				}
-				if strings.Contains(line, "incremental") || manifest && key == "workspace" {
+				if manifest && key == "workspace" {
+					c.unknownIncremental() // The workspace's profiles are in another directory.
+				}
+				var profile string
+				if m := profileName.FindStringSubmatch(line); m != nil {
+					profile = m[1]
+				}
+				if strings.HasPrefix(line, "[") {
+					table = profile
+				} else if profile == "" {
+					profile = table
+				}
+				if strings.Contains(line, "incremental") {
 					c.incremental = true
+				}
+				if incrementalOn.MatchString(line) {
+					c.forced = append(c.forced, profile)
 				}
 			}
 			return
@@ -221,5 +302,11 @@ func (c *cargoConfig) inspect(path string, manifest bool) {
 	if !manifest {
 		c.wrapper, c.rustc = true, true
 	}
+	c.unknownIncremental()
+}
+
+// unknownIncremental leaves the decision to Cargo.
+func (c *cargoConfig) unknownIncremental() {
 	c.incremental = true
+	c.forced = append(c.forced, "")
 }

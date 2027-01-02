@@ -37,6 +37,14 @@ test('the build diagram agrees with the calculator sources and the two-worker ch
   assert.doesNotMatch(view,/<details[^>]+ open/);
 });
 
+test('builds that stay with Zig match the command line contract',()=>{
+  const section=view.match(/<details id="calc-pass">[\s\S]*?<\/details>/)[0];
+  const flags=[...section.matchAll(/<code>(-[\w-]+)<\/code>/g)].map(m=>m[1]);
+  const contract=read('docs/contracts/cli.md').match(/### Zig builds without the cache[\s\S]*?\n\n[^|]/)[0];
+  assert.ok(flags.length>0);
+  for(const flag of flags) assert.ok(contract.includes(flag),flag);
+});
+
 test('every option is visible with an explanation, and choosing one updates the whole picture',()=>{
   assert.doesNotMatch(view,/<select/);
   assert.equal([...view.matchAll(/<input type="radio"[^>]+><b>[^<]+<\/b><span>/g)].length,5);
