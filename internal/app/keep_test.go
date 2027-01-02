@@ -64,7 +64,7 @@ func keepBuild(t *testing.T, p *zigProject, gust string, args ...string) (map[st
 	log, err := p.command(gust, append([]string{"--trace=json", "zig", "build"}, args...)...).CombinedOutput()
 	events := map[string]event{}
 	for _, e := range traceEvents(t, log) {
-		if e.Name != "" && e.Event != "script" {
+		if e.Name != "" && e.Event != "script" && e.Event != "retry" {
 			name := e.Name
 			if e.Event == "unkept" {
 				name += " unkept" // The compile itself has its own event.
@@ -164,6 +164,9 @@ func stored(t *testing.T, p *zigProject) []string {
 	var files []string
 	for _, part := range []string{"actions", "blobs", "tmp"} {
 		err := filepath.WalkDir(filepath.Join(p.root, "gust", part), func(path string, _ fs.DirEntry, err error) error {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // before the first build
+			}
 			files = append(files, path)
 			return err
 		})
@@ -297,6 +300,17 @@ func TestPlainZigIsNotBlocked(t *testing.T) {
 	kept := processes(t, p.root, "-fincremental")
 	if len(kept) != 2 {
 		t.Fatalf("kept compilers: %v", kept)
+	}
+	for _, pid := range kept {
+		files, err := filepath.Glob(fmt.Sprintf("/proc/%d/fdinfo/*", pid))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("compiler %d: %v", pid, err)
+		}
+		for _, file := range files {
+			if data, _ := os.ReadFile(file); bytes.Contains(data, []byte("\nlock:")) {
+				t.Errorf("an idle compiler holds a lock: %s", data)
+			}
+		}
 	}
 	p.write("part.zig", strings.Replace(keepPart, "one", "three", 1))
 	for _, args := range [][]string{{"build"}, {"build", "-fincremental"}} {

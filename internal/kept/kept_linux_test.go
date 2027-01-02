@@ -186,7 +186,6 @@ func TestBrokenCompilersAreStopped(t *testing.T) {
 	if _, err := Ask(t.Context(), cache, request(t, "crash", "crash")); err == nil || !strings.Contains(err.Error(), "panic: fake") {
 		t.Errorf("crash: %v", err)
 	}
-	ask(t, cache, request(t, "lock", "lock")).Accept()
 	ask(t, cache, request(t, "hang", "hang")).Accept()
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(50*time.Millisecond, cancel)
@@ -213,6 +212,29 @@ func TestBrokenCompilersAreStopped(t *testing.T) {
 	for _, e := range entries {
 		if e.IsDir() {
 			t.Errorf("left %s", e.Name())
+		}
+	}
+}
+
+func TestIdleCompilersHoldNoLocks(t *testing.T) {
+	cache := keeping(t)
+	r := request(t, "lock", "lock")
+	for range 2 {
+		l := ask(t, cache, r)
+		f, err := os.Open(filepath.Join(r.Dir, "locked"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); !errors.Is(err, syscall.EWOULDBLOCK) {
+			t.Fatalf("the fake compiler holds no lock: %v", err)
+		}
+		l.Accept()
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			t.Error("an idle compiler blocks others:", err)
+		}
+		if !alive(l.PID) {
+			t.Error("the compiler was stopped")
 		}
 	}
 }

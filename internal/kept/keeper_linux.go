@@ -213,7 +213,7 @@ func (k *keeper) drop(c *compiler) {
 		delete(k.compilers, c.key)
 	}
 	k.mu.Unlock()
-	k.exitIfEmpty()
+	time.AfterFunc(time.Second, k.exitIfEmpty) // The next step may need it now.
 }
 
 // lease returns the compiler for r, marked busy. Without one, the update says why.
@@ -278,7 +278,7 @@ func (k *keeper) evict(since time.Time) bool {
 
 func (k *keeper) release(c *compiler, idle time.Duration) {
 	memory := residentMemory(c.pid)
-	locked := holdsLock(c.pid)
+	unlocked := c.unlock() == nil
 	k.mu.Lock()
 	c.busy, c.used, c.memory = false, time.Now(), memory
 	total := func() (n int64) {
@@ -287,7 +287,7 @@ func (k *keeper) release(c *compiler, idle time.Duration) {
 		}
 		return n
 	}
-	keep := k.compilers[c.key] == c && memory > 0 && !locked
+	keep := k.compilers[c.key] == c && memory > 0 && unlocked
 	for keep && total() > maxMemory {
 		if !k.evict(c.used) {
 			keep = false
@@ -424,18 +424,39 @@ func residentMemory(pid int) int64 {
 	return pages * int64(os.Getpagesize())
 }
 
-// holdsLock reports a file lock that could block another Zig process.
-func holdsLock(pid int) bool {
-	dir := fmt.Sprintf("/proc/%d/fdinfo", pid)
+const pidfdGetfd = 438 // on every architecture
+
+// unlock releases the file locks of an idle compiler. Zig keeps a shared lock
+// on its runtime library's cache entry until it exits, although it has linked
+// the library for good. Another Zig that wants to refresh the entry would wait.
+func (c *compiler) unlock() error {
+	dir := fmt.Sprintf("/proc/%d/fdinfo", c.pid)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return true
+		return err
 	}
 	for _, e := range entries {
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err == nil && bytes.Contains(data, []byte("\nlock:")) {
-			return true
+		if err != nil || !bytes.Contains(data, []byte("\nlock:")) {
+			continue
+		}
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil {
+			return err
+		}
+		// A duplicate shares the lock, so it can also release it.
+		var failed error
+		err = c.process.WithHandle(func(pidfd uintptr) {
+			own, _, errno := syscall.Syscall(pidfdGetfd, pidfd, uintptr(fd), 0)
+			if errno != 0 {
+				failed = errno
+				return
+			}
+			failed = errors.Join(syscall.Flock(int(own), syscall.LOCK_UN), syscall.Close(int(own)))
+		})
+		if err = errors.Join(err, failed); err != nil {
+			return err
 		}
 	}
-	return false
+	return nil
 }
