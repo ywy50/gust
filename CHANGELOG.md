@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
+
+## 0.10.4 - 2027-01-03
+
+### Fixed
+
+- Gust accepts [every valid Sortie session name](docs/contracts/configuration.md#worker-names) you list or enroll, such as `team-gust-1`. Until now a name had to begin with `gust-`. This also covers numbered ranges, gateways and distcc. Gust still uses only the sessions you name and never starts or stops one.
+- Rust libraries can be reused when you build the same code in another folder. Give both folders one name with `--remap-path-prefix=FOLDER=/name`. Libraries from outside the checkout, such as registry dependencies, need no remap. Gust had included the folder in every Rust cache key, so a second checkout compiled everything again. A library that could contain the folder, for example through `env!("CARGO_MANIFEST_DIR")`, [still compiles again](docs/cookbook/traditional.md#the-same-code-in-another-folder). Existing results stay valid in their own folder.
+- Zig projects with C code are restored after a clean build when they use generated headers in a subdirectory or [the installed headers of a linked library](docs/designs/zig-c-code.md#generated-headers). Gust took the new files for a concurrent edit and compiled these steps, and everything linked against them, on every clean build. Gust 0.10.1 restored them.
+- `gust update` on a build you compiled yourself now starts with `Not updated` and prints [the command that installs the release](docs/cookbook/update.md#replace-a-development-build) on its own line. It used to say `keeping the development build`, which was easy to read as success. The exit code is still 2. When your version is newer than the release, it now says `Nothing to update`.
+
 ## 0.10.3 - 2027-01-03
 
 ### Fixed
@@ -79,8 +92,6 @@
 - Linux Zig builds with C or system-library dependencies rebuild once. Gust now ignores ordinary string constants during header discovery and checks for a shadowing header beside each use of a quoted include macro. Compilation misses use a fresh Zig local cache for C, C++ and assembly so that a new header takes effect even with the project's existing cache.
 
 ### Added
-
-- `make rebuildcheck` proves that C, C++ and Go [recompile the same files after an edit](docs/cookbook/verification.md#selective-rebuilds-in-every-language) with and without `gust`, on the client and on a simulated worker.
 
 - [Bigger builds](https://ywy50.github.io/gust/?tab=sustained#measured-load) tracks elapsed time for plain Zig, pre-distribution Gust and the same versions with workers off and on. Inspect the five machines together or export CPU samples for each second.
 

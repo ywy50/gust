@@ -51,7 +51,7 @@ For Rebrew, `--trace=json` reports delegation with `rebrew_delegate`. On the exp
 
 For Go, check `remote` events for `go compile` and `go asm`. A warm Go cache can suppress both. Go owns cgo, links and any `GOCACHEPROG`. Explicit `-toolexec` and builds without `-trimpath` stay local.
 
-Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it.
+Use `gust update --check` to inspect the latest release and `gust update` or `gust upgrade` to install it. Exit code 2 with `Not updated` means a development build is still installed. Only replace it with the printed `gust update --version TAG` command if the user wants the release.
 
 For a Linux user install, `gust uninstall --dry-run --json` verifies the running `~/.local/bin/gust` and reports `path`, `dry_run` and `removed`. Only use `gust uninstall --yes` for explicitly authorized removal. It preserves caches, configuration, skills, sessions and worker files. Use the package manager for packaged installations.
 
@@ -119,7 +119,7 @@ For Clang and Clang++ in Make, CMake or Ninja, check `command` equal to `clang`.
 
 ## Use Sortie workers
 
-Inspect enrolled workers first, or enroll explicitly allocated `gust-*` sessions:
+Inspect enrolled workers first, or enroll sessions the user explicitly allocated. Any valid Sortie session name works:
 
 ```sh
 gust workers list
@@ -132,7 +132,7 @@ gust workers set gust-1 gust-2
 - Use `gust workers list --json` for kept sessions on the selected provider and gateway. Use `gust workers check --json` to connect. Both include the saved `rustc` path.
 - Use `gust workers set --rustc=/abs/path/to/rustc NAME...` when the host compiler uses CPU instructions workers lack; `GUST_RUSTC` overrides for one build, and explicit Cargo settings take precedence.
 - Cargo opens up to four Sortie connections per worker (sharing cache and compile capacity), closing at build end.
-- Use only user-allocated `gust-*` sessions; never start, stop, or release machines during builds.
+- Use only sessions the user allocated; never pick others from `sortie ls`, and never start, stop, or release machines during builds. When working on Gust itself, use only allocated `gust-*` sessions.
 - Workers receive source inputs and return executable outputs run locally—enroll trusted machines only; use `gust --local` to keep source local.
 
 ## Check worker storage
