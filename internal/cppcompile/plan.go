@@ -612,8 +612,15 @@ func (pl *Planner) Plan(ctx context.Context, t *Tool, dir string, args, env []st
 	if t.Clang && precompiled(at, dirs, slices.Concat(inputs, p.Extra)) {
 		return a, nil, fmt.Errorf("%s precompiled headers stay local", t.compilerName())
 	}
-	if slices.ContainsFunc(read, func(o origin) bool { return o.mtime || o.clock && !dated }) &&
-		(slices.ContainsFunc(read, func(o origin) bool { return o.hidden }) || readsClock(preprocess, args, dated)) {
+	clockLiteral := slices.ContainsFunc(read, func(o origin) bool { return o.mtime || o.clock && !dated })
+	hiddenClock := slices.ContainsFunc(read, func(o origin) bool { return o.hidden })
+	// GCC token pasting can expand __TIME__ or __TIMESTAMP__ with no literal
+	// name in any input. Ask -Wdate-time even when the source scan is clean.
+	if t.Clang {
+		if clockLiteral && (hiddenClock || readsClock(preprocess, args, dated)) {
+			return a, nil, errors.New("source uses the clock")
+		}
+	} else if clockLiteral && hiddenClock || readsClock(preprocess, args, dated) {
 		return a, nil, errors.New("source uses the clock")
 	}
 	if err := pl.queries(args, dirs, read, add); err != nil {

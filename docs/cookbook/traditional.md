@@ -349,7 +349,7 @@ Kept local (with trace reason):
 - links, archives, generated code, configure probes
 - precompiled header creation and consumption with GCC, G++ and Clang
 - profiling, coverage, plugins, `-save-temps`, and extra-file flags
-- `__DATE__`/`__TIME__` without `SOURCE_DATE_EPOCH`, or `__TIMESTAMP__`
+- `__DATE__`/`__TIME__` without `SOURCE_DATE_EPOCH`, or `__TIMESTAMP__`, including names built by token pasting
 - unenumerable inputs (`.incbin`/`.include`, complex `__has_include`)
 - non-default GCC `PATH` assemblers and external Clang assemblers
 - unverified targets, unknown flags such as `-ObjC`, localized diagnostics and assembly outside the [supported CMake route](#preprocessed-assembly)
