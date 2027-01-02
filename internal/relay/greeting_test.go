@@ -23,6 +23,12 @@ func TestClampSeconds(t *testing.T) {
 	if got := clampSeconds(30, 0); got != 30*time.Second {
 		t.Fatalf("30s wait became %s", got)
 	}
+	if got := clampedSeconds(-9223372037, time.Second); got != time.Second {
+		t.Fatalf("negative overflowing idle became %s", got)
+	}
+	if got := clampedSeconds(-9223372037, 0); got != 0 {
+		t.Fatalf("negative overflowing wait became %s", got)
+	}
 }
 
 func TestGreetingFrameOwnership(t *testing.T) {

@@ -316,12 +316,5 @@ func (s *server) close() {
 
 // clampedSeconds maps a wire second count onto [floor, 24h] without overflow.
 func clampedSeconds(seconds int64, floor time.Duration) time.Duration {
-	const maxSeconds = int64(24 * time.Hour / time.Second)
-	if seconds > maxSeconds {
-		seconds = maxSeconds
-	}
-	if d := time.Duration(seconds) * time.Second; d >= floor {
-		return d
-	}
-	return floor
+	return clampSeconds(seconds, floor)
 }
